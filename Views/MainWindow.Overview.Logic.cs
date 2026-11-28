@@ -494,9 +494,12 @@ namespace TOTVSHub
                     {
                         using (Process p = Process.GetProcessById(_smartViewPid))
                         {
-                            if (!p.HasExited)
+                            long ws = p.WorkingSet64;
+                            if (ws <= 0) ws = p.PagedMemorySize64;
+                            if (ws > 0)
                             {
-                                svItem.RamMb = p.WorkingSet64 / (1024 * 1024);
+                                svItem.RamMb = (long)Math.Round(ws / (1024.0 * 1024.0));
+                                if (svItem.RamMb == 0) svItem.RamMb = 1;
                             }
                         }
                     }

@@ -88,7 +88,7 @@ namespace TOTVSHub
         [DllImport("user32.dll")]
         public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
-        [StructLayout(LayoutKind.Sequential, Size = 72)]
+        [StructLayout(LayoutKind.Sequential)]
         public struct PROCESS_MEMORY_COUNTERS_EX
         {
             public uint cb;
@@ -289,7 +289,12 @@ namespace TOTVSHub
                     counters.cb = (uint)Marshal.SizeOf(typeof(PROCESS_MEMORY_COUNTERS_EX));
                     if (GetProcessMemoryInfo(hProc, out counters, counters.cb))
                     {
-                        ramMb = (long)counters.WorkingSetSize.ToUInt64() / (1024 * 1024);
+                        ulong ws = counters.WorkingSetSize.ToUInt64();
+                        if (ws > 0)
+                        {
+                            ramMb = (long)Math.Round(ws / (1024.0 * 1024.0));
+                            if (ramMb == 0) ramMb = 1;
+                        }
                     }
 
                     System.Runtime.InteropServices.ComTypes.FILETIME ftCreate, ftExit, ftKernel, ftUser;
@@ -323,15 +328,18 @@ namespace TOTVSHub
                 if (hProc != IntPtr.Zero) CloseHandle(hProc);
             }
 
-            if (ramMb == 0)
+            if (ramMb <= 0)
             {
                 try
                 {
                     using (Process p = Process.GetProcessById(pid))
                     {
-                        if (!p.HasExited)
+                        long ws = p.WorkingSet64;
+                        if (ws <= 0) ws = p.PagedMemorySize64;
+                        if (ws > 0)
                         {
-                            ramMb = p.WorkingSet64 / (1024 * 1024);
+                            ramMb = (long)Math.Round(ws / (1024.0 * 1024.0));
+                            if (ramMb == 0) ramMb = 1;
                         }
                     }
                 }
@@ -344,26 +352,23 @@ namespace TOTVSHub
                 {
                     using (Process p = Process.GetProcessById(pid))
                     {
-                        if (!p.HasExited)
+                        DateTime now = DateTime.UtcNow;
+                        TimeSpan totalProcessorTime = p.TotalProcessorTime;
+
+                        if (lastSampleTime > DateTime.MinValue && now > lastSampleTime)
                         {
-                            DateTime now = DateTime.UtcNow;
-                            TimeSpan totalProcessorTime = p.TotalProcessorTime;
-
-                            if (lastSampleTime > DateTime.MinValue && now > lastSampleTime)
+                            double elapsedMs = (now - lastSampleTime).TotalMilliseconds;
+                            double cpuUsedMs = (totalProcessorTime - lastCpuTime).TotalMilliseconds;
+                            if (elapsedMs > 0)
                             {
-                                double elapsedMs = (now - lastSampleTime).TotalMilliseconds;
-                                double cpuUsedMs = (totalProcessorTime - lastCpuTime).TotalMilliseconds;
-                                if (elapsedMs > 0)
-                                {
-                                    cpuPercent = Math.Round((cpuUsedMs / (elapsedMs * Environment.ProcessorCount)) * 100.0, 1);
-                                    if (cpuPercent < 0) cpuPercent = 0;
-                                    if (cpuPercent > 100) cpuPercent = 100;
-                                }
+                                cpuPercent = Math.Round((cpuUsedMs / (elapsedMs * Environment.ProcessorCount)) * 100.0, 1);
+                                if (cpuPercent < 0) cpuPercent = 0;
+                                if (cpuPercent > 100) cpuPercent = 100;
                             }
-
-                            lastCpuTime = totalProcessorTime;
-                            lastSampleTime = now;
                         }
+
+                        lastCpuTime = totalProcessorTime;
+                        lastSampleTime = now;
                     }
                 }
                 catch { }

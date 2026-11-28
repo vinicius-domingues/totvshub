@@ -14,6 +14,7 @@ for %%a in (%*) do (
 
 taskkill /F /IM TOTVSHub.exe >nul 2>&1
 taskkill /F /IM TOTVSHub_Corp.exe >nul 2>&1
+timeout /t 1 /nobreak >nul 2>&1
 if exist "TOTVSHub.exe.old" del /F /Q "TOTVSHub.exe.old" >nul 2>&1
 if exist "TOTVSHub.exe" (
     ren "TOTVSHub.exe" "TOTVSHub.exe.old" >nul 2>&1
