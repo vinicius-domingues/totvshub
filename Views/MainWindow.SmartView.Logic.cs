@@ -152,6 +152,7 @@ namespace TOTVSHub
         {
             if (_isCheckingSmartView) return;
             _isCheckingSmartView = true;
+            int token = _tabSwitchToken;
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -171,10 +172,19 @@ namespace TOTVSHub
                     }
                 }
 
+                TimeSpan elapsed = DateTime.UtcNow - _lastTabSwitchTime;
+                int remaining = 240 - (int)elapsed.TotalMilliseconds;
+                if (remaining > 20)
+                {
+                    System.Threading.Thread.Sleep(remaining);
+                }
+
                 _isCheckingSmartView = false;
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
+                    if (token != _tabSwitchToken || _currentTab != HubActiveTab.SmartView) return;
+                    RenderizarCardsSmartView();
                     AtualizarVisualPortasPadrao();
                     if (_svFolderLabel != null)
                     {

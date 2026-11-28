@@ -171,25 +171,29 @@ namespace TOTVSHub
                 }
 
         private void CarregarDadosDbAccessAsync()
+        {
+            int token = _tabSwitchToken;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                ParseDbAccessIni();
+                ParseDbMonitorIni();
+                TestarStatusDbAccess();
+
+                TimeSpan elapsed = DateTime.UtcNow - _lastTabSwitchTime;
+                int remaining = 240 - (int)elapsed.TotalMilliseconds;
+                if (remaining > 20)
                 {
-                    ThreadPool.QueueUserWorkItem(delegate
-                    {
-                        
-                        ParseDbAccessIni();
-        
-                        
-                        ParseDbMonitorIni();
-        
-                        
-                        TestarStatusDbAccess();
-        
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            AtualizarBannerDbAccess();
-                            RenderizarCardsDbAccess();
-                        }));
-                    });
+                    System.Threading.Thread.Sleep(remaining);
                 }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (token != _tabSwitchToken || _currentTab != HubActiveTab.DbAccess) return;
+                    AtualizarBannerDbAccess();
+                    RenderizarCardsDbAccess();
+                }));
+            });
+        }
 
         private void ParseDbAccessIni()
                 {

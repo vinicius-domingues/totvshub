@@ -18,9 +18,10 @@ namespace TOTVSHub
 {
     public partial class MainWindow : Window
     {
-        private void ShowDashboardView()
-                {
-                    _isInDashboardView = true;
+        private void ShowDashboardView(bool showSkeleton = true)
+        {
+            _isInDashboardView = true;
+            _currentTab = HubActiveTab.Ambientes;
         
                     Grid rootGrid = new Grid();
                     RowDefinition rowTop = new RowDefinition(); rowTop.Height = GridLength.Auto;
@@ -235,8 +236,154 @@ namespace TOTVSHub
                     rootGrid.Children.Add(scroll);
         
                     _pageHost.Content = rootGrid;
-                    RenderizarCards();
+
+                    if (showSkeleton)
+                    {
+                        RenderizarSkeletonCardsAmbientes();
+                        int token = _tabSwitchToken;
+                        System.Windows.Threading.DispatcherTimer timerAmb = new System.Windows.Threading.DispatcherTimer();
+                        timerAmb.Interval = TimeSpan.FromMilliseconds(240);
+                        timerAmb.Tick += delegate
+                        {
+                            timerAmb.Stop();
+                            if (token != _tabSwitchToken || _currentTab != HubActiveTab.Ambientes) return;
+                            PararAnimacaoPulse(_cardsContainer);
+                            RenderizarCards();
+                        };
+                        timerAmb.Start();
+                    }
+                    else
+                    {
+                        RenderizarCards();
+                    }
                 }
+
+        private void RenderizarSkeletonCardsAmbientes()
+        {
+            if (_cardsContainer == null) return;
+
+            if (_isCardsViewMode)
+            {
+                System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
+                ug.Columns = 2;
+                ug.VerticalAlignment = VerticalAlignment.Top;
+                _cardsContainer = ug;
+                if (_cardsScrollViewer != null) _cardsScrollViewer.Content = _cardsContainer;
+
+                for (int i = 0; i < 4; i++)
+                {
+                    _cardsContainer.Children.Add(CriarSkeletonCardAmbiente());
+                }
+            }
+            else
+            {
+                StackPanel sp = new StackPanel();
+                sp.VerticalAlignment = VerticalAlignment.Top;
+                _cardsContainer = sp;
+                if (_cardsScrollViewer != null) _cardsScrollViewer.Content = _cardsContainer;
+
+                for (int i = 0; i < 6; i++)
+                {
+                    _cardsContainer.Children.Add(CriarSkeletonLinhaListaAmbiente());
+                }
+            }
+
+            IniciarAnimacaoPulse(_cardsContainer);
+        }
+
+        private Border CriarSkeletonCardAmbiente()
+        {
+            Border card = new Border();
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(16, 14, 16, 14);
+            card.HorizontalAlignment = HorizontalAlignment.Stretch;
+            card.VerticalAlignment = VerticalAlignment.Top;
+            card.Margin = _isCardsViewMode ? new Thickness(0, 0, 10, 10) : new Thickness(0, 0, 0, 10);
+            if (_isCardsViewMode) card.MinHeight = 168;
+
+            Grid cardGrid = new Grid();
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            // Left tools column
+            StackPanel leftCol = new StackPanel { Width = 104, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            leftCol.Children.Add(CriarSkeletonBar(104, 26, 10, UiTheme.BrushFromHex("#1E293B")));
+            Border bPid = CriarSkeletonBar(72, 18, 5, UiTheme.BrushFromHex("#1E293B"));
+            bPid.Margin = new Thickness(0, 6, 0, 0);
+            bPid.HorizontalAlignment = HorizontalAlignment.Center;
+            leftCol.Children.Add(bPid);
+            Grid.SetColumn(leftCol, 0);
+            cardGrid.Children.Add(leftCol);
+
+            // Middle info column
+            StackPanel midCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            midCol.Children.Add(CriarSkeletonBar(170, 16, 4, UiTheme.BrushFromHex("#334155")));
+            Border bPath = CriarSkeletonBar(240, 11, 3, UiTheme.BrushFromHex("#1E293B"));
+            bPath.Margin = new Thickness(0, 6, 0, 10);
+            midCol.Children.Add(bPath);
+
+            StackPanel metricsRow = new StackPanel { Orientation = Orientation.Horizontal };
+            metricsRow.Children.Add(CriarSkeletonBar(75, 22, 6, UiTheme.BrushFromHex("#1E293B")));
+            Border m2 = CriarSkeletonBar(80, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m2.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m2);
+            Border m3 = CriarSkeletonBar(85, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m3.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m3);
+            midCol.Children.Add(metricsRow);
+            Grid.SetColumn(midCol, 1);
+            cardGrid.Children.Add(midCol);
+
+            // Right actions column
+            StackPanel rightCol = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            rightCol.Children.Add(CriarSkeletonBar(34, 34, 8, UiTheme.BrushFromHex("#1E293B")));
+            Border bAct = CriarSkeletonBar(34, 34, 8, UiTheme.BrushFromHex("#1E293B"));
+            bAct.Margin = new Thickness(6, 0, 0, 0);
+            rightCol.Children.Add(bAct);
+            Grid.SetColumn(rightCol, 2);
+            cardGrid.Children.Add(rightCol);
+
+            card.Child = cardGrid;
+            return card;
+        }
+
+        private Border CriarSkeletonLinhaListaAmbiente()
+        {
+            Border row = new Border();
+            row.Background = UiTheme.BgCard;
+            row.BorderBrush = UiTheme.BorderSubtle;
+            row.BorderThickness = new Thickness(1);
+            row.CornerRadius = new CornerRadius(8);
+            row.Padding = new Thickness(12, 8, 12, 8);
+            row.Margin = new Thickness(0, 0, 0, 6);
+
+            DockPanel dp = new DockPanel();
+            Border bBadge = CriarSkeletonBar(85, 24, 8, UiTheme.BrushFromHex("#1E293B"));
+            DockPanel.SetDock(bBadge, Dock.Left);
+            dp.Children.Add(bBadge);
+
+            StackPanel rightActions = new StackPanel { Orientation = Orientation.Horizontal };
+            rightActions.Children.Add(CriarSkeletonBar(30, 28, 6, UiTheme.BrushFromHex("#1E293B")));
+            Border bAct2 = CriarSkeletonBar(30, 28, 6, UiTheme.BrushFromHex("#1E293B"));
+            bAct2.Margin = new Thickness(6, 0, 0, 0);
+            rightActions.Children.Add(bAct2);
+            DockPanel.SetDock(rightActions, Dock.Right);
+            dp.Children.Add(rightActions);
+
+            StackPanel midInfo = new StackPanel { Margin = new Thickness(14, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            midInfo.Children.Add(CriarSkeletonBar(180, 14, 4, UiTheme.BrushFromHex("#334155")));
+            Border bPath = CriarSkeletonBar(260, 10, 3, UiTheme.BrushFromHex("#1E293B"));
+            bPath.Margin = new Thickness(0, 4, 0, 0);
+            midInfo.Children.Add(bPath);
+            dp.Children.Add(midInfo);
+
+            row.Child = dp;
+            return row;
+        }
 
         private void AtualizarColunasGridMaximizado()
                 {
@@ -290,8 +437,9 @@ namespace TOTVSHub
                 }
 
         private void RenderizarCards()
-                {
-                    if (_cardsContainer == null) return;
+        {
+            if (_cardsContainer == null) return;
+            PararAnimacaoPulse(_cardsContainer);
         
                     if (_isCardsViewMode)
                     {

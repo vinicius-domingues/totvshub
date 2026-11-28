@@ -37,7 +37,7 @@ namespace TOTVSHub
 
         private TextBlock _dbAccessFolderLabel;
 
-        public void ShowDbAccessView()
+        public void ShowDbAccessView(bool showSkeleton = true)
         {
             _isInDashboardView = false;
             _currentTab = HubActiveTab.DbAccess;
@@ -98,10 +98,185 @@ namespace TOTVSHub
                 Grid.SetRow(_dbAccessScrollViewer, 3);
                 rootGrid.Children.Add(_dbAccessScrollViewer);
 
+                _pageHost.Content = rootGrid;
+
+                if (showSkeleton)
+                {
+                    RenderizarSkeletonCardsDbAccess();
+                }
+
                 CarregarDadosDbAccessAsync();
             }
 
             _pageHost.Content = rootGrid;
+        }
+
+        private void RenderizarSkeletonCardsDbAccess()
+        {
+            if (_dbAccessCardsContainer == null) return;
+
+            if (_isCardsViewMode)
+            {
+                System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
+                ug.Columns = 2;
+                ug.VerticalAlignment = VerticalAlignment.Top;
+                _dbAccessCardsContainer = ug;
+                if (_dbAccessScrollViewer != null) _dbAccessScrollViewer.Content = _dbAccessCardsContainer;
+
+                _dbAccessCardsContainer.Children.Add(CriarSkeletonCardDbAccess());
+                _dbAccessCardsContainer.Children.Add(CriarSkeletonCardDbAccessSecondary());
+            }
+            else
+            {
+                StackPanel sp = new StackPanel();
+                sp.VerticalAlignment = VerticalAlignment.Top;
+                _dbAccessCardsContainer = sp;
+                if (_dbAccessScrollViewer != null) _dbAccessScrollViewer.Content = _dbAccessCardsContainer;
+
+                _dbAccessCardsContainer.Children.Add(CriarSkeletonLinhaListaDbAccess());
+            }
+
+            IniciarAnimacaoPulse(_dbAccessCardsContainer);
+        }
+
+        private Border CriarSkeletonCardDbAccess()
+        {
+            Border card = new Border();
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(16, 14, 16, 14);
+            card.Margin = _isCardsViewMode ? new Thickness(0, 0, 10, 10) : new Thickness(0, 0, 0, 10);
+            card.HorizontalAlignment = HorizontalAlignment.Stretch;
+            card.VerticalAlignment = VerticalAlignment.Top;
+            if (_isCardsViewMode) card.MinHeight = 168;
+
+            Grid cardGrid = new Grid();
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            // Left
+            StackPanel leftCol = new StackPanel { Width = 104, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            leftCol.Children.Add(CriarSkeletonBar(104, 26, 10, UiTheme.BrushFromHex("#1E293B")));
+            Border bUser = CriarSkeletonBar(104, 24, 5, UiTheme.BrushFromHex("#1E293B"));
+            bUser.Margin = new Thickness(0, 4, 0, 0);
+            leftCol.Children.Add(bUser);
+            Grid.SetColumn(leftCol, 0);
+            cardGrid.Children.Add(leftCol);
+
+            // Middle Info
+            StackPanel midCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            midCol.Children.Add(CriarSkeletonBar(150, 16, 4, UiTheme.BrushFromHex("#334155")));
+            Border bPath = CriarSkeletonBar(240, 11, 3, UiTheme.BrushFromHex("#1E293B"));
+            bPath.Margin = new Thickness(0, 6, 0, 10);
+            midCol.Children.Add(bPath);
+
+            StackPanel metricsRow = new StackPanel { Orientation = Orientation.Horizontal };
+            metricsRow.Children.Add(CriarSkeletonBar(75, 22, 6, UiTheme.BrushFromHex("#1E293B")));
+            Border m2 = CriarSkeletonBar(75, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m2.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m2);
+            Border m3 = CriarSkeletonBar(80, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m3.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m3);
+            Border m4 = CriarSkeletonBar(80, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m4.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m4);
+            midCol.Children.Add(metricsRow);
+            Grid.SetColumn(midCol, 1);
+            cardGrid.Children.Add(midCol);
+
+            // Right Power button
+            StackPanel rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            rightCol.Children.Add(CriarSkeletonBar(34, 34, 8, UiTheme.BrushFromHex("#1E293B")));
+            Grid.SetColumn(rightCol, 2);
+            cardGrid.Children.Add(rightCol);
+
+            card.Child = cardGrid;
+            return card;
+        }
+
+        private Border CriarSkeletonCardDbAccessSecondary()
+        {
+            Border card = new Border();
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(16, 14, 16, 14);
+            card.Margin = _isCardsViewMode ? new Thickness(0, 0, 10, 10) : new Thickness(0, 0, 0, 10);
+            card.HorizontalAlignment = HorizontalAlignment.Stretch;
+            card.VerticalAlignment = VerticalAlignment.Top;
+            if (_isCardsViewMode) card.MinHeight = 168;
+
+            Grid cardGrid = new Grid();
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            // Left
+            StackPanel leftCol = new StackPanel { Width = 104, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            leftCol.Children.Add(CriarSkeletonBar(104, 26, 10, UiTheme.BrushFromHex("#1E293B")));
+            Grid.SetColumn(leftCol, 0);
+            cardGrid.Children.Add(leftCol);
+
+            // Middle Info
+            StackPanel midCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            midCol.Children.Add(CriarSkeletonBar(130, 16, 4, UiTheme.BrushFromHex("#334155")));
+            Border bPath = CriarSkeletonBar(200, 11, 3, UiTheme.BrushFromHex("#1E293B"));
+            bPath.Margin = new Thickness(0, 6, 0, 10);
+            midCol.Children.Add(bPath);
+
+            StackPanel metricsRow = new StackPanel { Orientation = Orientation.Horizontal };
+            metricsRow.Children.Add(CriarSkeletonBar(90, 22, 6, UiTheme.BrushFromHex("#1E293B")));
+            Border m2 = CriarSkeletonBar(85, 22, 6, UiTheme.BrushFromHex("#1E293B"));
+            m2.Margin = new Thickness(6, 0, 0, 0);
+            metricsRow.Children.Add(m2);
+            midCol.Children.Add(metricsRow);
+            Grid.SetColumn(midCol, 1);
+            cardGrid.Children.Add(midCol);
+
+            // Right Actions
+            StackPanel rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            rightCol.Children.Add(CriarSkeletonBar(34, 34, 8, UiTheme.BrushFromHex("#1E293B")));
+            Grid.SetColumn(rightCol, 2);
+            cardGrid.Children.Add(rightCol);
+
+            card.Child = cardGrid;
+            return card;
+        }
+
+        private Border CriarSkeletonLinhaListaDbAccess()
+        {
+            Border row = new Border();
+            row.Background = UiTheme.BgCard;
+            row.BorderBrush = UiTheme.BorderSubtle;
+            row.BorderThickness = new Thickness(1);
+            row.CornerRadius = new CornerRadius(8);
+            row.Padding = new Thickness(12, 8, 12, 8);
+            row.Margin = new Thickness(0, 0, 0, 6);
+
+            DockPanel dp = new DockPanel();
+            Border bBadge = CriarSkeletonBar(90, 24, 8, UiTheme.BrushFromHex("#1E293B"));
+            DockPanel.SetDock(bBadge, Dock.Left);
+            dp.Children.Add(bBadge);
+
+            StackPanel rightActions = new StackPanel { Orientation = Orientation.Horizontal };
+            rightActions.Children.Add(CriarSkeletonBar(30, 28, 6, UiTheme.BrushFromHex("#1E293B")));
+            DockPanel.SetDock(rightActions, Dock.Right);
+            dp.Children.Add(rightActions);
+
+            StackPanel midInfo = new StackPanel { Margin = new Thickness(14, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            midInfo.Children.Add(CriarSkeletonBar(160, 14, 4, UiTheme.BrushFromHex("#334155")));
+            Border bPath = CriarSkeletonBar(240, 10, 3, UiTheme.BrushFromHex("#1E293B"));
+            bPath.Margin = new Thickness(0, 4, 0, 0);
+            midInfo.Children.Add(bPath);
+            dp.Children.Add(midInfo);
+
+            row.Child = dp;
+            return row;
         }
 
         private UIElement BuildDbAccessSetupView()
@@ -447,8 +622,9 @@ namespace TOTVSHub
         }
 
         private void RenderizarCardsDbAccess()
-                {
-                    if (_dbAccessCardsContainer == null) return;
+        {
+            if (_dbAccessCardsContainer == null) return;
+            PararAnimacaoPulse(_dbAccessCardsContainer);
 
                     if (_isCardsViewMode)
                     {

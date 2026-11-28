@@ -817,6 +817,23 @@ namespace TOTVSHub
             _pageHost.Content = rootGrid;
         }
 
+        private void IniciarAnimacaoPulse(UIElement elemento)
+        {
+            if (elemento == null) return;
+            DoubleAnimation pulse = new DoubleAnimation(0.35, 0.85, TimeSpan.FromMilliseconds(850));
+            pulse.AutoReverse = true;
+            pulse.RepeatBehavior = RepeatBehavior.Forever;
+            pulse.EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut };
+            elemento.BeginAnimation(UIElement.OpacityProperty, pulse);
+        }
+
+        private void PararAnimacaoPulse(UIElement elemento)
+        {
+            if (elemento == null) return;
+            elemento.BeginAnimation(UIElement.OpacityProperty, null);
+            elemento.Opacity = 1.0;
+        }
+
         private Border CriarSkeletonBar(double width, double height, double cornerRadius = 4, Brush fill = null)
         {
             Border b = new Border();

@@ -10,6 +10,8 @@ namespace TOTVSHub
     public partial class MainWindow : Window
     {
         private HubActiveTab _currentTab = HubActiveTab.HomeOverview;
+        private int _tabSwitchToken = 0;
+        private DateTime _lastTabSwitchTime = DateTime.MinValue;
 
         public HubActiveTab CurrentTab
         {
@@ -20,22 +22,34 @@ namespace TOTVSHub
         public void SwitchToTab(HubActiveTab tab)
         {
             _currentTab = tab;
+            _lastTabSwitchTime = DateTime.UtcNow;
+            int token = ++_tabSwitchToken;
+
             switch (tab)
             {
                 case HubActiveTab.HomeOverview:
-                    if (!_isInitialScanCompleted)
-                        ShowSkeletonLoadingView();
-                    else
-                        ShowHomeOverviewView();
+                    ShowSkeletonLoadingView();
+                    if (_isInitialScanCompleted)
+                    {
+                        System.Windows.Threading.DispatcherTimer timerHome = new System.Windows.Threading.DispatcherTimer();
+                        timerHome.Interval = TimeSpan.FromMilliseconds(240);
+                        timerHome.Tick += delegate
+                        {
+                            timerHome.Stop();
+                            if (token != _tabSwitchToken || _currentTab != HubActiveTab.HomeOverview) return;
+                            ShowHomeOverviewView();
+                        };
+                        timerHome.Start();
+                    }
                     break;
                 case HubActiveTab.Ambientes:
-                    ShowDashboardView();
+                    ShowDashboardView(true);
                     break;
                 case HubActiveTab.DbAccess:
-                    ShowDbAccessView();
+                    ShowDbAccessView(true);
                     break;
                 case HubActiveTab.SmartView:
-                    ShowSmartView();
+                    ShowSmartView(true);
                     break;
             }
         }

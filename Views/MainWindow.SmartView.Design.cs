@@ -12,7 +12,7 @@ namespace TOTVSHub
 {
     public partial class MainWindow : Window
     {
-        public void ShowSmartView()
+        public void ShowSmartView(bool showSkeleton = true)
         {
             _isInDashboardView = false;
             _currentTab = HubActiveTab.SmartView;
@@ -58,8 +58,89 @@ namespace TOTVSHub
 
             _pageHost.Content = rootGrid;
 
-            RenderizarCardsSmartView();
+            if (showSkeleton)
+            {
+                RenderizarSkeletonCardsSmartView();
+            }
+            else
+            {
+                RenderizarCardsSmartView();
+            }
+
             VerificarPortasSmartViewAsync();
+        }
+
+        private void RenderizarSkeletonCardsSmartView()
+        {
+            if (_svCardsContainer == null) return;
+
+            Grid grid = new Grid();
+            grid.VerticalAlignment = VerticalAlignment.Top;
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border c1 = CriarSkeletonCardSmartView("SmartView Home (7017)");
+            Border c2 = CriarSkeletonCardSmartView("SmartView Diagnostic (7019)");
+
+            Grid.SetColumn(c1, 0);
+            grid.Children.Add(c1);
+
+            Grid.SetColumn(c2, 2);
+            grid.Children.Add(c2);
+
+            _svCardsContainer = grid;
+            if (_svScrollViewer != null) _svScrollViewer.Content = _svCardsContainer;
+
+            IniciarAnimacaoPulse(_svCardsContainer);
+        }
+
+        private Border CriarSkeletonCardSmartView(string titlePlaceholder)
+        {
+            Border card = new Border();
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(16, 14, 16, 14);
+            card.VerticalAlignment = VerticalAlignment.Top;
+            card.MinHeight = 168;
+
+            Grid cardGrid = new Grid();
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            // Left
+            StackPanel leftCol = new StackPanel { Width = 104, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            leftCol.Children.Add(CriarSkeletonBar(104, 26, 10, UiTheme.BrushFromHex("#1E293B")));
+            Border bLat = CriarSkeletonBar(65, 14, 4, UiTheme.BrushFromHex("#1E293B"));
+            bLat.Margin = new Thickness(0, 6, 0, 0);
+            bLat.HorizontalAlignment = HorizontalAlignment.Center;
+            leftCol.Children.Add(bLat);
+            Grid.SetColumn(leftCol, 0);
+            cardGrid.Children.Add(leftCol);
+
+            // Middle
+            StackPanel midCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            midCol.Children.Add(CriarSkeletonBar(160, 16, 4, UiTheme.BrushFromHex("#334155")));
+            Border bUrl = CriarSkeletonBar(140, 12, 3, UiTheme.BrushFromHex("#1E293B"));
+            bUrl.Margin = new Thickness(0, 4, 0, 0);
+            midCol.Children.Add(bUrl);
+            Border bDesc = CriarSkeletonBar(260, 11, 3, UiTheme.BrushFromHex("#1E293B"));
+            bDesc.Margin = new Thickness(0, 6, 0, 0);
+            midCol.Children.Add(bDesc);
+            Grid.SetColumn(midCol, 1);
+            cardGrid.Children.Add(midCol);
+
+            // Right
+            StackPanel rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            rightCol.Children.Add(CriarSkeletonBar(34, 34, 8, UiTheme.BrushFromHex("#1E293B")));
+            Grid.SetColumn(rightCol, 2);
+            cardGrid.Children.Add(rightCol);
+
+            card.Child = cardGrid;
+            return card;
         }
 
         private Border BuildSmartViewToolbar()
@@ -227,6 +308,7 @@ namespace TOTVSHub
         private void RenderizarCardsSmartView()
         {
             if (_svScrollViewer == null) return;
+            PararAnimacaoPulse(_svCardsContainer);
 
             string filtro = (_svFilterText ?? "").Trim().ToLowerInvariant();
 
