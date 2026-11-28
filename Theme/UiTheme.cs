@@ -301,50 +301,76 @@ namespace TOTVSHub
                 "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
                 "       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
                 "       TargetType='{x:Type ScrollBar}'>" +
+                "  <Style.Resources>" +
+                "    <ControlTemplate x:Key='HorizontalThumbTemplate' TargetType='{x:Type Thumb}'>" +
+                "      <Border x:Name='ThumbBorder' Background='#0284C7' CornerRadius='5' Height='10' MinWidth='28' VerticalAlignment='Center'/>" +
+                "      <ControlTemplate.Triggers>" +
+                "        <Trigger Property='IsMouseOver' Value='true'>" +
+                "          <Setter TargetName='ThumbBorder' Property='Background' Value='#0EA5E9'/>" +
+                "        </Trigger>" +
+                "        <Trigger Property='IsDragging' Value='true'>" +
+                "          <Setter TargetName='ThumbBorder' Property='Background' Value='#38BDF8'/>" +
+                "        </Trigger>" +
+                "      </ControlTemplate.Triggers>" +
+                "    </ControlTemplate>" +
+                "    <ControlTemplate x:Key='VerticalThumbTemplate' TargetType='{x:Type Thumb}'>" +
+                "      <Border x:Name='ThumbBorder' Background='#0284C7' CornerRadius='5' Width='10' MinHeight='28' HorizontalAlignment='Center'/>" +
+                "      <ControlTemplate.Triggers>" +
+                "        <Trigger Property='IsMouseOver' Value='true'>" +
+                "          <Setter TargetName='ThumbBorder' Property='Background' Value='#0EA5E9'/>" +
+                "        </Trigger>" +
+                "        <Trigger Property='IsDragging' Value='true'>" +
+                "          <Setter TargetName='ThumbBorder' Property='Background' Value='#38BDF8'/>" +
+                "        </Trigger>" +
+                "      </ControlTemplate.Triggers>" +
+                "    </ControlTemplate>" +
+                "    <ControlTemplate x:Key='HorizontalScrollBarTemplate' TargetType='{x:Type ScrollBar}'>" +
+                "      <Grid Height='14' Background='Transparent' Margin='2,1,2,1'>" +
+                "        <Border Background='#1E293B' Opacity='0.40' CornerRadius='5' Height='10' VerticalAlignment='Center'/>" +
+                "        <Track x:Name='PART_Track' IsDirectionReversed='false' Focusable='false'>" +
+                "          <Track.Thumb>" +
+                "            <Thumb Template='{StaticResource HorizontalThumbTemplate}'/>" +
+                "          </Track.Thumb>" +
+                "          <Track.IncreaseRepeatButton>" +
+                "            <RepeatButton Command='ScrollBar.PageRightCommand' Opacity='0' Focusable='false'/>" +
+                "          </Track.IncreaseRepeatButton>" +
+                "          <Track.DecreaseRepeatButton>" +
+                "            <RepeatButton Command='ScrollBar.PageLeftCommand' Opacity='0' Focusable='false'/>" +
+                "          </Track.DecreaseRepeatButton>" +
+                "        </Track>" +
+                "      </Grid>" +
+                "    </ControlTemplate>" +
+                "    <ControlTemplate x:Key='VerticalScrollBarTemplate' TargetType='{x:Type ScrollBar}'>" +
+                "      <Grid Width='14' Background='Transparent' Margin='1,2,1,2'>" +
+                "        <Border Background='#1E293B' Opacity='0.40' CornerRadius='5' Width='10' HorizontalAlignment='Center'/>" +
+                "        <Track x:Name='PART_Track' IsDirectionReversed='true' Focusable='false'>" +
+                "          <Track.Thumb>" +
+                "            <Thumb Template='{StaticResource VerticalThumbTemplate}'/>" +
+                "          </Track.Thumb>" +
+                "          <Track.IncreaseRepeatButton>" +
+                "            <RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0' Focusable='false'/>" +
+                "          </Track.IncreaseRepeatButton>" +
+                "          <Track.DecreaseRepeatButton>" +
+                "            <RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0' Focusable='false'/>" +
+                "          </Track.DecreaseRepeatButton>" +
+                "        </Track>" +
+                "      </Grid>" +
+                "    </ControlTemplate>" +
+                "  </Style.Resources>" +
                 "  <Setter Property='Stylus.IsFlicksEnabled' Value='false'/>" +
                 "  <Setter Property='Background' Value='Transparent'/>" +
                 "  <Setter Property='Width' Value='14'/>" +
-                "  <Setter Property='Template'>" +
-                "    <Setter.Value>" +
-                "      <ControlTemplate TargetType='{x:Type ScrollBar}'>" +
-                "        <Grid x:Name='GridRoot' Width='14' Background='Transparent' Margin='2,2,0,2'>" +
-                "          <Border Background='#1E293B' Opacity='0.40' CornerRadius='6' Width='10' HorizontalAlignment='Center'/>" +
-                "          <Track x:Name='PART_Track' IsDirectionReversed='true' Focusable='false'>" +
-                "            <Track.Thumb>" +
-                "              <Thumb x:Name='Thumb'>" +
-                "                <Thumb.Template>" +
-                "                  <ControlTemplate TargetType='{x:Type Thumb}'>" +
-                "                    <Border x:Name='ThumbBorder' Background='#0284C7' CornerRadius='5.5' Width='10' HorizontalAlignment='Center'/>" +
-                "                    <ControlTemplate.Triggers>" +
-                "                      <Trigger Property='IsMouseOver' Value='true'>" +
-                "                        <Setter TargetName='ThumbBorder' Property='Background' Value='#0EA5E9'/>" +
-                "                      </Trigger>" +
-                "                      <Trigger Property='IsDragging' Value='true'>" +
-                "                        <Setter TargetName='ThumbBorder' Property='Background' Value='#38BDF8'/>" +
-                "                      </Trigger>" +
-                "                    </ControlTemplate.Triggers>" +
-                "                  </ControlTemplate>" +
-                "                </Thumb.Template>" +
-                "              </Thumb>" +
-                "            </Track.Thumb>" +
-                "            <Track.IncreaseRepeatButton>" +
-                "              <RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0' Focusable='false'/>" +
-                "            </Track.IncreaseRepeatButton>" +
-                "            <Track.DecreaseRepeatButton>" +
-                "              <RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0' Focusable='false'/>" +
-                "            </Track.DecreaseRepeatButton>" +
-                "          </Track>" +
-                "        </Grid>" +
-                "        <ControlTemplate.Triggers>" +
-                "          <Trigger Property='Orientation' Value='Horizontal'>" +
-                "            <Setter TargetName='GridRoot' Property='Height' Value='14'/>" +
-                "            <Setter TargetName='GridRoot' Property='Width' Value='Auto'/>" +
-                "            <Setter TargetName='PART_Track' Property='IsDirectionReversed' Value='false'/>" +
-                "          </Trigger>" +
-                "        </ControlTemplate.Triggers>" +
-                "      </ControlTemplate>" +
-                "    </Setter.Value>" +
-                "  </Setter>" +
+                "  <Setter Property='MinWidth' Value='14'/>" +
+                "  <Setter Property='Template' Value='{StaticResource VerticalScrollBarTemplate}'/>" +
+                "  <Style.Triggers>" +
+                "    <Trigger Property='Orientation' Value='Horizontal'>" +
+                "      <Setter Property='Width' Value='Auto'/>" +
+                "      <Setter Property='MinWidth' Value='0'/>" +
+                "      <Setter Property='Height' Value='14'/>" +
+                "      <Setter Property='MinHeight' Value='14'/>" +
+                "      <Setter Property='Template' Value='{StaticResource HorizontalScrollBarTemplate}'/>" +
+                "    </Trigger>" +
+                "  </Style.Triggers>" +
                 "</Style>";
 
             Style sbStyle = (Style)XamlReader.Parse(xaml);
