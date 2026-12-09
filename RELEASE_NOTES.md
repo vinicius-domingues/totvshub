@@ -1,81 +1,47 @@
-﻿# TOTVSHub - Release Oficial v2.5.0
+﻿# TOTVSHub - Release Oficial v2.7.0
 
 ## 🛡️ Verificação de Integridade (SHA-256)
-
-### 🏢 1. Release Corporativa (TOTVSHub Corp)
-> **Recomendada para ambientes corporativos (TOTVS / TI corporativa / EPM):**
-> Compilado com manifesto `asInvoker` (roda diretamente como usuário comum, sem solicitar elevação UAC e sem acionar bloqueios de Privilege Management corporativo como BeyondTrust/CyberArk/Avecto).
-
 ```text
-Arquivo: Release_Corp\TOTVSHub.exe
-SHA-256: 131B87EF39B14B27E898CF29EB9994740859866271852AAAB5E84722F71EE09A
+Instalador: TOTVSHub_Setup_v2.7.0.exe
+SHA-256:    B36E5BA4E9D42730B29A7B6E69E835092A319AA9240A60CA3D696EB588B72F98
+
+Portátil:   TOTVSHub.exe
+SHA-256:    FC9696A73597821D8BAE753FADAFCEEAC1CA4B26A631E477EB263B0C47D6050E
+
+Corp (Sem UAC): TOTVSHub_Corp.exe
+SHA-256:        7A07275EAA7AF34E2D070B9D96C188F196E14911A033583967E519E2DF735A7A
 ```
 
 Para verificar no PowerShell:
 ```powershell
-Get-FileHash .\Release_Corp\TOTVSHub.exe -Algorithm SHA256
+Get-FileHash .\TOTVSHub_Setup_v2.7.0.exe -Algorithm SHA256
 ```
 
 ---
 
-### ⚡ 2. Release Total / Administrador (TOTVSHub All)
-> **Para máquinas com acesso de Administrador completo:**
-> Compilado com manifesto `requireAdministrator` (executa com privilégios de administrador para controle nativo de serviços de sistema do Windows).
-
-```text
-Arquivo: Release_All\TOTVSHub.exe
-SHA-256: 62DFE8C3AA3BA51B1619A26540D0DCF286103F077CABC04A82E59157B159AFD7
-```
-
-Para verificar no PowerShell:
-```powershell
-Get-FileHash .\Release_All\TOTVSHub.exe -Algorithm SHA256
-```
-
----
-
-## 🚀 Novidades desta Versão (v2.5.0)
-- **Modo Corporativo Nativo (`asInvoker`)**: Execução suave em notebooks corporativos protegidos por políticas de segurança de TI e Privilege Management.
-- **System Tray (Bandeja do Windows) Totalmente Reformulada**:
-  - Menu em Dark Theme nativo sem bordas ou margens brancas.
-  - Ambientes ativos exibidos diretamente no miolo principal sem submenus ou setas.
-  - 1 clique direto para abrir Protheus WebApp ou encerrar o AppServer.
-  - Clique único com botão esquerdo restaura instantaneamente a janela em primeiro plano (compatível com Windows 11).
-- **Automação do Navegador Padrão do Usuário**:
-  - Detecção inteligente do navegador configurado no Windows (Edge, Chrome, Firefox) via Registro.
-  - Delay de inicialização de 3 segundos garantindo que o AppServer suba antes da página carregar.
-- **Controle e Encerramento Robusto de Processos**:
-  - Desligamento em camadas com `ServiceController`, `Process.Kill()`, fallback para `taskkill /F /T`, `net stop` e varredura da árvore de processos.
-- **Refinamento Visual e Geometria Alinhada**:
-  - Badges de Status (RUNNING) e Usuário com largura e formato cápsula idênticos (84px). Truncamento inteligente com reticências (`...`) para nomes longos.
-  - Exibição de Nome Completo + PID ao passar o mouse (ToolTip) sobre as cápsulas.
-  - Altura uniforme entre cards com e sem anotações/comentários.
-  - Símbolo `:` para associação de chave e seção nas regras de configurações.
-  - Concordância gramatical perfeita (singular/plural) no contador de ambientes ativos.
-- **Pipeline de Build e Versionamento Dinâmico**:
-  - `pipeline.bat` integrado que sincroniza versão entre manifesto, UI, instalador Inno Setup e notas de release.
-  - Assinatura digital Authenticode com carimbo de tempo DigiCert.
+## 🚀 Novidades desta Versão (v2.7.0)
+- **Central de Monitoramento (Home) como Tela Inicial Padrão**:
+  - Novo layout 25-25-50: serviços ativos à esquerda, **Consumo Total consolidado** no centro (com gráficos donut/pizza de CPU e RAM, barras consolidadas e resumo de serviços) e **Visualizador de Logs em tempo real** à direita.
+  - Campo de busca nos logs com ícone de lupa e placeholder informativo (`Digite aqui o trecho do log para procurar...`).
+  - Novo ícone de auto-scroll (chevrons duplos para baixo) e correção do scrollbar horizontal proporcional no terminal de logs.
+- **Módulos Dedicados para DBAccess e SmartView**:
+  - **DBAccess**: leitura de `dbaccess.ini`, controle do serviço/console, detecção real do usuário do processo (com fallback padronizado para `system`), verificação já no escaneamento inicial e medição nativa precisa de CPU/RAM mesmo em serviços `AUTORIDADE NT\SISTEMA` rodando sem elevação.
+  - **SmartView**: monitoramento dedicado das portas `7017` (Home) e `7019` (Diagnostic) com latência TCP, notas e acesso rápido.
+- **Skeleton Loading com Animação Shimmer em Todas as Abas**:
+  - Tela de carregamento skeleton ao iniciar o aplicativo até a conclusão do escaneamento completo dos serviços.
+  - Skeleton animado na transição entre todas as abas (`Monitoramento`, `Ambientes`, `DBAccess` e `SmartView`), eliminando piscadas e telas vazias.
+- **Edição Corporativa sem UAC (`TOTVSHub_Corp.exe`)**:
+  - Disponibilizada versão `TOTVSHub_Corp.exe` compilada com `asInvoker` para execução em ambientes corporativos sem exigência de privilégios de administrador (UAC).
+- **Refinamentos de UI/UX, Bandeja e Arquitetura**:
+  - Gestão de D-1 / RPOCustom nos cards de AppServer com ícone de calendário diário.
+  - Harmonização de barra de informações, diretório, status e altura de cards entre AppServer, DBAccess e SmartView.
+  - Menu da bandeja (System Tray) listando todos os ambientes com status coloridos e ações diretas de iniciar/parar.
+  - Substituição de popups nativos (`MessageBox`) pelo `StyledDialog` em Dark Theme.
+  - Refatoração arquitetural separando Design e Lógica em todas as telas da aplicação.
 
 ---
 
-## 💼 Sugestão de Copy para Publicação no LinkedIn
-
-```text
-🚀 Lançamento Oficial do TOTVSHub v2.5.0: Produtividade e Segurança para Administradores TOTVS Protheus!
-
-Quem gerencia múltiplos ambientes AppServer conhece a rotina: portas concorrentes, chaves espalhadas no appserver.ini e alternância manual entre consoles e serviços do Windows.
-
-O TOTVSHub foi atualizado com melhorias de usabilidade e performance:
-
-🔹 Edição Corporativa (asInvoker): Roda tranquilamente sem exigir permissão de admin corporativo nem UAC;
-🔹 Acesso rápido na bandeja do sistema: veja ambientes ativos no miolo e abra o WebApp em 1 clique;
-🔹 Restauração imediata em primeiro plano e integração ao navegador padrão do usuário com delay automático;
-🔹 Encerramento e reinício infalíveis de consoles e serviços Protheus via controle de processos em camadas;
-🔹 Cards com alturas uniformes, badges alinhados e PID revelado discretamente no tooltip;
-🔹 Editor visual de appserver.ini com layout Masonry e gravação atômica anti-corrupção.
-
-📦 Baixe a versão oficial (com integridade SHA-256 verificável):
-https://github.com/vinicius-domingues/totvshub/releases/tag/v2.5.0
-
-#TOTVS #Protheus #ERP #Dev #DotNet #SoftwareEngineering #SysAdmin #OpenSource #Tech
-```
+## 📦 Qual arquivo baixar?
+- **`TOTVSHub_Setup_v2.7.0.exe`**: Instalador oficial para Windows (requer administrador, ideal para controle completo de serviços do Windows).
+- **`TOTVSHub.exe`**: Executável portátil padrão (ofuscado e assinado digitalmente, com elevação administrativa).
+- **`TOTVSHub_Corp.exe`**: Executável portátil corporativo (`asInvoker`, não solicita UAC — ideal para estações corporativas com restrição de administrador).

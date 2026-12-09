@@ -60,6 +60,7 @@ if !CSC_CORP_ERR!==0 (
     if not exist "Release_Corp" mkdir "Release_Corp"
     copy /y "TOTVSHub.exe" "Release_All\TOTVSHub.exe" >nul 2>&1
     copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub.exe" >nul 2>&1
+    copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub_Corp.exe" >nul 2>&1
 ) else (
     echo [ERRO] Falha na compilacao de TOTVSHub_Corp.exe.
     if "%NOPAUSE%"=="" pause

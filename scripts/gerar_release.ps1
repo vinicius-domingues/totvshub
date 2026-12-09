@@ -7,7 +7,7 @@ Write-Host '========================================================' -Foregroun
 $rootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $issPath = Join-Path $rootDir 'scripts\installer.iss'
-$version = '2.5.0'
+$version = '2.7.0'
 if (Test-Path $issPath) {
     $match = Select-String -Path $issPath -Pattern '#define MyAppVersion "([^"]+)"'
     if ($match -and $match.Matches.Groups.Count -gt 1) {
@@ -19,6 +19,8 @@ $portableExe = Join-Path $rootDir 'Dist_Protected\TOTVSHub.exe'
 if (-not (Test-Path $portableExe)) {
     $portableExe = Join-Path $rootDir 'TOTVSHub.exe'
 }
+
+$corpExe = Join-Path $rootDir 'TOTVSHub_Corp.exe'
 
 $setupName = "TOTVSHub_Setup_v$version.exe"
 $setupExe = Join-Path $rootDir "Output\$setupName"
@@ -45,6 +47,15 @@ if (Test-Path $portableExe) {
     Write-Host "  Hash: $portHash" -ForegroundColor Green
     $lines += "Portátil:   TOTVSHub.exe"
     $lines += "SHA-256:    $portHash"
+    $lines += ""
+}
+
+if (Test-Path $corpExe) {
+    $corpHash = (Get-FileHash -Path $corpExe -Algorithm SHA256).Hash
+    Write-Host "[INFO] Corporativo: TOTVSHub_Corp.exe (asInvoker / sem UAC)" -ForegroundColor Gray
+    Write-Host "  Hash: $corpHash" -ForegroundColor Green
+    $lines += "Corp (Sem UAC): TOTVSHub_Corp.exe"
+    $lines += "SHA-256:        $corpHash"
 }
 
 $lines += @(
@@ -58,54 +69,35 @@ $lines += @(
 '---',
 '',
 "## 🚀 Novidades desta Versão (v$version)",
-'- **System Tray (Bandeja do Windows) Totalmente Reformulada**:',
-'  - Menu em Dark Theme nativo sem bordas ou margens brancas.',
-'  - Ambientes ativos exibidos diretamente no miolo principal sem submenus ou setas.',
-'  - 1 clique direto para abrir Protheus WebApp ou encerrar o AppServer.',
-'  - Clique único com botão esquerdo restaura instantaneamente a janela em primeiro plano (compatível com Windows 11).',
-'- **Automação do Navegador Padrão do Usuário**:',
-'  - Detecção inteligente do navegador configurado no Windows (Edge, Chrome, Firefox) via Registro.',
-'  - Delay de inicialização de 3 segundos garantindo que o AppServer suba antes da página carregar.',
-'- **Controle e Encerramento Robusto de Processos**:',
-'  - Elevação com `requireAdministrator` no manifesto da aplicação.',
-'  - Desligamento em camadas com `ServiceController`, `Process.Kill()`, fallback para `taskkill /F /T`, `net stop` e varredura da árvore de processos.',
-'- **Refinamento Visual e Geometria Alinhada**:',
-'  - Badges de Status (RUNNING) e Usuário com largura e formato cápsula idênticos (84px). Truncamento inteligente com reticências (`...`) para nomes longos.',
-'  - Exibição de Nome Completo + PID ao passar o mouse (ToolTip) sobre as cápsulas.',
-'  - Altura uniforme entre cards com e sem anotações/comentários.',
-'  - Símbolo `:` para associação de chave e seção nas regras de configurações.',
-'  - Concordância gramatical perfeita (singular/plural) no contador de ambientes ativos.',
-'- **Pipeline de Build e Versionamento Dinâmico**:',
-'  - `pipeline.bat` integrado que sincroniza versão entre manifesto, UI, instalador Inno Setup e notas de release.',
-'  - Proteção anti-reversa via Obfuscar e assinatura digital com carimbo de tempo DigiCert.',
+'- **Central de Monitoramento (Home) como Tela Inicial Padrão**:',
+'  - Novo layout 25-25-50: serviços ativos à esquerda, **Consumo Total consolidado** no centro (com gráficos donut/pizza de CPU e RAM, barras consolidadas e resumo de serviços) e **Visualizador de Logs em tempo real** à direita.',
+'  - Campo de busca nos logs com ícone de lupa e placeholder informativo (`Digite aqui o trecho do log para procurar...`).',
+'  - Novo ícone de auto-scroll (chevrons duplos para baixo) e correção do scrollbar horizontal proporcional no terminal de logs.',
+'- **Módulos Dedicados para DBAccess e SmartView**:',
+'  - **DBAccess**: leitura de `dbaccess.ini`, controle do serviço/console, detecção real do usuário do processo (com fallback padronizado para `system`), verificação já no escaneamento inicial e medição nativa precisa de CPU/RAM mesmo em serviços `AUTORIDADE NT\SISTEMA` rodando sem elevação.',
+'  - **SmartView**: monitoramento dedicado das portas `7017` (Home) e `7019` (Diagnostic) com latência TCP, notas e acesso rápido.',
+'- **Skeleton Loading com Animação Shimmer em Todas as Abas**:',
+'  - Tela de carregamento skeleton ao iniciar o aplicativo até a conclusão do escaneamento completo dos serviços.',
+'  - Skeleton animado na transição entre todas as abas (`Monitoramento`, `Ambientes`, `DBAccess` e `SmartView`), eliminando piscadas e telas vazias.',
+'- **Edição Corporativa sem UAC (`TOTVSHub_Corp.exe`)**:',
+'  - Disponibilizada versão `TOTVSHub_Corp.exe` compilada com `asInvoker` para execução em ambientes corporativos sem exigência de privilégios de administrador (UAC).',
+'- **Refinamentos de UI/UX, Bandeja e Arquitetura**:',
+'  - Gestão de D-1 / RPOCustom nos cards de AppServer com ícone de calendário diário.',
+'  - Harmonização de barra de informações, diretório, status e altura de cards entre AppServer, DBAccess e SmartView.',
+'  - Menu da bandeja (System Tray) listando todos os ambientes com status coloridos e ações diretas de iniciar/parar.',
+'  - Substituição de popups nativos (`MessageBox`) pelo `StyledDialog` em Dark Theme.',
+'  - Refatoração arquitetural separando Design e Lógica em todas as telas da aplicação.',
 '',
 '---',
 '',
-'## 💼 Sugestão de Copy para Publicação no LinkedIn',
-'',
-'```text',
-"🚀 Lançamento Oficial do TOTVSHub v${version}: Produtividade e Segurança para Administradores TOTVS Protheus!",
-'',
-'Quem gerencia múltiplos ambientes AppServer conhece a rotina: portas concorrentes, chaves espalhadas no appserver.ini e alternância manual entre consoles e serviços do Windows.',
-'',
-'O TOTVSHub foi atualizado com melhorias de usabilidade e performance:',
-'',
-'🔹 Acesso rápido na bandeja do sistema: veja ambientes ativos no miolo e abra o WebApp em 1 clique;',
-'🔹 Restauração imediata em primeiro plano e integração ao navegador padrão do usuário com delay automático;',
-'🔹 Encerramento e reinício infalíveis de consoles e serviços Protheus via controle elevado de processos;',
-'🔹 Cards com alturas uniformes, badges alinhados e PID revelado discretamente no tooltip;',
-'🔹 Editor visual de appserver.ini com layout Masonry e gravação atômica anti-corrupção;',
-'🔹 Instalador oficial assinado digitalmente e binário portátil protegido contra engenharia reversa.',
-'',
-'📦 Baixe a versão oficial (com integridade SHA-256 verificável):',
-"https://github.com/vinicius-domingues/totvshub/releases/tag/v$version",
-'',
-'#TOTVS #Protheus #ERP #Dev #DotNet #SoftwareEngineering #SysAdmin #OpenSource #Tech',
-'```'
+'## 📦 Qual arquivo baixar?',
+"- **``$setupName``**: Instalador oficial para Windows (requer administrador, ideal para controle completo de serviços do Windows).",
+'- **`TOTVSHub.exe`**: Executável portátil padrão (ofuscado e assinado digitalmente, com elevação administrativa).',
+'- **`TOTVSHub_Corp.exe`**: Executável portátil corporativo (`asInvoker`, não solicita UAC — ideal para estações corporativas com restrição de administrador).'
 )
 
 $releasePath = Join-Path $rootDir 'RELEASE_NOTES.md'
 [System.IO.File]::WriteAllLines($releasePath, $lines, [System.Text.Encoding]::UTF8)
 
 Write-Host ''
-Write-Host '[SUCESSO] RELEASE_NOTES.md atualizado com os dois binarios!' -ForegroundColor Green
+Write-Host '[SUCESSO] RELEASE_NOTES.md atualizado com todos os binarios!' -ForegroundColor Green
