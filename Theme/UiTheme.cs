@@ -16,7 +16,7 @@ namespace TOTVSHub
 {
     public static class UiTheme
     {
-        public const string AppVersion = "2.7.1";
+        public const string AppVersion = "3.0.0";
         public const string DefaultUpdateDriveUrl = "https://drive.google.com";
 
         // Tom azul unico padronizado para todos os botoes azuis e toggles
@@ -1196,6 +1196,78 @@ namespace TOTVSHub
             path.Data = Geometry.Parse("M 7,6 L 12,11 L 17,6 M 7,13 L 12,18 L 17,13");
             path.Stroke = strokeBrush;
             path.StrokeThickness = 1.8;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Substituir D-1 (Calendario com seta de substituicao/download)
+        public static UIElement CreateD1ReplaceIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 4,4 L 16,4 C 17,4 17.5,4.5 17.5,5.5 L 17.5,16.5 C 17.5,17.5 17,18 16,18 L 4,18 C 3,18 2.5,17.5 2.5,16.5 L 2.5,5.5 C 2.5,4.5 3,4 4,4 Z M 6.5,2 L 6.5,5.5 M 13.5,2 L 13.5,5.5 M 2.5,8 L 17.5,8 M 10,10.5 L 10,15.5 M 7.5,13 L 10,15.5 L 12.5,13");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Atualizar dbapi (Cilindro de banco de dados / cliente DB)
+        public static UIElement CreateDbApiIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 4,5 A 6,2.5 0 1,0 16,5 A 6,2.5 0 1,0 4,5 Z M 4,5 L 4,15 A 6,2.5 0 0,0 16,15 L 16,5 M 4,10 A 6,2.5 0 0,0 16,10");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Trocar / Atualizar Binario (Microchip / executavel)
+        public static UIElement CreateBinaryChipIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 6,6 L 14,6 L 14,14 L 6,14 Z M 8.5,8.5 L 11.5,8.5 L 11.5,11.5 L 8.5,11.5 Z M 8,3 L 8,6 M 12,3 L 12,6 M 8,14 L 8,17 M 12,14 L 12,17 M 3,8 L 6,8 M 3,12 L 6,12 M 14,8 L 17,8 M 14,12 L 17,12");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Abrir no Explorer (Pasta aberta em contorno)
+        public static UIElement CreateOpenExplorerIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 2,6 C 2,5 2.8,4 4,4 L 8,4 L 10,6 L 16,6 C 17,6 17.5,6.8 17.5,7.8 L 17.5,9 M 2,6 L 2,16 C 2,17 2.8,17.5 4,17.5 L 15.5,17.5 C 16.5,17.5 17.2,16.8 17.5,15.8 L 19,10.5 C 19.2,9.7 18.6,9 17.8,9 L 5.2,9 C 4.3,9 3.6,9.6 3.4,10.4 L 2,16");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
             path.StrokeStartLineCap = PenLineCap.Round;
             path.StrokeEndLineCap = PenLineCap.Round;
             path.StrokeLineJoin = PenLineJoin.Round;

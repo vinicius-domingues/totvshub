@@ -1,55 +1,41 @@
-﻿# TOTVSHub - Release Oficial v2.7.1
+# TOTVSHub - Release Oficial v3.0.0
 
 ## 🛡️ Verificação de Integridade (SHA-256)
 ```text
 Portátil:   TOTVSHub.exe
-SHA-256:    0A3166C80C618806460118EF7226525109860CF745D2936E908F0E1164544534
+SHA-256:    496139B1BDFBF370A7ADADBE7E3A8E05640A79E1D81BAEE83681E241CFF40CE3
 
 Corp (Sem UAC): TOTVSHub_Corp.exe
-SHA-256:        796F2252C75ED6C617ADC8B5B09021DF01A5D4FD4577D68AE37EAA46BCF2B1D5
+SHA-256:        C957368C4282CB7FC8B4416A9691A1DE9CF1D359A7906DE415A3C10175B20B9B
 ```
 
 Para verificar no PowerShell:
 ```powershell
-Get-FileHash .\TOTVSHub_Setup_v2.7.1.exe -Algorithm SHA256
+Get-FileHash .\TOTVSHub_Setup_v3.0.0.exe -Algorithm SHA256
 ```
 
 ---
 
-## 🚀 Novidades desta Versão (v2.7.1)
-- **Inicialização de AppServer sem solicitação de usuário e senha (UAC)**:
-  - Removido o disparo forçado de elevação (`runas`) ao iniciar o `appserver.exe -console`, eliminando a exigência de credenciais de administrador especialmente na edição corporativa (`TOTVSHub_Corp.exe`).
-  - Verificação de atalhos `.lnk` com flag de elevação (`RunAsUser`) para evitar prompts inesperados de UAC.
-- **Dois botões de acesso rápido ao Protheus nos cards**:
-  - **`Protheus (webapp)`**: abre `http://localhost:<WEBAPP:PORT>`.
-  - **`Protheus (tcp)`**: abre `http://localhost:<TCP:PORT>` (também disponível no menu da bandeja do sistema).
-  - Largura dos botões de link ajustada para exibir ambos os rótulos por completo sem truncamento e alinhados ao topo do botão de opções (três pontos).
-  - Menu da bandeja (System Tray) com dois iniciadores (`Iniciar Protheus (webapp)` e `Iniciar Protheus (tcp)`), abrindo automaticamente no navegador padrão do sistema e lembrando a última escolha do usuário (padrão `tcp` se nunca clicado).
-- **Encerramento robusto de serviços e processos (AppServer e DBAccess)**:
-  - Restaurada e reforçada a estratégia de encerramento em camadas: `ServiceController.Stop`, fallback silencioso via `net stop` / `sc stop`, coleta completa de PIDs (por serviço, executável e portas TCP/WebApp/REST com suporte a `LISTENING`/`ESCUTANDO`), `Process.Kill()` e fallback `taskkill /F /T /PID`.
-  - Adicionada detecção automática do serviço Windows do DBAccess via WMI para parada e reinício confiáveis.
-- **Central de Monitoramento (Home) como Tela Inicial Padrão**:
-  - Novo layout 25-25-50: serviços ativos à esquerda, **Consumo Total consolidado** no centro (com gráficos donut/pizza de CPU e RAM, barras consolidadas e resumo de serviços) e **Visualizador de Logs em tempo real** à direita.
-  - Campo de busca nos logs com ícone de lupa e placeholder informativo (`Digite aqui o trecho do log para procurar...`).
-  - Novo ícone de auto-scroll (chevrons duplos para baixo) e correção do scrollbar horizontal proporcional no terminal de logs.
-- **Módulos Dedicados para DBAccess e SmartView**:
-  - **DBAccess**: leitura de `dbaccess.ini`, controle do serviço/console, detecção real do usuário do processo (com fallback padronizado para `system`), verificação já no escaneamento inicial e medição nativa precisa de CPU/RAM mesmo em serviços `AUTORIDADE NT\SISTEMA` rodando sem elevação.
-  - **SmartView**: monitoramento dedicado das portas `7017` (Home) e `7019` (Diagnostic) com latência TCP, notas e acesso rápido.
-- **Skeleton Loading com Animação Shimmer em Todas as Abas**:
-  - Tela de carregamento skeleton ao iniciar o aplicativo até a conclusão do escaneamento completo dos serviços.
-  - Skeleton animado na transição entre todas as abas (`Monitoramento`, `Ambientes`, `DBAccess` e `SmartView`), eliminando piscadas e telas vazias.
-- **Edição Corporativa sem UAC (`TOTVSHub_Corp.exe`)**:
-  - Disponibilizada versão `TOTVSHub_Corp.exe` compilada com `asInvoker` para execução em ambientes corporativos sem exigência de privilégios de administrador (UAC).
-- **Refinamentos de UI/UX, Bandeja e Arquitetura**:
-  - Gestão de D-1 / RPOCustom nos cards de AppServer com ícone de calendário diário.
-  - Harmonização de barra de informações, diretório, status e altura de cards entre AppServer, DBAccess e SmartView.
-  - Menu da bandeja (System Tray) listando todos os ambientes com status coloridos e ações diretas de iniciar/parar.
-  - Substituição de popups nativos (`MessageBox`) pelo `StyledDialog` em Dark Theme.
-  - Refatoração arquitetural separando Design e Lógica em todas as telas da aplicação.
+## 🚀 Novidades desta Versão (v3.0.0)
+1. **Fluxo unificado `Substituir D-1`**: opções de atualizar e baixar D-1 reunidas em uma única entrada com status visual mostrando se a base já possui D-1 ativo/salvo.
+2. **Tela `Baixar` simplificada (4 cards)**: removidos botões extras (`Procurar .rpo`, `Abrir`, `Atualizar D-1 da base`), retornando automaticamente à tela anterior (`Atualizar/informar` / `Baixar`).
+3. **Download real de D-1 com progresso**: streaming via `HttpWebRequest` direto para `Downloads` mantendo o nome `tttm120.rpo` (incrementando `tttm120_1.rpo`, etc. se já existir), com barra de progresso real (`%`, MB e MB/s) e aviso de conclusão.
+4. **Link atualizado do D-1 12.1.2610**: apontando para o repositório oficial `next/repositorio/release26/`.
+5. **Anexo manual de D-1 assíncrono (sem travamento)**: cópia com buffer de 4 MB em thread dedicada e barra de progresso por etapa, eliminando congelamento de UI com RPOs grandes (~810 MB).
+6. **Troca de binário do AppServer aprimorada**: preservação automática também da pasta `webapp` completa e dos atalhos `.lnk` do `appserver.exe` da pasta `.old`.
+7. **Troca de binário do DBAccess completa**: seleciona e salva pasta do novo binário, para o serviço, renomeia atual para `.old` (incrementando `.old1`, `.old2`...), aplica o novo, restaura `dbaccess.ini`, grava `binario_atualizado_por_totvshub.txt` e inicia automaticamente o novo DBAccess.
+8. **Seletor moderno de pastas (`IFileOpenDialog`)**: troca de binário do AppServer e do DBAccess usando o diálogo moderno do Windows Explorer.
+9. **Ordenação automática de ambientes rodando**: ambientes `Active` sobem automaticamente para o topo da lista e retornam à ordem original ao parar.
+10. **Notificações do Windows configuráveis**: toggle nas Configurações (desativado por padrão) para avisar status de ações explícitas (iniciar/parar/reiniciar, trocas e atualizações de binário), sem ruído de bases paradas.
+11. **Correção da abertura automática no navegador**: priorização de `explorer.exe` (compatível com execução elevada + Brave/Chrome/Edge), espera ativa até o AppServer ficar pronto e verificação de porta TCP.
+12. **Suporte multiusuário em servidor (`Local\` Mutex)**: troca de `Global\` para `Local\` no `Program.cs` permitindo sessões RDP simultâneas independentes.
+13. **Atualizar `dbapi` no AppServer e em lote no DBAccess**: cópia automática da pasta `client` do DBAccess (sem caminho chumbado), incluindo modal multi-seleção com CheckBox de todos os AppServers não ocultos no DBAccess.
+14. **Eliminação do lag ao iniciar/parar pela bandeja**: remoção de sincronização WMI/`netstat` na thread de UI e despacho assíncrono dos cliques do menu de bandeja.
+15. **Filtro `.old` por substring e ícones exclusivos por função**: qualquer pasta contendo `.old` (`.old`, `.old1`, etc.) é filtrada quando a opção está ativa, e cada ação nos cards de Ambientes, DBAccess e SmartView possui ícone vetorial dedicado com identidade visual consistente.
 
 ---
 
-## 📦 Qual arquivo baixar?
-- **`TOTVSHub_Setup_v2.7.1.exe`**: Instalador oficial para Windows (requer administrador, ideal para controle completo de serviços do Windows).
-- **`TOTVSHub.exe`**: Executável portátil padrão (ofuscado e assinado digitalmente, com elevação administrativa).
-- **`TOTVSHub_Corp.exe`**: Executável portátil corporativo (`asInvoker`, não solicita UAC — ideal para estações corporativas com restrição de administrador).
+## 📦 Versões Disponíveis
+- **`TOTVSHub.exe`**: Versão portátil padrão (requer administrador para controle total de serviços do Windows).
+- **`TOTVSHub_Corp.exe`**: Versão corporativa sem UAC (`asInvoker`).
+- **`TOTVSHub_Setup_v3.0.0.exe`**: Instalador oficial para Windows.

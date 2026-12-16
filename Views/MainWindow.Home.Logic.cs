@@ -128,6 +128,25 @@ namespace TOTVSHub
                     return result;
                 }
 
+        private static bool PortaLocalhostAberta(int port, int timeoutMs = 400)
+                {
+                    if (port <= 0) return false;
+                    try
+                    {
+                        using (System.Net.Sockets.TcpClient tcp = new System.Net.Sockets.TcpClient())
+                        {
+                            IAsyncResult ar = tcp.BeginConnect("127.0.0.1", port, null, null);
+                            if (ar.AsyncWaitHandle.WaitOne(timeoutMs, false))
+                            {
+                                tcp.EndConnect(ar);
+                                return true;
+                            }
+                        }
+                    }
+                    catch { }
+                    return false;
+                }
+
         private void AbrirUrlNoNavegador(string url, int delaySeconds)
                 {
                     if (string.IsNullOrWhiteSpace(url)) return;
@@ -136,6 +155,26 @@ namespace TOTVSHub
                     {
                         if (delaySeconds > 0)
                             Thread.Sleep(delaySeconds * 1000);
+
+                        // Se for localhost:<porta> apos inicializacao, aguarda brevemente a porta aceitar conexao
+                        if (delaySeconds > 0)
+                        {
+                            try
+                            {
+                                Uri uri = new Uri(url);
+                                if ((string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase) || uri.Host == "127.0.0.1") && uri.Port > 0)
+                                {
+                                    int waitedMs = 0;
+                                    while (waitedMs < 6000 && !PortaLocalhostAberta(uri.Port, 350))
+                                    {
+                                        Thread.Sleep(350);
+                                        waitedMs += 700;
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+
                         AbrirNavegadorPadraoDoSistema(url);
                     });
                 }
@@ -144,9 +183,33 @@ namespace TOTVSHub
                 {
                     if (string.IsNullOrWhiteSpace(targetUrl)) return;
 
+                    // 1. Prioriza explorer.exe: delega ao shell nao-elevado do usuario (Medium IL),
+                    // evitando falha de handoff IPC quando TOTVSHub roda como Administrador e o navegador (Brave/Chrome/Edge) ja esta aberto.
+                    try
+                    {
+                        ProcessStartInfo psiExplorer = new ProcessStartInfo();
+                        psiExplorer.FileName = "explorer.exe";
+                        psiExplorer.Arguments = string.Format("\"{0}\"", targetUrl);
+                        psiExplorer.UseShellExecute = true;
+                        Process.Start(psiExplorer);
+                        return;
+                    }
+                    catch { }
+
+                    // 2. Fallback via associacao padrao do Shell
+                    try
+                    {
+                        ProcessStartInfo psiShell = new ProcessStartInfo();
+                        psiShell.FileName = targetUrl;
+                        psiShell.UseShellExecute = true;
+                        Process.Start(psiShell);
+                        return;
+                    }
+                    catch { }
+
+                    // 3. Fallback direto pelo registro de UserChoice
                     string browserExe = null;
                     string browserArgs = null;
-
                     try
                     {
                         using (var userChoiceKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
@@ -186,32 +249,11 @@ namespace TOTVSHub
                             ProcessStartInfo psi = new ProcessStartInfo();
                             psi.FileName = browserExe;
                             psi.Arguments = browserArgs;
-                            psi.UseShellExecute = false;
+                            psi.UseShellExecute = true;
                             Process.Start(psi);
-                            return;
                         }
                         catch { }
                     }
-
-                    try
-                    {
-                        ProcessStartInfo psiExplorer = new ProcessStartInfo();
-                        psiExplorer.FileName = "explorer.exe";
-                        psiExplorer.Arguments = string.Format("\"{0}\"", targetUrl);
-                        psiExplorer.UseShellExecute = true;
-                        Process.Start(psiExplorer);
-                        return;
-                    }
-                    catch { }
-
-                    try
-                    {
-                        ProcessStartInfo psiFallback = new ProcessStartInfo();
-                        psiFallback.FileName = targetUrl;
-                        psiFallback.UseShellExecute = true;
-                        Process.Start(psiFallback);
-                    }
-                    catch { }
                 }
 
         private static void ExtrairExecutavelEArgumentos(string rawCommand, string url, out string exePath, out string args)
@@ -274,7 +316,11 @@ namespace TOTVSHub
 
                     SalvarPreferenciaModoProtheus(amb, "webapp");
                     string url = string.Format("http://localhost:{0}", amb.WebAppPort);
-                    if (amb.State != EnvRunState.Active)
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(url, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
                     {
                         int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
@@ -295,7 +341,11 @@ namespace TOTVSHub
 
                     SalvarPreferenciaModoProtheus(amb, "tcp");
                     string url = string.Format("http://localhost:{0}", amb.TcpPort);
-                    if (amb.State != EnvRunState.Active)
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(url, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
                     {
                         int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
@@ -315,7 +365,11 @@ namespace TOTVSHub
                     }
         
                     string url = string.Format("http://localhost:{0}/rest", amb.RestPort);
-                    if (amb.State != EnvRunState.Active)
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(url, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
                     {
                         int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
@@ -335,7 +389,11 @@ namespace TOTVSHub
                     }
         
                     string url = string.Format("http://localhost:{0}/ws", amb.WebServicesPort);
-                    if (amb.State != EnvRunState.Active)
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(url, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
                     {
                         int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
@@ -359,7 +417,11 @@ namespace TOTVSHub
                         return;
                     }
         
-                    if (amb.State != EnvRunState.Active)
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(url, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
                     {
                         int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
@@ -740,19 +802,41 @@ namespace TOTVSHub
                         try
                         {
                             IniciarPorLinhaDeComandoOuServico(amb, amb.IsServiceRegistered);
-                            Thread.Sleep(1500);
-                            SincronizarEstadoProcessosEServicos(_ambientes.ToList(), fetchUser);
+                            Thread.Sleep(1000);
+
+                            // Aguarda ate 10s o AppServer ficar ativo (em background, sem travar UI/bandeja)
+                            int waitedMs = 0;
+                            while (waitedMs < 10000)
+                            {
+                                SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser, true);
+                                if (amb.State == EnvRunState.Active) break;
+                                amb.State = EnvRunState.Initializing;
+                                Thread.Sleep(500);
+                                waitedMs += 500;
+                            }
+                            if (amb.State == EnvRunState.Initializing)
+                                amb.State = EnvRunState.Stopped;
+                        }
+                        catch
+                        {
+                            if (amb.State == EnvRunState.Initializing)
+                                amb.State = EnvRunState.Stopped;
                         }
                         finally
                         {
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
-                                if (amb.State == EnvRunState.Initializing)
-                                    amb.State = EnvRunState.Stopped;
-                                SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
                                 AtualizarResumoEVisualCards();
-                                if (amb.State == EnvRunState.Active && onStartedCallback != null)
-                                    onStartedCallback();
+                                if (amb.State == EnvRunState.Active)
+                                {
+                                    NotificarWindows("Ambiente Iniciado", string.Format("{0} está em execução.", amb.NomeIni));
+                                    if (onStartedCallback != null)
+                                        onStartedCallback();
+                                }
+                                else
+                                {
+                                    NotificarWindows("Falha ao Iniciar", string.Format("Não foi possível confirmar a inicialização de {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
+                                }
                             }));
                         }
                     });
@@ -773,17 +857,27 @@ namespace TOTVSHub
                         try
                         {
                             PararPorPidOuServico(amb);
-                            Thread.Sleep(600);
+                            Thread.Sleep(400);
+                            amb.State = EnvRunState.Stopped;
+                            amb.Pid = 0;
+                            amb.ProcessUser = null;
+                            SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser, true);
+                        }
+                        catch
+                        {
+                            amb.State = EnvRunState.Stopped;
+                            amb.Pid = 0;
+                            amb.ProcessUser = null;
                         }
                         finally
                         {
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
-                                amb.State = EnvRunState.Stopped;
-                                amb.Pid = 0;
-                                amb.ProcessUser = null;
-                                SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
                                 AtualizarResumoEVisualCards();
+                                if (amb.State == EnvRunState.Active)
+                                    NotificarWindows("Não foi possível parar", string.Format("{0} continuou em execução (verifique permissões).", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
+                                else
+                                    NotificarWindows("Ambiente Parado", string.Format("{0} foi encerrado.", amb.NomeIni));
                             }));
                         }
                     });
@@ -805,19 +899,36 @@ namespace TOTVSHub
                         try
                         {
                             PararPorPidOuServico(amb);
-                            Thread.Sleep(1000);
+                            Thread.Sleep(800);
                             IniciarPorLinhaDeComandoOuServico(amb, wasService);
-                            Thread.Sleep(1500);
-                            SincronizarEstadoProcessosEServicos(_ambientes.ToList(), fetchUser);
+                            Thread.Sleep(1000);
+
+                            int waitedMs = 0;
+                            while (waitedMs < 10000)
+                            {
+                                SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser, true);
+                                if (amb.State == EnvRunState.Active) break;
+                                amb.State = EnvRunState.Initializing;
+                                Thread.Sleep(500);
+                                waitedMs += 500;
+                            }
+                            if (amb.State == EnvRunState.Initializing)
+                                amb.State = EnvRunState.Stopped;
+                        }
+                        catch
+                        {
+                            if (amb.State == EnvRunState.Initializing)
+                                amb.State = EnvRunState.Stopped;
                         }
                         finally
                         {
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
-                                if (amb.State == EnvRunState.Initializing)
-                                    amb.State = EnvRunState.Stopped;
-                                SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
                                 AtualizarResumoEVisualCards();
+                                if (amb.State == EnvRunState.Active)
+                                    NotificarWindows("Ambiente Reiniciado", string.Format("{0} foi reiniciado com sucesso.", amb.NomeIni));
+                                else
+                                    NotificarWindows("Falha ao Reiniciar", string.Format("{0} não voltou a rodar após o reinício.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
                             }));
                         }
                     });
@@ -1242,6 +1353,7 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, false);
                             btnD1.ToolTip = "D-1 Inativo (Clique para ativar D-1)";
                             MarcarNecessitaReinicio(amb);
+                            NotificarWindows("D-1 Desativado", string.Format("RPO padrão restaurado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -1249,7 +1361,7 @@ namespace TOTVSHub
 
                             if (d1Files.Length == 0)
                             {
-                                PerguntarBaixarOuInformarD1(amb, false);
+                                PerguntarBaixarOuInformarD1(amb, true);
                                 return;
                             }
 
@@ -1273,6 +1385,7 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, true);
                             btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrão)";
                             MarcarNecessitaReinicio(amb);
+                            NotificarWindows("D-1 Ativado", string.Format("Repositório D-1 ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -1281,7 +1394,36 @@ namespace TOTVSHub
                     }
                 }
 
-        private bool AnexarD1Manualmente(AmbienteInfo amb, bool atualizarBase, Window ownerDlg = null, string preselectedFilePath = null)
+        private static void CopiarArquivoComProgresso(string origem, string destino, Action<long, long> onProgress)
+                {
+                    long totalBytes = new FileInfo(origem).Length;
+                    long copied = 0;
+                    Stopwatch sw = Stopwatch.StartNew();
+                    long lastTick = -1000;
+                    byte[] buffer = new byte[4 * 1024 * 1024]; // 4 MB
+
+                    using (FileStream fsIn = new FileStream(origem, FileMode.Open, FileAccess.Read, FileShare.Read, buffer.Length))
+                    using (FileStream fsOut = new FileStream(destino, FileMode.Create, FileAccess.Write, FileShare.None, buffer.Length))
+                    {
+                        int read;
+                        while ((read = fsIn.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            fsOut.Write(buffer, 0, read);
+                            copied += read;
+                            if (onProgress != null)
+                            {
+                                long nowMs = sw.ElapsedMilliseconds;
+                                if (nowMs - lastTick >= 100 || copied >= totalBytes)
+                                {
+                                    lastTick = nowMs;
+                                    onProgress(copied, totalBytes);
+                                }
+                            }
+                        }
+                    }
+                }
+
+        private bool AnexarD1Manualmente(AmbienteInfo amb, bool atualizarBase, Window ownerDlg = null, string preselectedFilePath = null, string initialSuggestedPath = null)
                 {
                     if (amb == null) return false;
 
@@ -1293,66 +1435,232 @@ namespace TOTVSHub
                         dlg.Filter = "Arquivos RPO (*.rpo)|*.rpo";
                         dlg.CheckFileExists = true;
 
+                        if (!string.IsNullOrWhiteSpace(initialSuggestedPath) && File.Exists(initialSuggestedPath))
+                        {
+                            try
+                            {
+                                dlg.InitialDirectory = Path.GetDirectoryName(initialSuggestedPath);
+                                dlg.FileName = Path.GetFileName(initialSuggestedPath);
+                            }
+                            catch { }
+                        }
+                        else
+                        {
+                            string downloadsDir = Path.Combine(
+                                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                                "Downloads");
+                            if (Directory.Exists(downloadsDir))
+                                dlg.InitialDirectory = downloadsDir;
+                        }
+
                         if (dlg.ShowDialog(ownerDlg ?? this) != true || string.IsNullOrEmpty(dlg.FileName) || !File.Exists(dlg.FileName))
                             return false;
 
                         chosenPath = dlg.FileName;
                     }
 
-                    try
+                    bool d1JaAtivo = ObterD1Ativos().Contains(amb.AppDir);
+                    bool aplicarNaBase = atualizarBase || d1JaAtivo;
+
+                    Window progDlg = new Window();
+                    progDlg.Title = "Aplicando D-1 - " + amb.NomeIni;
+                    progDlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+                    progDlg.Owner = ownerDlg ?? this;
+                    progDlg.Width = 480;
+                    progDlg.SizeToContent = SizeToContent.Height;
+                    progDlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    progDlg.WindowStyle = WindowStyle.None;
+                    progDlg.ResizeMode = ResizeMode.NoResize;
+                    progDlg.Background = UiTheme.BgHeader;
+                    progDlg.FontFamily = new FontFamily("Segoe UI");
+                    UiTheme.ApplyWindowChromeState(progDlg, false);
+
+                    Border progOuter = new Border();
+                    progOuter.Background = UiTheme.BgHeader;
+                    progOuter.BorderBrush = UiTheme.BorderSubtle;
+                    progOuter.BorderThickness = new Thickness(1);
+                    progOuter.CornerRadius = new CornerRadius(12);
+                    progOuter.Padding = new Thickness(22, 18, 22, 20);
+
+                    StackPanel progStack = new StackPanel();
+                    TextBlock progTitle = new TextBlock();
+                    progTitle.Text = "Processando D-1 para " + amb.NomeIni;
+                    progTitle.Foreground = UiTheme.TextPrimary;
+                    progTitle.FontSize = 15;
+                    progTitle.FontWeight = FontWeights.Bold;
+                    progTitle.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progTitle);
+
+                    TextBlock progStep = new TextBlock();
+                    progStep.Text = "Preparando cópia do arquivo D-1...";
+                    progStep.Foreground = UiTheme.AccentLightBlue;
+                    progStep.FontSize = 12;
+                    progStep.TextWrapping = TextWrapping.Wrap;
+                    progStep.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progStep);
+
+                    ProgressBar progBar = new ProgressBar();
+                    progBar.Height = 10;
+                    progBar.Minimum = 0;
+                    progBar.Maximum = 100;
+                    progBar.Value = 0;
+                    progBar.Foreground = UiTheme.AccentLightBlue;
+                    progStack.Children.Add(progBar);
+
+                    progOuter.Child = progStack;
+                    progDlg.Content = progOuter;
+
+                    bool opSuccess = false;
+                    bool baseAtualizada = false;
+                    string opError = null;
+                    string finalFileName = Path.GetFileName(chosenPath);
+                    long fileBytes = 0;
+
+                    Action<string, double> setProgress = delegate(string msg, double pct)
                     {
-                        string targetDir = ObterPastaD1AppData(amb);
-                        if (!Directory.Exists(targetDir))
-                            Directory.CreateDirectory(targetDir);
-
-                        foreach (string oldRpo in Directory.GetFiles(targetDir, "*.rpo"))
+                        Dispatcher.BeginInvoke(new Action(delegate
                         {
-                            try { File.Delete(oldRpo); } catch { }
-                        }
+                            progStep.Text = msg;
+                            progBar.IsIndeterminate = false;
+                            progBar.Value = Math.Max(0, Math.Min(100, pct));
+                        }));
+                    };
 
-                        string fileName = Path.GetFileName(chosenPath);
-                        string destInAppData = Path.Combine(targetDir, fileName);
-                        File.Copy(chosenPath, destInAppData, true);
-
-                        long fileBytes = new FileInfo(destInAppData).Length;
-
-                        bool aplicarNaBase = atualizarBase || ObterD1Ativos().Contains(amb.AppDir);
-                        if (aplicarNaBase)
+                    progDlg.Loaded += delegate
+                    {
+                        ThreadPool.QueueUserWorkItem(delegate
                         {
-                            string apoFolder = LocalizarPastaApo(amb);
-                            if (!string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder))
+                            try
                             {
-                                string normalFolder = ObterPastaNormalAppData(amb);
-                                string currentRpoInApo = LocalizarRpoBaseAtual(apoFolder, fileName);
-                                if (!string.IsNullOrEmpty(currentRpoInApo) && File.Exists(currentRpoInApo))
+                                string targetDir = ObterPastaD1AppData(amb);
+                                if (!Directory.Exists(targetDir))
+                                    Directory.CreateDirectory(targetDir);
+
+                                string apoFolder = aplicarNaBase ? LocalizarPastaApo(amb) : null;
+                                bool canApplyApo = aplicarNaBase && !string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder);
+                                string currentRpoInApo = canApplyApo ? LocalizarRpoBaseAtual(apoFolder, "tttm120.rpo") : null;
+
+                                string normalizedName = Path.GetFileName(chosenPath);
+                                if (!string.IsNullOrEmpty(currentRpoInApo))
                                 {
-                                    if (!ObterD1Ativos().Contains(amb.AppDir))
+                                    normalizedName = Path.GetFileName(currentRpoInApo);
+                                }
+                                else if (normalizedName.StartsWith("tttm120_", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    normalizedName = "tttm120.rpo";
+                                }
+                                finalFileName = normalizedName;
+
+                                string destInAppData = Path.Combine(targetDir, finalFileName);
+                                bool sameAsAppData = string.Equals(Path.GetFullPath(chosenPath), Path.GetFullPath(destInAppData), StringComparison.OrdinalIgnoreCase);
+
+                                if (!sameAsAppData)
+                                {
+                                    foreach (string oldRpo in Directory.GetFiles(targetDir, "*.rpo"))
                                     {
-                                        string normalTargetPath = Path.Combine(normalFolder, Path.GetFileName(currentRpoInApo));
-                                        if (!File.Exists(normalTargetPath))
-                                            File.Copy(currentRpoInApo, normalTargetPath, true);
+                                        if (!string.Equals(Path.GetFullPath(oldRpo), Path.GetFullPath(chosenPath), StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            try { File.Delete(oldRpo); } catch { }
+                                        }
                                     }
-                                    CriarBackupEmPastaOld(currentRpoInApo, apoFolder, "totvshub_rpo_old");
+
+                                    string tmpDest = destInAppData + ".copying";
+                                    CopiarArquivoComProgresso(chosenPath, tmpDest, delegate(long done, long tot)
+                                    {
+                                        double pct = tot > 0 ? (done * 100.0) / tot : 0;
+                                        string label = canApplyApo ? "Etapa 1/3: Salvando no repositório D-1" : "Salvando no repositório D-1";
+                                        setProgress(string.Format("{0}: {1:0}% ({2} / {3})", label, pct, FormatarTamanhoRpo(done), FormatarTamanhoRpo(tot)), pct);
+                                    });
+                                    if (File.Exists(destInAppData))
+                                    {
+                                        try { File.Delete(destInAppData); } catch { }
+                                    }
+                                    File.Move(tmpDest, destInAppData);
                                 }
 
-                                string activeTarget = Path.Combine(apoFolder, fileName);
-                                File.Copy(destInAppData, activeTarget, true);
-                                ObterD1Ativos().Add(amb.AppDir);
-                                SalvarD1Ativos();
-                                MarcarNecessitaReinicio(amb);
+                                fileBytes = new FileInfo(destInAppData).Length;
+
+                                if (canApplyApo)
+                                {
+                                    string normalFolder = ObterPastaNormalAppData(amb);
+                                    if (!string.IsNullOrEmpty(currentRpoInApo) && File.Exists(currentRpoInApo))
+                                    {
+                                        if (!d1JaAtivo)
+                                        {
+                                            string normalTargetPath = Path.Combine(normalFolder, Path.GetFileName(currentRpoInApo));
+                                            if (!File.Exists(normalTargetPath))
+                                            {
+                                                CopiarArquivoComProgresso(currentRpoInApo, normalTargetPath, delegate(long done, long tot)
+                                                {
+                                                    double pct = tot > 0 ? (done * 100.0) / tot : 0;
+                                                    setProgress(string.Format("Etapa 2/3: Salvando RPO padrão original: {0:0}% ({1} / {2})", pct, FormatarTamanhoRpo(done), FormatarTamanhoRpo(tot)), pct);
+                                                });
+                                            }
+                                        }
+
+                                        string backupDir = Path.Combine(apoFolder, "totvshub_rpo_old");
+                                        if (!Directory.Exists(backupDir))
+                                            Directory.CreateDirectory(backupDir);
+                                        string baseName = Path.GetFileNameWithoutExtension(currentRpoInApo);
+                                        string ext = Path.GetExtension(currentRpoInApo);
+                                        string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                                        string backupPath = Path.Combine(backupDir, string.Format("{0}_{1}{2}", baseName, stamp, ext));
+
+                                        CopiarArquivoComProgresso(currentRpoInApo, backupPath, delegate(long done, long tot)
+                                        {
+                                            double pct = tot > 0 ? (done * 100.0) / tot : 0;
+                                            setProgress(string.Format("Etapa 2/3: Criando backup em totvshub_rpo_old: {0:0}% ({1} / {2})", pct, FormatarTamanhoRpo(done), FormatarTamanhoRpo(tot)), pct);
+                                        });
+                                    }
+
+                                    string activeTarget = Path.Combine(apoFolder, finalFileName);
+                                    CopiarArquivoComProgresso(destInAppData, activeTarget, delegate(long done, long tot)
+                                    {
+                                        double pct = tot > 0 ? (done * 100.0) / tot : 0;
+                                        setProgress(string.Format("Etapa 3/3: Aplicando D-1 na pasta /apo: {0:0}% ({1} / {2})", pct, FormatarTamanhoRpo(done), FormatarTamanhoRpo(tot)), pct);
+                                    });
+                                    baseAtualizada = true;
+                                }
+
+                                opSuccess = true;
                             }
+                            catch (Exception ex)
+                            {
+                                opError = ex.Message;
+                            }
+                            finally
+                            {
+                                Dispatcher.BeginInvoke(new Action(delegate
+                                {
+                                    try { progDlg.Close(); } catch { }
+                                }));
+                            }
+                        });
+                    };
+
+                    progDlg.ShowDialog();
+
+                    if (opSuccess)
+                    {
+                        if (baseAtualizada)
+                        {
+                            ObterD1Ativos().Add(amb.AppDir);
+                            SalvarD1Ativos();
+                            MarcarNecessitaReinicio(amb);
                         }
+
+                        NotificarWindows("D-1 Atualizado", string.Format("D-1 ({0}) salvo em {1}.", finalFileName, amb.NomeIni));
 
                         StyledDialog.Info(
                             ownerDlg ?? this,
-                            "D-1 Anexado com Sucesso",
-                            string.Format("Arquivo \"{0}\" ({1}) salvo no repositório D-1 de {2}.", fileName, FormatarTamanhoRpo(fileBytes), amb.NomeIni),
-                            aplicarNaBase ? "O RPO ativo da base também foi atualizado (backup salvo em totvshub_rpo_old)." : "Clique no botão de calendário (D-1) no card para ativá-lo.");
+                            "D-1 Aplicado com Sucesso",
+                            string.Format("Arquivo \"{0}\" ({1}) salvo no repositório D-1 de {2}.", finalFileName, FormatarTamanhoRpo(fileBytes), amb.NomeIni),
+                            baseAtualizada ? "O RPO ativo da base também foi atualizado (backup salvo em totvshub_rpo_old)." : "Clique no botão de calendário (D-1) no card para ativá-lo.");
                         return true;
                     }
-                    catch (Exception ex)
+                    else
                     {
-                        StyledDialog.Info(ownerDlg ?? this, "Erro ao Anexar D-1", "Não foi possível copiar o arquivo RPO selecionado.", ex.Message);
+                        StyledDialog.Info(ownerDlg ?? this, "Erro ao Informar D-1", "Não foi possível copiar o arquivo RPO selecionado.", opError ?? "Erro desconhecido.");
                         return false;
                     }
                 }
@@ -1629,6 +1937,7 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
+                            NotificarWindows("RPOCustom Desativado", string.Format("RPOCustom desativado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -1656,6 +1965,7 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
+                            NotificarWindows("RPOCustom Ativado", string.Format("RPOCustom ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -1716,6 +2026,7 @@ namespace TOTVSHub
 
                         File.Copy(srcDll, destPath, true);
                         MarcarNecessitaReinicio(amb);
+                        NotificarWindows("WebApp Atualizado", string.Format("{0} atualizado em {1}.", dllName, amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
@@ -1730,6 +2041,107 @@ namespace TOTVSHub
                             "Erro ao Atualizar WebApp",
                             "Não foi possível substituir a DLL do WebApp: " + ex.Message,
                             "Se o AppServer estiver em execução, pare o serviço antes de atualizar o arquivo .dll.");
+                    }
+                }
+
+        private string ObterPastaClientDbAccess()
+                {
+                    if (_dbAccessConfig == null || string.IsNullOrWhiteSpace(_dbAccessConfig.FolderPath))
+                    {
+                        try { InicializarDbAccessConfig(); } catch { }
+                    }
+
+                    string dbFolder = (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.FolderPath))
+                        ? NormalizePath(_dbAccessConfig.FolderPath)
+                        : null;
+
+                    if (string.IsNullOrEmpty(dbFolder) || !Directory.Exists(dbFolder))
+                        return null;
+
+                    string clientDirect = Path.Combine(dbFolder, "client");
+                    if (Directory.Exists(clientDirect))
+                        return clientDirect;
+
+                    try
+                    {
+                        foreach (string sub in Directory.GetDirectories(dbFolder))
+                        {
+                            if (string.Equals(Path.GetFileName(sub), "client", StringComparison.OrdinalIgnoreCase))
+                                return sub;
+                        }
+                    }
+                    catch { }
+
+                    return null;
+                }
+
+        private void AtualizarDbApiAppServer(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrEmpty(amb.AppDir) || !Directory.Exists(amb.AppDir))
+                    {
+                        StyledDialog.Info(this, "Atualizar dbapi", "Pasta do AppServer não encontrada para este ambiente.");
+                        return;
+                    }
+
+                    string clientDir = ObterPastaClientDbAccess();
+                    if (string.IsNullOrEmpty(clientDir) || !Directory.Exists(clientDir))
+                    {
+                        string dbPathInfo = (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.FolderPath))
+                            ? _dbAccessConfig.FolderPath
+                            : "(pasta do DBAccess não configurada)";
+                        StyledDialog.Info(
+                            this,
+                            "Pasta client não encontrada",
+                            "Não foi possível localizar a pasta 'client' dentro do diretório do DBAccess.",
+                            "Pasta do DBAccess atual: " + dbPathInfo + "\n\nVerifique a pasta do DBAccess em Configurações ou na aba DBAccess.");
+                        return;
+                    }
+
+                    string[] clientFiles = Directory.GetFiles(clientDir, "*", SearchOption.AllDirectories);
+                    if (clientFiles.Length == 0)
+                    {
+                        StyledDialog.Info(this, "Atualizar dbapi", "A pasta 'client' do DBAccess está vazia.", clientDir);
+                        return;
+                    }
+
+                    string previewNames = string.Join(", ", clientFiles.Take(6).Select(f => Path.GetFileName(f)).ToArray());
+                    if (clientFiles.Length > 6) previewNames += string.Format(" (+{0} arquivo(s))", clientFiles.Length - 6);
+
+                    string runningWarn = amb.State == EnvRunState.Active
+                        ? "\n\nATENÇÃO: Este AppServer está em execução. Arquivos em uso (como dbapi.dll) podem ficar bloqueados até o serviço ser parado."
+                        : "";
+
+                    bool confirm = StyledDialog.AskYesNo(
+                        this,
+                        "Atualizar dbapi — " + amb.NomeIni,
+                        string.Format("Deseja copiar e sobrescrever {0} arquivo(s) da pasta client do DBAccess para '{1}'?", clientFiles.Length, amb.NomeIni),
+                        string.Format("• Origem: {0}\n• Destino: {1}\n• Arquivos: {2}{3}", clientDir, amb.AppDir, previewNames, runningWarn),
+                        "Atualizar",
+                        "Cancelar");
+                    if (!confirm) return;
+
+                    try
+                    {
+                        CopiarDiretorioRecursivo(clientDir, amb.AppDir, true);
+                        if (amb.State == EnvRunState.Active)
+                            MarcarNecessitaReinicio(amb);
+
+                        NotificarWindows("dbapi Atualizado", string.Format("{0} arquivo(s) da pasta client copiados para {1}.", clientFiles.Length, amb.NomeIni));
+
+                        StyledDialog.Info(
+                            this,
+                            "dbapi Atualizado com Sucesso",
+                            string.Format("{0} arquivo(s) copiados para o ambiente '{1}'!", clientFiles.Length, amb.NomeIni),
+                            string.Format("• Origem: {0}\n• Destino: {1}", clientDir, amb.AppDir));
+                    }
+                    catch (Exception ex)
+                    {
+                        NotificarWindows("Erro ao Atualizar dbapi", string.Format("Falha ao atualizar dbapi em {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Error);
+                        StyledDialog.Info(
+                            this,
+                            "Erro ao Atualizar dbapi",
+                            "Não foi possível copiar os arquivos da pasta client para o AppServer: " + ex.Message,
+                            "Se o AppServer estiver em execução, pare o serviço antes de atualizar o dbapi.");
                     }
                 }
 
@@ -1790,25 +2202,17 @@ namespace TOTVSHub
                         this,
                         "Trocar / Atualizar Binário — " + amb.NomeIni,
                         "ATENÇÃO: O serviço/processo do AppServer será derrubado para realizar a troca do binário.",
-                        "A pasta atual será renomeada para backup (.old / .old1...) e substituída pela pasta do novo binário, preservando appserver.ini, webapp.dll e a pasta logs.\n\nDeseja continuar?",
+                        "A pasta atual será renomeada para backup (.old / .old1...) e substituída pela pasta do novo binário, preservando appserver.ini, webapp.dll, pasta webapp, pasta logs e atalho do appserver.exe.\n\nDeseja continuar?",
                         "Continuar",
                         "Cancelar");
                     if (!confirmStepA) return;
 
                     // Etapa B: Pedir onde está a pasta do novo binário e guardar
-                    string sourceBinDir = null;
-                    using (System.Windows.Forms.FolderBrowserDialog fbd = new System.Windows.Forms.FolderBrowserDialog())
-                    {
-                        fbd.Description = "Selecione a pasta contendo o novo binário do AppServer";
-                        string lastBinDir = ObterUltimaPastaBinarioSalva();
-                        if (!string.IsNullOrEmpty(lastBinDir))
-                            fbd.SelectedPath = lastBinDir;
-
-                        if (fbd.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(fbd.SelectedPath))
-                            return;
-
-                        sourceBinDir = NormalizePath(fbd.SelectedPath);
-                    }
+                    string lastBinDir = ObterUltimaPastaBinarioSalva();
+                    string selectedBinFolder = SelecionarPastaModerna("Selecione a pasta contendo o novo binário do AppServer", lastBinDir);
+                    if (string.IsNullOrWhiteSpace(selectedBinFolder))
+                        return;
+                    string sourceBinDir = NormalizePath(selectedBinFolder);
 
                     if (string.IsNullOrEmpty(sourceBinDir) || !Directory.Exists(sourceBinDir))
                     {
@@ -1865,7 +2269,7 @@ namespace TOTVSHub
                         "Confirmar Troca de Binário",
                         string.Format("Confirma derrubar o AppServer '{0}' e aplicar o novo binário agora?", amb.NomeIni),
                         string.Format(
-                            "• Novo binário: {0}\n• Destino: {1}\n• Backup anterior: {2}\n• Preservados da pasta anterior: appserver.ini, webapp.dll e pasta logs",
+                            "• Novo binário: {0}\n• Destino: {1}\n• Backup anterior: {2}\n• Preservados da pasta anterior: appserver.ini, webapp.dll, pasta webapp, pasta logs e atalho do appserver.exe",
                             sourceBinDir, originalDir, Path.Combine(parentDir, previewBackupName)),
                         "Derrubar e Atualizar",
                         "Cancelar");
@@ -1985,8 +2389,8 @@ namespace TOTVSHub
                                 setStep("Etapa 3/5: Copiando novo binário para " + originalDir + "...");
                                 CopiarDiretorioRecursivo(sourceBinDir, originalDir, true);
 
-                                // Etapa F: Restaurar webapp.dll, pasta logs e appserver.ini da pasta imediatamente anterior, sobrescrevendo
-                                setStep("Etapa 4/5: Restaurando appserver.ini, webapp.dll e pasta logs da versão anterior...");
+                                // Etapa F: Restaurar appserver.ini, webapp.dll, pasta webapp, pasta logs e atalho do appserver.exe da pasta imediatamente anterior, sobrescrevendo
+                                setStep("Etapa 4/5: Restaurando appserver.ini, webapp, pasta logs e atalho do appserver.exe da versão anterior...");
 
                                 string oldIni = Path.Combine(movedOldDir, "appserver.ini");
                                 if (File.Exists(oldIni))
@@ -2002,15 +2406,11 @@ namespace TOTVSHub
                                     restoredItems.Add("webapp.dll");
                                 }
 
-                                string oldWebAppSub = Path.Combine(movedOldDir, "webapp", "webapp.dll");
-                                if (File.Exists(oldWebAppSub))
+                                string oldWebAppDir = Path.Combine(movedOldDir, "webapp");
+                                if (Directory.Exists(oldWebAppDir))
                                 {
-                                    string newWebAppSubDir = Path.Combine(originalDir, "webapp");
-                                    if (!Directory.Exists(newWebAppSubDir))
-                                        Directory.CreateDirectory(newWebAppSubDir);
-                                    File.Copy(oldWebAppSub, Path.Combine(newWebAppSubDir, "webapp.dll"), true);
-                                    if (!restoredItems.Contains("webapp.dll"))
-                                        restoredItems.Add("webapp\\webapp.dll");
+                                    CopiarDiretorioRecursivo(oldWebAppDir, Path.Combine(originalDir, "webapp"), true);
+                                    restoredItems.Add("pasta webapp");
                                 }
 
                                 string oldLogsDir = Path.Combine(movedOldDir, "logs");
@@ -2018,6 +2418,41 @@ namespace TOTVSHub
                                 {
                                     CopiarDiretorioRecursivo(oldLogsDir, Path.Combine(originalDir, "logs"), true);
                                     restoredItems.Add("pasta logs");
+                                }
+
+                                int copiedShortcuts = 0;
+                                try
+                                {
+                                    foreach (string lnkFile in Directory.GetFiles(movedOldDir, "*.lnk", SearchOption.TopDirectoryOnly))
+                                    {
+                                        string lnkName = Path.GetFileName(lnkFile);
+                                        bool isAppServerShortcut = lnkName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0;
+                                        if (!isAppServerShortcut)
+                                        {
+                                            try
+                                            {
+                                                byte[] raw = File.ReadAllBytes(lnkFile);
+                                                string asciiTxt = Encoding.ASCII.GetString(raw);
+                                                string utf16Txt = Encoding.Unicode.GetString(raw);
+                                                if (asciiTxt.IndexOf("appserver.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                    utf16Txt.IndexOf("appserver.exe", StringComparison.OrdinalIgnoreCase) >= 0)
+                                                {
+                                                    isAppServerShortcut = true;
+                                                }
+                                            }
+                                            catch { }
+                                        }
+                                        if (isAppServerShortcut)
+                                        {
+                                            File.Copy(lnkFile, Path.Combine(originalDir, lnkName), true);
+                                            copiedShortcuts++;
+                                        }
+                                    }
+                                }
+                                catch { }
+                                if (copiedShortcuts > 0)
+                                {
+                                    restoredItems.Add(copiedShortcuts == 1 ? "atalho do appserver.exe" : string.Format("{0} atalhos do appserver.exe", copiedShortcuts));
                                 }
 
                                 // Etapa G: Criar arquivo txt atualizado_binario_por_totvs_hub
@@ -2083,6 +2518,8 @@ namespace TOTVSHub
                             ? string.Join(", ", restoredItems.ToArray())
                             : "nenhum dos arquivos opcionais existia na pasta anterior";
 
+                        NotificarWindows("Binário Atualizado", string.Format("Binário de {0} atualizado com sucesso.", amb.NomeIni));
+
                         StyledDialog.Info(
                             this,
                             "Binário Atualizado com Sucesso",
@@ -2095,6 +2532,8 @@ namespace TOTVSHub
                     {
                         SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
                         AtualizarResumoEVisualCards();
+                        NotificarWindows("Erro ao Trocar Binário", string.Format("Falha ao atualizar binário de {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Error);
+
                         StyledDialog.Info(
                             this,
                             "Falha ao Trocar Binário",

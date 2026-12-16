@@ -987,12 +987,17 @@ namespace TOTVSHub
                         EditarNotaDbAccess();
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar Binário", UiTheme.CreateThinRefreshIcon(UiTheme.TextSecondary), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Trocar / Atualizar Binário", UiTheme.CreateBinaryChipIcon(UiTheme.TextSecondary, 14), delegate
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Funcionalidade em desenvolvimento:\nTroca e atualização automática de binários em breve!");
+                        TrocarAtualizarBinarioDbAccess();
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar DBAccess" : "Ocultar DBAccess", isHidden ? UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14) : UiTheme.CreateEyeIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar dbapi", UiTheme.CreateDbApiIcon(UiTheme.AccentLightBlue, 14), delegate
+                    {
+                        AbrirModalAtualizarDbApiEmLote();
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar DBAccess" : "Ocultar DBAccess", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         if (_hiddenDbAccessEnvs.Contains("DBAccess")) _hiddenDbAccessEnvs.Remove("DBAccess");
                         else _hiddenDbAccessEnvs.Add("DBAccess");
@@ -1002,7 +1007,7 @@ namespace TOTVSHub
 
                     menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Abrir pasta no Explorer", UiTheme.CreateFolderIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Abrir pasta no Explorer", UiTheme.CreateOpenExplorerIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirNoExplorer(_dbAccessConfig.FolderPath);
                     }));
@@ -1468,7 +1473,7 @@ namespace TOTVSHub
                     btnConfig.Click += delegate { AbrirEditorSecaoAmbienteDbAccess(env); };
         
                     Button btnHide = UiTheme.CreateActionButton(
-                        isHidden ? UiTheme.CreateEyeOffIcon(UiTheme.AccentAmber, 13) : UiTheme.CreateEyeIcon(UiTheme.TextSecondary, 13),
+                        isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 13) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 13),
                         UiTheme.NeutralBtnHex,
                         UiTheme.NeutralBtnHoverHex);
                     btnHide.Width = 34;
@@ -1676,7 +1681,7 @@ namespace TOTVSHub
         
                     MenuItem miOcultar = new MenuItem();
                     miOcultar.Header = isHidden ? "Desocultar ambiente" : "Ocultar ambiente";
-                    miOcultar.Icon = isHidden ? UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14) : UiTheme.CreateEyeIcon(UiTheme.TextSecondary, 14);
+                    miOcultar.Icon = isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14);
                     miOcultar.Foreground = UiTheme.TextPrimary;
                     miOcultar.Click += delegate
                     {
@@ -2011,6 +2016,401 @@ namespace TOTVSHub
                     root.Children.Add(bottomBar);
         
                     _pageHost.Content = root;
+                }
+
+        private void AbrirModalAtualizarDbApiEmLote()
+                {
+                    string clientDir = ObterPastaClientDbAccess();
+                    if (string.IsNullOrEmpty(clientDir) || !Directory.Exists(clientDir))
+                    {
+                        string dbPathInfo = (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.FolderPath))
+                            ? _dbAccessConfig.FolderPath
+                            : "(pasta do DBAccess não configurada)";
+                        StyledDialog.Info(
+                            this,
+                            "Pasta client não encontrada",
+                            "Não foi possível localizar a pasta 'client' dentro do diretório do DBAccess.",
+                            "Pasta do DBAccess atual: " + dbPathInfo + "\n\nVerifique a pasta do DBAccess em Configurações ou na aba DBAccess.");
+                        return;
+                    }
+
+                    string[] clientFiles = Directory.GetFiles(clientDir, "*", SearchOption.AllDirectories);
+                    if (clientFiles.Length == 0)
+                    {
+                        StyledDialog.Info(this, "Atualizar dbapi", "A pasta 'client' do DBAccess está vazia.", clientDir);
+                        return;
+                    }
+
+                    List<AmbienteInfo> destinos = _ambientes
+                        .Where(a => a != null && !string.IsNullOrEmpty(a.AppDir) && Directory.Exists(a.AppDir) && !_hiddenDirs.Contains(a.AppDir) && (!_ignoreOldFolders || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                        .OrderBy(a => a.NomeIni)
+                        .ToList();
+
+                    if (destinos.Count == 0)
+                    {
+                        StyledDialog.Info(this, "Atualizar dbapi", "Nenhum ambiente AppServer visível (não oculto) foi encontrado.");
+                        return;
+                    }
+
+                    Window dlg = new Window();
+                    dlg.Title = "Atualizar dbapi — Selecionar AppServers";
+                    dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+                    dlg.Owner = this;
+                    dlg.Width = 560;
+                    dlg.Height = 490;
+                    dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    dlg.WindowStyle = WindowStyle.None;
+                    dlg.ResizeMode = ResizeMode.NoResize;
+                    dlg.Background = UiTheme.BgHeader;
+                    dlg.FontFamily = new FontFamily("Segoe UI");
+                    UiTheme.ApplyWindowChromeState(dlg, false);
+
+                    Border outer = new Border();
+                    outer.Background = UiTheme.BgHeader;
+                    outer.BorderBrush = UiTheme.BorderSubtle;
+                    outer.BorderThickness = new Thickness(1);
+                    outer.CornerRadius = new CornerRadius(12);
+                    outer.Padding = new Thickness(22, 18, 22, 18);
+                    outer.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+                    {
+                        if (e.ClickCount == 1 && e.OriginalSource == outer) { try { dlg.DragMove(); } catch { } }
+                    };
+
+                    Grid layout = new Grid();
+                    layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+                    layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Source info
+                    layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // ComboBox trigger
+                    layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Checklist dropdown
+                    layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Status/progress
+                    layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
+
+                    DockPanel topRow = new DockPanel();
+                    topRow.Margin = new Thickness(0, 0, 0, 10);
+                    Button btnX = UiTheme.CreateWindowButton("✕", "#DC2626");
+                    btnX.Width = 28; btnX.Height = 26;
+                    DockPanel.SetDock(btnX, Dock.Right);
+                    btnX.Click += delegate { dlg.Close(); };
+                    topRow.Children.Add(btnX);
+
+                    TextBlock lblTitle = new TextBlock();
+                    lblTitle.Text = "Atualizar dbapi em múltiplos AppServers";
+                    lblTitle.Foreground = UiTheme.TextPrimary;
+                    lblTitle.FontSize = 15;
+                    lblTitle.FontWeight = FontWeights.Bold;
+                    lblTitle.VerticalAlignment = VerticalAlignment.Center;
+                    topRow.Children.Add(lblTitle);
+                    Grid.SetRow(topRow, 0);
+                    layout.Children.Add(topRow);
+
+                    Border srcInfoBox = new Border();
+                    srcInfoBox.Background = UiTheme.BgCard;
+                    srcInfoBox.BorderBrush = UiTheme.BorderSubtle;
+                    srcInfoBox.BorderThickness = new Thickness(1);
+                    srcInfoBox.CornerRadius = new CornerRadius(8);
+                    srcInfoBox.Padding = new Thickness(12, 8, 12, 8);
+                    srcInfoBox.Margin = new Thickness(0, 0, 0, 12);
+
+                    StackPanel srcInfoStack = new StackPanel();
+                    TextBlock lblSrc1 = new TextBlock();
+                    lblSrc1.Text = string.Format("Origem (client): {0}", clientDir);
+                    lblSrc1.Foreground = UiTheme.AccentLightBlue;
+                    lblSrc1.FontSize = 11.5;
+                    lblSrc1.FontWeight = FontWeights.SemiBold;
+                    lblSrc1.TextTrimming = TextTrimming.CharacterEllipsis;
+                    lblSrc1.ToolTip = clientDir;
+
+                    TextBlock lblSrc2 = new TextBlock();
+                    lblSrc2.Text = string.Format("{0} arquivo(s) serão copiados sobrescrevendo os AppServers marcados abaixo.", clientFiles.Length);
+                    lblSrc2.Foreground = UiTheme.TextSecondary;
+                    lblSrc2.FontSize = 11;
+                    lblSrc2.Margin = new Thickness(0, 2, 0, 0);
+
+                    srcInfoStack.Children.Add(lblSrc1);
+                    srcInfoStack.Children.Add(lblSrc2);
+                    srcInfoBox.Child = srcInfoStack;
+                    Grid.SetRow(srcInfoBox, 1);
+                    layout.Children.Add(srcInfoBox);
+
+                    // Cabecalho estilo ComboBox multi-selecao
+                    Border comboHeader = new Border();
+                    comboHeader.Background = UiTheme.BgInput;
+                    comboHeader.BorderBrush = UiTheme.BorderSubtle;
+                    comboHeader.BorderThickness = new Thickness(1);
+                    comboHeader.CornerRadius = new CornerRadius(6);
+                    comboHeader.Padding = new Thickness(12, 8, 12, 8);
+                    comboHeader.Margin = new Thickness(0, 0, 0, 6);
+                    comboHeader.Cursor = Cursors.Hand;
+
+                    DockPanel comboHeaderDock = new DockPanel();
+                    TextBlock comboArrow = new TextBlock();
+                    comboArrow.Text = "▴";
+                    comboArrow.Foreground = UiTheme.TextSecondary;
+                    comboArrow.FontSize = 12;
+                    comboArrow.VerticalAlignment = VerticalAlignment.Center;
+                    DockPanel.SetDock(comboArrow, Dock.Right);
+                    comboHeaderDock.Children.Add(comboArrow);
+
+                    TextBlock comboSummary = new TextBlock();
+                    comboSummary.Text = string.Format("Selecione os AppServers (0 de {0} selecionado(s))", destinos.Count);
+                    comboSummary.Foreground = UiTheme.TextPrimary;
+                    comboSummary.FontSize = 12.5;
+                    comboSummary.FontWeight = FontWeights.SemiBold;
+                    comboSummary.VerticalAlignment = VerticalAlignment.Center;
+                    comboHeaderDock.Children.Add(comboSummary);
+
+                    comboHeader.Child = comboHeaderDock;
+                    Grid.SetRow(comboHeader, 2);
+                    layout.Children.Add(comboHeader);
+
+                    // Lista dropdown com CheckBox de todos os AppServers nao ocultos
+                    Border dropdownBox = new Border();
+                    dropdownBox.Background = UiTheme.BgCard;
+                    dropdownBox.BorderBrush = UiTheme.BorderSubtle;
+                    dropdownBox.BorderThickness = new Thickness(1);
+                    dropdownBox.CornerRadius = new CornerRadius(6);
+                    dropdownBox.Margin = new Thickness(0, 0, 0, 10);
+
+                    Grid dropGrid = new Grid();
+                    dropGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    dropGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+                    Border selectAllBar = new Border();
+                    selectAllBar.Background = UiTheme.BgInput;
+                    selectAllBar.BorderBrush = UiTheme.BorderSubtle;
+                    selectAllBar.BorderThickness = new Thickness(0, 0, 0, 1);
+                    selectAllBar.Padding = new Thickness(10, 7, 10, 7);
+
+                    CheckBox chkAll = new CheckBox();
+                    chkAll.Content = string.Format("Selecionar todos ({0} ambientes visíveis)", destinos.Count);
+                    chkAll.Foreground = UiTheme.AccentLightBlue;
+                    chkAll.FontSize = 12;
+                    chkAll.FontWeight = FontWeights.SemiBold;
+                    selectAllBar.Child = chkAll;
+                    Grid.SetRow(selectAllBar, 0);
+                    dropGrid.Children.Add(selectAllBar);
+
+                    ScrollViewer sv = new ScrollViewer();
+                    sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                    sv.Padding = new Thickness(8, 6, 8, 6);
+
+                    StackPanel listStack = new StackPanel();
+                    List<KeyValuePair<AmbienteInfo, CheckBox>> checkItems = new List<KeyValuePair<AmbienteInfo, CheckBox>>();
+                    bool updatingAll = false;
+                    Button btnApply = null;
+
+                    Action atualizarContagem = delegate
+                    {
+                        int count = 0;
+                        foreach (var pair in checkItems)
+                        {
+                            if (pair.Value.IsChecked == true) count++;
+                        }
+                        comboSummary.Text = string.Format("AppServers selecionados: {0} de {1}", count, destinos.Count);
+                        if (btnApply != null)
+                        {
+                            btnApply.Content = count > 0 ? string.Format("Atualizar dbapi ({0})", count) : "Atualizar dbapi";
+                            btnApply.IsEnabled = count > 0;
+                            btnApply.Opacity = count > 0 ? 1.0 : 0.45;
+                        }
+                        updatingAll = true;
+                        chkAll.IsChecked = (count == destinos.Count && destinos.Count > 0);
+                        updatingAll = false;
+                    };
+
+                    chkAll.Checked += delegate
+                    {
+                        if (updatingAll) return;
+                        updatingAll = true;
+                        foreach (var pair in checkItems) pair.Value.IsChecked = true;
+                        updatingAll = false;
+                        atualizarContagem();
+                    };
+                    chkAll.Unchecked += delegate
+                    {
+                        if (updatingAll) return;
+                        updatingAll = true;
+                        foreach (var pair in checkItems) pair.Value.IsChecked = false;
+                        updatingAll = false;
+                        atualizarContagem();
+                    };
+
+                    foreach (AmbienteInfo amb in destinos)
+                    {
+                        Border rowBorder = new Border();
+                        rowBorder.Padding = new Thickness(6, 5, 6, 5);
+                        rowBorder.CornerRadius = new CornerRadius(5);
+                        rowBorder.Margin = new Thickness(0, 0, 0, 2);
+
+                        CheckBox cb = new CheckBox();
+                        cb.VerticalContentAlignment = VerticalAlignment.Center;
+                        cb.Foreground = UiTheme.TextPrimary;
+
+                        StackPanel itemContent = new StackPanel();
+                        StackPanel topLine = new StackPanel { Orientation = Orientation.Horizontal };
+                        TextBlock lblNome = new TextBlock();
+                        lblNome.Text = amb.NomeIni;
+                        lblNome.Foreground = UiTheme.TextPrimary;
+                        lblNome.FontSize = 12.5;
+                        lblNome.FontWeight = FontWeights.SemiBold;
+                        topLine.Children.Add(lblNome);
+
+                        if (amb.State == EnvRunState.Active)
+                        {
+                            TextBlock lblRun = new TextBlock();
+                            lblRun.Text = "  •  Rodando (pode bloquear DLL)";
+                            lblRun.Foreground = UiTheme.AccentAmber;
+                            lblRun.FontSize = 11;
+                            lblRun.VerticalAlignment = VerticalAlignment.Center;
+                            topLine.Children.Add(lblRun);
+                        }
+
+                        TextBlock lblPath = new TextBlock();
+                        lblPath.Text = amb.AppDir;
+                        lblPath.Foreground = UiTheme.TextMuted;
+                        lblPath.FontSize = 10.5;
+                        lblPath.TextTrimming = TextTrimming.CharacterEllipsis;
+
+                        itemContent.Children.Add(topLine);
+                        itemContent.Children.Add(lblPath);
+                        cb.Content = itemContent;
+
+                        cb.Checked += delegate { if (!updatingAll) atualizarContagem(); };
+                        cb.Unchecked += delegate { if (!updatingAll) atualizarContagem(); };
+
+                        rowBorder.Child = cb;
+                        rowBorder.MouseEnter += delegate { rowBorder.Background = UiTheme.BrushFromHex("#1E293B"); };
+                        rowBorder.MouseLeave += delegate { rowBorder.Background = Brushes.Transparent; };
+                        listStack.Children.Add(rowBorder);
+                        checkItems.Add(new KeyValuePair<AmbienteInfo, CheckBox>(amb, cb));
+                    }
+
+                    sv.Content = listStack;
+                    Grid.SetRow(sv, 1);
+                    dropGrid.Children.Add(sv);
+                    dropdownBox.Child = dropGrid;
+                    Grid.SetRow(dropdownBox, 3);
+                    layout.Children.Add(dropdownBox);
+
+                    comboHeader.MouseLeftButtonUp += delegate
+                    {
+                        bool isOpen = dropdownBox.Visibility == Visibility.Visible;
+                        dropdownBox.Visibility = isOpen ? Visibility.Collapsed : Visibility.Visible;
+                        comboArrow.Text = isOpen ? "▾" : "▴";
+                    };
+
+                    TextBlock txtProgress = new TextBlock();
+                    txtProgress.Foreground = UiTheme.AccentLightBlue;
+                    txtProgress.FontSize = 11.5;
+                    txtProgress.Margin = new Thickness(0, 0, 0, 8);
+                    txtProgress.Visibility = Visibility.Collapsed;
+                    Grid.SetRow(txtProgress, 4);
+                    layout.Children.Add(txtProgress);
+
+                    StackPanel footer = new StackPanel();
+                    footer.Orientation = Orientation.Horizontal;
+                    footer.HorizontalAlignment = HorizontalAlignment.Right;
+
+                    Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnCancel.Padding = new Thickness(14, 8, 14, 8);
+                    btnCancel.Margin = new Thickness(0, 0, 8, 0);
+                    btnCancel.Click += delegate { dlg.Close(); };
+                    footer.Children.Add(btnCancel);
+
+                    btnApply = UiTheme.CreateActionButton("Atualizar dbapi", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnApply.Padding = new Thickness(16, 8, 16, 8);
+                    btnApply.IsEnabled = false;
+                    btnApply.Opacity = 0.45;
+                    btnApply.Click += delegate
+                    {
+                        List<AmbienteInfo> selecionados = new List<AmbienteInfo>();
+                        foreach (var pair in checkItems)
+                        {
+                            if (pair.Value.IsChecked == true)
+                                selecionados.Add(pair.Key);
+                        }
+                        if (selecionados.Count == 0) return;
+
+                        btnApply.IsEnabled = false;
+                        btnCancel.IsEnabled = false;
+                        dropdownBox.IsEnabled = false;
+                        txtProgress.Visibility = Visibility.Visible;
+                        txtProgress.Text = string.Format("Atualizando dbapi em {0} ambiente(s)...", selecionados.Count);
+
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            List<AmbienteInfo> okList = new List<AmbienteInfo>();
+                            List<string> failList = new List<string>();
+
+                            for (int i = 0; i < selecionados.Count; i++)
+                            {
+                                AmbienteInfo targetAmb = selecionados[i];
+                                int stepIdx = i + 1;
+                                Dispatcher.BeginInvoke(new Action(delegate
+                                {
+                                    txtProgress.Text = string.Format("Copiando para {0} ({1}/{2})...", targetAmb.NomeIni, stepIdx, selecionados.Count);
+                                }));
+
+                                try
+                                {
+                                    CopiarDiretorioRecursivo(clientDir, targetAmb.AppDir, true);
+                                    okList.Add(targetAmb);
+                                }
+                                catch (Exception ex)
+                                {
+                                    failList.Add(string.Format("{0}: {1}", targetAmb.NomeIni, ex.Message));
+                                }
+                            }
+
+                            Dispatcher.BeginInvoke(new Action(delegate
+                            {
+                                foreach (AmbienteInfo okAmb in okList)
+                                {
+                                    if (okAmb.State == EnvRunState.Active)
+                                        MarcarNecessitaReinicio(okAmb);
+                                }
+
+                                if (okList.Count > 0 && failList.Count == 0)
+                                {
+                                    NotificarWindows("dbapi Atualizado", string.Format("dbapi atualizado em {0} AppServer(s).", okList.Count));
+                                }
+                                else if (failList.Count > 0)
+                                {
+                                    NotificarWindows("Atualização dbapi", string.Format("{0} atualizado(s), {1} falha(s).", okList.Count, failList.Count), System.Windows.Forms.ToolTipIcon.Warning);
+                                }
+
+                                StringBuilder resumo = new StringBuilder();
+                                resumo.AppendLine("Origem: " + clientDir);
+                                if (okList.Count > 0)
+                                {
+                                    resumo.AppendLine();
+                                    resumo.AppendLine("Atualizados com sucesso (" + okList.Count + "):");
+                                    foreach (AmbienteInfo a in okList) resumo.AppendLine("  ✓ " + a.NomeIni);
+                                }
+                                if (failList.Count > 0)
+                                {
+                                    resumo.AppendLine();
+                                    resumo.AppendLine("Falhas (" + failList.Count + ") — verifique se o AppServer está rodando:");
+                                    foreach (string f in failList) resumo.AppendLine("  ✗ " + f);
+                                }
+
+                                dlg.Close();
+                                StyledDialog.Info(
+                                    this,
+                                    failList.Count == 0 ? "dbapi Atualizado com Sucesso" : "Atualização dbapi Concluída com Avisos",
+                                    string.Format("{0} de {1} ambiente(s) atualizado(s) com sucesso.", okList.Count, selecionados.Count),
+                                    resumo.ToString().TrimEnd());
+                            }));
+                        });
+                    };
+                    footer.Children.Add(btnApply);
+
+                    Grid.SetRow(footer, 5);
+                    layout.Children.Add(footer);
+
+                    outer.Child = layout;
+                    dlg.Content = outer;
+                    atualizarContagem();
+                    dlg.ShowDialog();
                 }
     }
 }

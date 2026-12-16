@@ -25,6 +25,7 @@ namespace TOTVSHub
         private bool _ignoreOldFolders = true;
         private bool _showProcessUser = true;
         private bool _showIniComments = false; // Padrao desmarcado
+        private bool _windowsNotificationsEnabled = false; // Padrao desativado
         private bool _ignoreSameSubfolderConflicts = true; // Desconsiderar duplicidade entre ambientes da mesma subpasta (padrao ativado)
         private string _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
 
@@ -39,6 +40,7 @@ namespace TOTVSHub
         private readonly string _ignoreOldPrefPath;
         private readonly string _showUserPrefPath;
         private readonly string _showCommentsPrefPath;
+        private readonly string _windowsNotificationsPrefPath;
         private readonly string _ignoreSameSubfolderPrefPath;
         private readonly string _rulesPrefPath;
         private readonly string _customLinksPrefPath;
@@ -46,6 +48,7 @@ namespace TOTVSHub
         private readonly string _protheusModePrefPath;
         private readonly string _customLogsPrefPath;
         private readonly string _lastBinaryDirPrefPath;
+        private readonly string _lastDbAccessBinaryDirPrefPath;
         private readonly string _tcpRuleFlagPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -94,6 +97,7 @@ namespace TOTVSHub
         private TextBlock _statsLabel;
         private Button _btnToggleHiddenView;
         private bool _isCardsViewMode = false;
+        private string _lastRenderedOrderKey = null;
         private Border _alertBadge;
         private TextBlock _alertCountText;
         private System.Windows.Shapes.Path _refreshIconPath;
@@ -130,6 +134,7 @@ namespace TOTVSHub
             _ignoreOldPrefPath = Path.Combine(_appDataDir, "ignore_old.txt");
             _showUserPrefPath = Path.Combine(_appDataDir, "show_pid_user.txt");
             _showCommentsPrefPath = Path.Combine(_appDataDir, "show_ini_comments.txt");
+            _windowsNotificationsPrefPath = Path.Combine(_appDataDir, "windows_notifications.txt");
             _ignoreSameSubfolderPrefPath = Path.Combine(_appDataDir, "ignore_same_subfolder.txt");
             _rulesPrefPath = Path.Combine(_appDataDir, "alert_rules.txt");
             _customLinksPrefPath = Path.Combine(_appDataDir, "custom_links.txt");
@@ -137,6 +142,7 @@ namespace TOTVSHub
             _protheusModePrefPath = Path.Combine(_appDataDir, "protheus_mode_pref.txt");
             _customLogsPrefPath = Path.Combine(_appDataDir, "custom_logs.txt");
             _lastBinaryDirPrefPath = Path.Combine(_appDataDir, "last_binary_dir.txt");
+            _lastDbAccessBinaryDirPrefPath = Path.Combine(_appDataDir, "last_dbaccess_binary_dir.txt");
             _tcpRuleFlagPath = Path.Combine(_appDataDir, "tcp_rule_v1.flag");
 
             IniciarListenerSobrescrita();
@@ -413,6 +419,12 @@ namespace TOTVSHub
             {
                 string cVal = File.ReadAllText(_showCommentsPrefPath, Encoding.UTF8).Trim();
                 _showIniComments = string.Equals(cVal, "1", StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (File.Exists(_windowsNotificationsPrefPath))
+            {
+                string nVal = File.ReadAllText(_windowsNotificationsPrefPath, Encoding.UTF8).Trim();
+                _windowsNotificationsEnabled = string.Equals(nVal, "1", StringComparison.OrdinalIgnoreCase);
             }
 
             if (File.Exists(_ignoreSameSubfolderPrefPath))

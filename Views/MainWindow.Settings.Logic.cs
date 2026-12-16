@@ -36,6 +36,7 @@ namespace TOTVSHub
             _ignoreOldFolders = true;
             _showProcessUser = true;
             _showIniComments = false;
+            _windowsNotificationsEnabled = false;
             _ignoreSameSubfolderConflicts = true;
             _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
             _conflictRules = ObterRegrasPadrao();
@@ -49,6 +50,7 @@ namespace TOTVSHub
             File.WriteAllText(_ignoreOldPrefPath, "1", Encoding.UTF8);
             File.WriteAllText(_showUserPrefPath, "1", Encoding.UTF8);
             File.WriteAllText(_showCommentsPrefPath, "0", Encoding.UTF8);
+            File.WriteAllText(_windowsNotificationsPrefPath, "0", Encoding.UTF8);
             File.WriteAllText(_ignoreSameSubfolderPrefPath, "1", Encoding.UTF8);
             File.WriteAllText(_driveUrlPrefPath, _updateDriveUrl, Encoding.UTF8);
             SalvarRegrasAppData();
@@ -84,6 +86,7 @@ namespace TOTVSHub
             bool tempIgnoreOld,
             bool tempShowUser,
             bool tempShowComments,
+            bool tempWindowsNotifications,
             bool tempIgnoreSameSubfolder,
             string tempRootPath,
             string tempDbAccessPath,
@@ -104,6 +107,7 @@ namespace TOTVSHub
             _ignoreOldFolders = tempIgnoreOld;
             _showProcessUser = tempShowUser;
             _showIniComments = tempShowComments;
+            _windowsNotificationsEnabled = tempWindowsNotifications;
             _ignoreSameSubfolderConflicts = tempIgnoreSameSubfolder;
             _conflictRules = tempRules;
             _customLinks = tempLinks;
@@ -137,6 +141,7 @@ namespace TOTVSHub
             File.WriteAllText(_ignoreOldPrefPath, _ignoreOldFolders ? "1" : "0", Encoding.UTF8);
             File.WriteAllText(_showUserPrefPath, _showProcessUser ? "1" : "0", Encoding.UTF8);
             File.WriteAllText(_showCommentsPrefPath, _showIniComments ? "1" : "0", Encoding.UTF8);
+            File.WriteAllText(_windowsNotificationsPrefPath, _windowsNotificationsEnabled ? "1" : "0", Encoding.UTF8);
             File.WriteAllText(_ignoreSameSubfolderPrefPath, _ignoreSameSubfolderConflicts ? "1" : "0", Encoding.UTF8);
             SalvarRegrasAppData();
             SalvarCustomLinksAppData();

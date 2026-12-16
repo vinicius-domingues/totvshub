@@ -177,7 +177,7 @@ namespace TOTVSHub
             {
                 string folderName = Path.GetFileName(dir.TrimEnd('\\'));
                 if (ignoreOld && !string.IsNullOrEmpty(folderName) &&
-                    System.Text.RegularExpressions.Regex.IsMatch(folderName, @"\.old\d*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    folderName.IndexOf(".old", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return;
                 }
@@ -374,7 +374,7 @@ namespace TOTVSHub
             public int ProcessId;
         }
 
-        private void SincronizarEstadoProcessosEServicos(List<AmbienteInfo> lista, bool fetchUser)
+        private void SincronizarEstadoProcessosEServicos(List<AmbienteInfo> lista, bool fetchUser, bool forceUpdateTransitioning = false)
         {
             Dictionary<string, ServiceMatchInfo> serviceMap = new Dictionary<string, ServiceMatchInfo>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, int> processMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -472,7 +472,7 @@ namespace TOTVSHub
                     amb.ServiceDisplayName = null;
                 }
 
-                if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
+                if (!forceUpdateTransitioning && (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping))
                     continue;
 
                 EnvRunState previousState = amb.State;

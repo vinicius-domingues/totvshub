@@ -400,5 +400,116 @@ namespace TOTVSHub
             }
             return IntPtr.Zero;
         }
+
+        // ====================================================================
+        // Seletor Moderno de Pasta (IFileOpenDialog / FOS_PICKFOLDERS)
+        // Mesmo estilo moderno do OpenFileDialog do Windows 10/11
+        // ====================================================================
+        [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+        private class FileOpenDialogCom { }
+
+        [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IFileDialogCom
+        {
+            [PreserveSig] uint Show(IntPtr parent);
+            void SetFileTypes(uint cFileTypes, IntPtr rgFilterSpec);
+            void SetFileTypeIndex(uint iFileType);
+            void GetFileTypeIndex(out uint piFileType);
+            void Advise(IntPtr pfde, out uint pdwCookie);
+            void Unadvise(uint dwCookie);
+            void SetOptions(uint fos);
+            void GetOptions(out uint pfos);
+            void SetDefaultFolder(IShellItemCom psi);
+            void SetFolder(IShellItemCom psi);
+            void GetFolder(out IShellItemCom ppsi);
+            void GetCurrentSelection(out IShellItemCom ppsi);
+            void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+            void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string pszName);
+            void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string pszTitle);
+            void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string pszText);
+            void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string pszLabel);
+            void GetResult(out IShellItemCom ppsi);
+            void AddPlace(IShellItemCom psi, int alignment);
+            void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string pszDefaultExtension);
+            void Close(int hr);
+            void SetClientGuid(ref Guid guid);
+            void ClearClientData();
+            void SetFilter(IntPtr pFilter);
+        }
+
+        [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IShellItemCom
+        {
+            void BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, out IntPtr ppv);
+            void GetParent(out IShellItemCom ppsi);
+            void GetDisplayName(uint sigdnName, [MarshalAs(UnmanagedType.LPWStr)] out string ppszName);
+            void GetAttributes(uint sfgaoMask, out uint psfgaoAttribs);
+            void Compare(IShellItemCom psi, uint hint, out int piOrder);
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+        private static extern int SHCreateItemFromParsingName(
+            [MarshalAs(UnmanagedType.LPWStr)] string pszPath,
+            IntPtr pbc,
+            ref Guid riid,
+            [MarshalAs(UnmanagedType.Interface)] out IShellItemCom ppv);
+
+        public static string PickFolderModern(IntPtr ownerHwnd, string title, string initialDirectory)
+        {
+            IFileDialogCom dialog = null;
+            IShellItemCom initialItem = null;
+            IShellItemCom resultItem = null;
+            try
+            {
+                dialog = (IFileDialogCom)new FileOpenDialogCom();
+                uint options;
+                dialog.GetOptions(out options);
+                // FOS_PICKFOLDERS (0x20) | FOS_FORCEFILESYSTEM (0x40) | FOS_PATHMUSTEXIST (0x800)
+                dialog.SetOptions(options | 0x00000020u | 0x00000040u | 0x00000800u);
+
+                if (!string.IsNullOrWhiteSpace(title))
+                    dialog.SetTitle(title);
+
+                if (!string.IsNullOrWhiteSpace(initialDirectory) && System.IO.Directory.Exists(initialDirectory))
+                {
+                    Guid shellItemGuid = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+                    if (SHCreateItemFromParsingName(initialDirectory, IntPtr.Zero, ref shellItemGuid, out initialItem) == 0 && initialItem != null)
+                    {
+                        dialog.SetFolder(initialItem);
+                    }
+                }
+
+                uint hr = dialog.Show(ownerHwnd);
+                if (hr == 0)
+                {
+                    dialog.GetResult(out resultItem);
+                    if (resultItem != null)
+                    {
+                        string path;
+                        resultItem.GetDisplayName(0x80058000u, out path); // SIGDN_FILESYSPATH
+                        return path;
+                    }
+                }
+                return null;
+            }
+            catch
+            {
+                using (System.Windows.Forms.FolderBrowserDialog fbd = new System.Windows.Forms.FolderBrowserDialog())
+                {
+                    if (!string.IsNullOrWhiteSpace(title)) fbd.Description = title;
+                    if (!string.IsNullOrWhiteSpace(initialDirectory) && System.IO.Directory.Exists(initialDirectory))
+                        fbd.SelectedPath = initialDirectory;
+                    if (fbd.ShowDialog() == System.Windows.Forms.DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                        return fbd.SelectedPath;
+                }
+                return null;
+            }
+            finally
+            {
+                if (resultItem != null) try { Marshal.ReleaseComObject(resultItem); } catch { }
+                if (initialItem != null) try { Marshal.ReleaseComObject(initialItem); } catch { }
+                if (dialog != null) try { Marshal.ReleaseComObject(dialog); } catch { }
+            }
+        }
     }
 }

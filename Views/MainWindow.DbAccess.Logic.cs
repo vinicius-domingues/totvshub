@@ -677,6 +677,11 @@ namespace TOTVSHub
                         {
                             IniciarDbAccessSync();
                             Thread.Sleep(1200);
+                            TestarStatusDbAccess();
+                            if (_dbAccessConfig.IsRunning)
+                                NotificarWindows("DBAccess Iniciado", "Serviço/processo do DBAccess está em execução.");
+                            else
+                                NotificarWindows("Falha ao Iniciar DBAccess", "Não foi possível confirmar a inicialização do DBAccess.", System.Windows.Forms.ToolTipIcon.Warning);
                         }
                         finally
                         {
@@ -687,12 +692,15 @@ namespace TOTVSHub
 
         private void PararDbAccessAsync()
                 {
+                    bool wasRunning = _dbAccessConfig != null && _dbAccessConfig.IsRunning;
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         try
                         {
                             PararDbAccessSync();
                             Thread.Sleep(600);
+                            if (wasRunning)
+                                NotificarWindows("DBAccess Parado", "Serviço/processo do DBAccess foi encerrado.");
                         }
                         finally
                         {
@@ -711,6 +719,11 @@ namespace TOTVSHub
                             Thread.Sleep(1000);
                             IniciarDbAccessSync();
                             Thread.Sleep(1200);
+                            TestarStatusDbAccess();
+                            if (_dbAccessConfig.IsRunning)
+                                NotificarWindows("DBAccess Reiniciado", "Serviço/processo do DBAccess reiniciado com sucesso.");
+                            else
+                                NotificarWindows("Falha ao Reiniciar DBAccess", "DBAccess não voltou a rodar após o reinício.", System.Windows.Forms.ToolTipIcon.Warning);
                         }
                         finally
                         {
@@ -840,6 +853,310 @@ namespace TOTVSHub
                     }
         
                     File.WriteAllText(path, sb.ToString(), Encoding.Default);
+                }
+
+        private string ObterUltimaPastaBinarioDbAccessSalva()
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(_lastDbAccessBinaryDirPrefPath) && File.Exists(_lastDbAccessBinaryDirPrefPath))
+                        {
+                            string saved = File.ReadAllText(_lastDbAccessBinaryDirPrefPath, Encoding.UTF8).Trim();
+                            if (!string.IsNullOrEmpty(saved) && Directory.Exists(saved))
+                                return saved;
+                        }
+                    }
+                    catch { }
+                    return null;
+                }
+
+        private void SalvarUltimaPastaBinarioDbAccess(string folderPath)
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(_lastDbAccessBinaryDirPrefPath) && !string.IsNullOrEmpty(folderPath))
+                            File.WriteAllText(_lastDbAccessBinaryDirPrefPath, folderPath.Trim(), Encoding.UTF8);
+                    }
+                    catch { }
+                }
+
+        private void TrocarAtualizarBinarioDbAccess()
+                {
+                    if (_dbAccessConfig == null || string.IsNullOrEmpty(_dbAccessConfig.FolderPath) || !Directory.Exists(_dbAccessConfig.FolderPath))
+                    {
+                        StyledDialog.Info(this, "Trocar / Atualizar Binário (DBAccess)", "Diretório do DBAccess não encontrado.");
+                        return;
+                    }
+
+                    // Confirmacao inicial avisando que o servico do DBAccess sera parado
+                    bool confirmStepA = StyledDialog.AskYesNo(
+                        this,
+                        "Trocar / Atualizar Binário — DBAccess",
+                        "ATENÇÃO: O serviço/processo do DBAccess será parado para realizar a troca do binário.",
+                        "A pasta atual será renomeada para backup (.old / .old1...) e substituída pela pasta do novo binário, preservando o arquivo dbaccess.ini.\n\nDeseja continuar?",
+                        "Continuar",
+                        "Cancelar");
+                    if (!confirmStepA) return;
+
+                    // 1 - Pedir o novo binario (pasta) e guardar
+                    string lastBinDir = ObterUltimaPastaBinarioDbAccessSalva();
+                    string selectedBinFolder = SelecionarPastaModerna("Selecione a pasta contendo o novo binário do DBAccess", lastBinDir);
+                    if (string.IsNullOrWhiteSpace(selectedBinFolder))
+                        return;
+                    string sourceBinDir = NormalizePath(selectedBinFolder);
+
+                    if (string.IsNullOrEmpty(sourceBinDir) || !Directory.Exists(sourceBinDir))
+                    {
+                        StyledDialog.Info(this, "Pasta Inválida", "A pasta selecionada para o novo binário do DBAccess não existe.");
+                        return;
+                    }
+
+                    string originalDir = NormalizePath(_dbAccessConfig.FolderPath);
+                    string parentDir = Path.GetDirectoryName(originalDir);
+                    string dirBaseName = Path.GetFileName(originalDir);
+
+                    if (string.IsNullOrEmpty(parentDir) || string.IsNullOrEmpty(dirBaseName))
+                    {
+                        StyledDialog.Info(this, "Diretório Inválido", "Não foi possível identificar o diretório pai do DBAccess.");
+                        return;
+                    }
+
+                    if (string.Equals(sourceBinDir, originalDir, StringComparison.OrdinalIgnoreCase) ||
+                        sourceBinDir.StartsWith(originalDir + "\\", StringComparison.OrdinalIgnoreCase) ||
+                        originalDir.StartsWith(sourceBinDir + "\\", StringComparison.OrdinalIgnoreCase))
+                    {
+                        StyledDialog.Info(this, "Pasta Inválida", "A pasta do novo binário não pode ser a mesma pasta (nem subpasta/pasta pai) do DBAccess atual.");
+                        return;
+                    }
+
+                    // Guarda a pasta do novo binario para proximas atualizacoes
+                    SalvarUltimaPastaBinarioDbAccess(sourceBinDir);
+
+                    bool hasDbAccessExe = File.Exists(Path.Combine(sourceBinDir, "dbaccess64.exe")) ||
+                                          File.Exists(Path.Combine(sourceBinDir, "dbaccess.exe"));
+                    if (!hasDbAccessExe)
+                    {
+                        bool confirmNoExe = StyledDialog.AskYesNo(
+                            this,
+                            "Verificar Pasta do Binário",
+                            "Os arquivos 'dbaccess64.exe' ou 'dbaccess.exe' não foram encontrados diretamente na raiz da pasta selecionada.",
+                            "Pasta selecionada: " + sourceBinDir + "\n\nTem certeza de que esta é a pasta correta do novo binário do DBAccess?",
+                            "Sim, continuar",
+                            "Cancelar");
+                        if (!confirmNoExe) return;
+                    }
+
+                    // Calcula o proximo nome disponivel de backup (.old, .old1, .old2, ...)
+                    string previewBackupName = dirBaseName + ".old";
+                    if (Directory.Exists(Path.Combine(parentDir, previewBackupName)))
+                    {
+                        int n = 1;
+                        while (Directory.Exists(Path.Combine(parentDir, dirBaseName + ".old" + n)))
+                            n++;
+                        previewBackupName = dirBaseName + ".old" + n;
+                    }
+
+                    bool confirmFinal = StyledDialog.AskYesNo(
+                        this,
+                        "Confirmar Troca de Binário (DBAccess)",
+                        "Confirma parar o serviço do DBAccess e aplicar o novo binário agora?",
+                        string.Format(
+                            "• Novo binário: {0}\n• Destino: {1}\n• Backup anterior: {2}\n• Preservado da pasta anterior: dbaccess.ini",
+                            sourceBinDir, originalDir, Path.Combine(parentDir, previewBackupName)),
+                        "Parar e Atualizar",
+                        "Cancelar");
+                    if (!confirmFinal) return;
+
+                    Window progDlg = new Window();
+                    progDlg.Title = "Atualizando Binário — DBAccess";
+                    progDlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+                    progDlg.Owner = this;
+                    progDlg.Width = 480;
+                    progDlg.SizeToContent = SizeToContent.Height;
+                    progDlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    progDlg.WindowStyle = WindowStyle.None;
+                    progDlg.ResizeMode = ResizeMode.NoResize;
+                    progDlg.Background = UiTheme.BgHeader;
+                    progDlg.FontFamily = new FontFamily("Segoe UI");
+                    UiTheme.ApplyWindowChromeState(progDlg, false);
+
+                    Border progOuter = new Border();
+                    progOuter.Background = UiTheme.BgHeader;
+                    progOuter.BorderBrush = UiTheme.BorderSubtle;
+                    progOuter.BorderThickness = new Thickness(1);
+                    progOuter.CornerRadius = new CornerRadius(12);
+                    progOuter.Padding = new Thickness(22, 18, 22, 20);
+
+                    StackPanel progStack = new StackPanel();
+                    TextBlock progTitle = new TextBlock();
+                    progTitle.Text = "Trocando binário do DBAccess";
+                    progTitle.Foreground = UiTheme.TextPrimary;
+                    progTitle.FontSize = 15;
+                    progTitle.FontWeight = FontWeights.Bold;
+                    progTitle.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progTitle);
+
+                    TextBlock progStep = new TextBlock();
+                    progStep.Text = "Etapa 1/6: Parando serviço do DBAccess...";
+                    progStep.Foreground = UiTheme.AccentLightBlue;
+                    progStep.FontSize = 12.5;
+                    progStep.TextWrapping = TextWrapping.Wrap;
+                    progStep.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progStep);
+
+                    ProgressBar progBar = new ProgressBar();
+                    progBar.Height = 8;
+                    progBar.IsIndeterminate = true;
+                    progBar.Foreground = UiTheme.AccentLightBlue;
+                    progStack.Children.Add(progBar);
+
+                    progOuter.Child = progStack;
+                    progDlg.Content = progOuter;
+
+                    Action<string> setStep = delegate(string msg)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate { progStep.Text = msg; }));
+                    };
+
+                    bool opSuccess = false;
+                    string opError = null;
+                    string finalBackupDir = null;
+                    bool restoredIni = false;
+
+                    progDlg.Loaded += delegate
+                    {
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            string movedOldDir = null;
+                            try
+                            {
+                                // 2 - Parar o servico/processo do DBAccess atual
+                                setStep("Etapa 1/6: Parando serviço/processo do DBAccess...");
+                                PararDbAccessSync();
+                                Thread.Sleep(1200);
+
+                                // 3 - Ir na pasta dele e renomear para .old (incrementando se ja existir)
+                                setStep("Etapa 2/6: Renomeando pasta atual para backup (.old)...");
+                                string backupDir = Path.Combine(parentDir, dirBaseName + ".old");
+                                if (Directory.Exists(backupDir))
+                                {
+                                    int idx = 1;
+                                    while (Directory.Exists(Path.Combine(parentDir, dirBaseName + ".old" + idx)))
+                                        idx++;
+                                    backupDir = Path.Combine(parentDir, dirBaseName + ".old" + idx);
+                                }
+
+                                Exception moveEx = null;
+                                bool moved = false;
+                                for (int attempt = 0; attempt < 6; attempt++)
+                                {
+                                    try
+                                    {
+                                        Directory.Move(originalDir, backupDir);
+                                        moved = true;
+                                        break;
+                                    }
+                                    catch (Exception exMove)
+                                    {
+                                        moveEx = exMove;
+                                        Thread.Sleep(700);
+                                    }
+                                }
+
+                                if (!moved)
+                                    throw new IOException("Não foi possível renomear a pasta atual do DBAccess (" + originalDir + "). Verifique se algum arquivo/terminal ainda está aberto na pasta.", moveEx);
+
+                                movedOldDir = backupDir;
+                                finalBackupDir = backupDir;
+
+                                // 4 - Pegar o novo e colocar no lugar do atual com mesmo nome sem .old
+                                setStep("Etapa 3/6: Copiando novo binário para " + originalDir + "...");
+                                CopiarDiretorioRecursivo(sourceBinDir, originalDir, true);
+
+                                // 5 - Pegar dbaccess.ini do .old e jogar no novo
+                                setStep("Etapa 4/6: Restaurando dbaccess.ini da pasta anterior...");
+                                string oldIni = Path.Combine(movedOldDir, "dbaccess.ini");
+                                if (File.Exists(oldIni))
+                                {
+                                    File.Copy(oldIni, Path.Combine(originalDir, "dbaccess.ini"), true);
+                                    restoredIni = true;
+                                }
+
+                                // Criar registro binario_atualizado_por_totvshub.txt dentro da nova pasta
+                                setStep("Etapa 5/6: Gravando binario_atualizado_por_totvshub.txt...");
+                                string markerPath = Path.Combine(originalDir, "binario_atualizado_por_totvshub.txt");
+                                StringBuilder markerSb = new StringBuilder();
+                                markerSb.AppendLine("Binário do DBAccess atualizado automaticamente pelo TOTVSHub");
+                                markerSb.AppendLine("Data/Hora: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"));
+                                markerSb.AppendLine("Origem do novo binário: " + sourceBinDir);
+                                markerSb.AppendLine("Backup da pasta anterior: " + movedOldDir);
+                                markerSb.AppendLine("dbaccess.ini restaurado: " + (restoredIni ? "Sim" : "Não encontrado na pasta anterior"));
+                                File.WriteAllText(markerPath, markerSb.ToString(), Encoding.UTF8);
+
+                                opSuccess = true;
+
+                                // 6 - Subir o novo DBAccess imediatamente apos a troca
+                                setStep("Etapa 6/6: Iniciando o novo DBAccess...");
+                                try
+                                {
+                                    IniciarDbAccessSync();
+                                    Thread.Sleep(1200);
+                                }
+                                catch { }
+                            }
+                            catch (Exception ex)
+                            {
+                                opError = ex.Message;
+
+                                // Rollback seguro se a pasta original ja foi movida mas falhou durante a copia
+                                if (!string.IsNullOrEmpty(movedOldDir) && Directory.Exists(movedOldDir))
+                                {
+                                    try
+                                    {
+                                        if (Directory.Exists(originalDir))
+                                            Directory.Delete(originalDir, true);
+                                        Directory.Move(movedOldDir, originalDir);
+                                        opError += "\n\nRollback automático realizado: a pasta anterior foi restaurada intacta.";
+                                    }
+                                    catch { }
+                                }
+                            }
+                            finally
+                            {
+                                Dispatcher.BeginInvoke(new Action(delegate
+                                {
+                                    try { progDlg.Close(); } catch { }
+                                }));
+                            }
+                        });
+                    };
+
+                    progDlg.ShowDialog();
+
+                    CarregarDadosDbAccessAsync();
+
+                    if (opSuccess)
+                    {
+                        NotificarWindows("Binário DBAccess Atualizado", "Binário do DBAccess atualizado e iniciado com sucesso.");
+                        StyledDialog.Info(
+                            this,
+                            "Binário do DBAccess Atualizado",
+                            "O binário do DBAccess foi atualizado e iniciado com sucesso!",
+                            string.Format(
+                                "• Backup anterior: {0}\n• Nova pasta ativa: {1}\n• Preservado: {2}\n• Registro criado: binario_atualizado_por_totvshub.txt\n• Serviço/processo do DBAccess iniciado automaticamente.",
+                                finalBackupDir,
+                                originalDir,
+                                restoredIni ? "dbaccess.ini" : "dbaccess.ini não encontrado na pasta anterior"));
+                    }
+                    else
+                    {
+                        NotificarWindows("Erro ao Trocar DBAccess", "Falha ao atualizar o binário do DBAccess.", System.Windows.Forms.ToolTipIcon.Error);
+                        StyledDialog.Info(
+                            this,
+                            "Falha ao Trocar Binário do DBAccess",
+                            "Não foi possível concluir a atualização do binário do DBAccess.",
+                            opError ?? "Erro desconhecido.");
+                    }
                 }
     }
 }

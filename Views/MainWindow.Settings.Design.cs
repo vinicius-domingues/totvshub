@@ -20,6 +20,7 @@ namespace TOTVSHub
             bool tempIgnoreOld = _ignoreOldFolders;
             bool tempShowUser = _showProcessUser;
             bool tempShowComments = _showIniComments;
+            bool tempWindowsNotifications = _windowsNotificationsEnabled;
             bool tempIgnoreSameSubfolder = _ignoreSameSubfolderConflicts;
 
             List<ConflictRule> tempRules = _conflictRules
@@ -138,12 +139,13 @@ namespace TOTVSHub
 
             StackPanel ignoreOldLabels = new StackPanel();
             ignoreOldLabels.Children.Add(CreateSettingsTitle("Ignorar pastas .old"));
-            ignoreOldLabels.Children.Add(CreateSettingsDesc("Não carrega ambientes de diretórios terminados em .old (ex: appserver.old)"));
+            ignoreOldLabels.Children.Add(CreateSettingsDesc("Não carrega ambientes de diretórios que contenham .old no nome (ex: .old, .old1, appserver.old_bkp)"));
             ignoreOldRow.Children.Add(toggleIgnoreOld);
             ignoreOldRow.Children.Add(ignoreOldLabels);
             genStack.Children.Add(ignoreOldRow);
 
             DockPanel showCommentsRow = new DockPanel();
+            showCommentsRow.Margin = new Thickness(0, 0, 0, 14);
             UIElement toggleShowComments = UiTheme.CreateModernToggleSwitch(tempShowComments, "Sim", "Não", delegate(bool val)
             {
                 tempShowComments = val;
@@ -156,6 +158,20 @@ namespace TOTVSHub
             showCommentsRow.Children.Add(toggleShowComments);
             showCommentsRow.Children.Add(showCommentsLabels);
             genStack.Children.Add(showCommentsRow);
+
+            DockPanel winNotifyRow = new DockPanel();
+            UIElement toggleWinNotify = UiTheme.CreateModernToggleSwitch(tempWindowsNotifications, "Sim", "Não", delegate(bool val)
+            {
+                tempWindowsNotifications = val;
+            });
+            DockPanel.SetDock(toggleWinNotify, Dock.Right);
+
+            StackPanel winNotifyLabels = new StackPanel();
+            winNotifyLabels.Children.Add(CreateSettingsTitle("Notificações do Windows"));
+            winNotifyLabels.Children.Add(CreateSettingsDesc("Exibe notificações do Windows sobre status das ações (iniciar, parar, reiniciar, trocas de RPO/D-1/WebApp e atualização de binário)"));
+            winNotifyRow.Children.Add(toggleWinNotify);
+            winNotifyRow.Children.Add(winNotifyLabels);
+            genStack.Children.Add(winNotifyRow);
 
             cardGeneral.Child = genStack;
             contentStack.Children.Add(cardGeneral);
@@ -780,6 +796,7 @@ namespace TOTVSHub
                     tempIgnoreOld,
                     tempShowUser,
                     tempShowComments,
+                    tempWindowsNotifications,
                     tempIgnoreSameSubfolder,
                     tempRootPath,
                     tempDbAccessPath,

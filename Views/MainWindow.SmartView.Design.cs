@@ -572,7 +572,7 @@ namespace TOTVSHub
 
             ContextMenu menuDots = UiTheme.CreateDarkContextMenu();
 
-            menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Abrir local da pasta", UiTheme.CreateFolderIcon(UiTheme.TextSecondary, 14), delegate
+            menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Abrir local da pasta", UiTheme.CreateOpenExplorerIcon(UiTheme.TextSecondary, 14), delegate
             {
                 if (!string.IsNullOrEmpty(_smartViewDetectedFolder) && Directory.Exists(_smartViewDetectedFolder))
                     AbrirNoExplorer(_smartViewDetectedFolder);

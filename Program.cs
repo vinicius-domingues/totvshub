@@ -7,8 +7,8 @@ namespace TOTVSHub
 {
     public static class Program
     {
-        public const string SingleInstanceMutexName = "Global\\TOTVSHub_SingleInstance_Mutex_2026";
-        public const string BringToFrontSignalName = "Global\\TOTVSHub_Show_Signal_2026";
+        public const string SingleInstanceMutexName = "Local\\TOTVSHub_SingleInstance_Mutex_2026";
+        public const string BringToFrontSignalName = "Local\\TOTVSHub_Show_Signal_2026";
 
         [STAThread]
         public static void Main(string[] args)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
@@ -349,14 +349,14 @@ namespace TOTVSHub
                         envItem.Font = new System.Drawing.Font(_trayMenu.Font, System.Drawing.FontStyle.Bold);
                         envItem.ForeColor = Color.FromArgb(74, 222, 128);
                         envItem.ToolTipText = string.Format("Clique para abrir o Protheus ({0})", prefMode);
-                        envItem.Click += delegate { IniciarProtheusAmbiente(captured); };
+                        envItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarProtheusAmbiente(captured); })); };
                         _trayMenu.Items.Add(envItem);
 
                         if (!string.IsNullOrEmpty(captured.WebAppPort))
                         {
                             var webappItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (webapp) (:{0})", captured.WebAppPort));
                             webappItem.ForeColor = Color.FromArgb(56, 189, 248);
-                            webappItem.Click += delegate { AbrirNavegador(captured); };
+                            webappItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { AbrirNavegador(captured); })); };
                             _trayMenu.Items.Add(webappItem);
                         }
 
@@ -364,7 +364,7 @@ namespace TOTVSHub
                         {
                             var tcpItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (tcp) (:{0})", captured.TcpPort));
                             tcpItem.ForeColor = Color.FromArgb(56, 189, 248);
-                            tcpItem.Click += delegate { AbrirTcpNavegador(captured); };
+                            tcpItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { AbrirTcpNavegador(captured); })); };
                             _trayMenu.Items.Add(tcpItem);
                         }
 
@@ -372,13 +372,13 @@ namespace TOTVSHub
                         {
                             var restItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    REST (:{0}/rest)", captured.RestPort));
                             restItem.ForeColor = Color.FromArgb(56, 189, 248);
-                            restItem.Click += delegate { AbrirRestNavegador(captured); };
+                            restItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { AbrirRestNavegador(captured); })); };
                             _trayMenu.Items.Add(restItem);
                         }
 
                         var stopItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Parar {0}", captured.NomeIni));
                         stopItem.ForeColor = Color.FromArgb(248, 113, 113);
-                        stopItem.Click += delegate { EncerrarAmbienteAsync(captured); };
+                        stopItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { EncerrarAmbienteAsync(captured); })); };
                         _trayMenu.Items.Add(stopItem);
                     }
                     else if (captured.State == EnvRunState.Initializing)
@@ -403,7 +403,7 @@ namespace TOTVSHub
                         envItem.Font = new System.Drawing.Font(_trayMenu.Font, System.Drawing.FontStyle.Regular);
                         envItem.ForeColor = Color.FromArgb(148, 163, 184);
                         envItem.ToolTipText = string.Format("Clique para iniciar o Protheus ({0})", prefMode);
-                        envItem.Click += delegate { IniciarProtheusAmbiente(captured); };
+                        envItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarProtheusAmbiente(captured); })); };
                         _trayMenu.Items.Add(envItem);
 
                         bool hasWebApp = !string.IsNullOrEmpty(captured.WebAppPort);
@@ -415,7 +415,7 @@ namespace TOTVSHub
                         startWebItem.ToolTipText = hasWebApp
                             ? string.Format("Iniciar e abrir http://localhost:{0}", captured.WebAppPort)
                             : "Porta WEBAPP não configurada no appserver.ini";
-                        startWebItem.Click += delegate { IniciarProtheusComModo(captured, "webapp"); };
+                        startWebItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarProtheusComModo(captured, "webapp"); })); };
                         _trayMenu.Items.Add(startWebItem);
 
                         var startTcpItem = new System.Windows.Forms.ToolStripMenuItem("    Iniciar Protheus (tcp)");
@@ -424,14 +424,14 @@ namespace TOTVSHub
                         startTcpItem.ToolTipText = hasTcp
                             ? string.Format("Iniciar e abrir http://localhost:{0}", captured.TcpPort)
                             : "Porta TCP não configurada no appserver.ini";
-                        startTcpItem.Click += delegate { IniciarProtheusComModo(captured, "tcp"); };
+                        startTcpItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarProtheusComModo(captured, "tcp"); })); };
                         _trayMenu.Items.Add(startTcpItem);
 
                         if (!hasWebApp && !hasTcp)
                         {
                             var startRawItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Iniciar {0}", captured.NomeIni));
                             startRawItem.ForeColor = Color.FromArgb(74, 222, 128);
-                            startRawItem.Click += delegate { IniciarAmbienteAsync(captured, null); };
+                            startRawItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarAmbienteAsync(captured, null); })); };
                             _trayMenu.Items.Add(startRawItem);
                         }
                     }
@@ -533,6 +533,46 @@ namespace TOTVSHub
                 }
             }
             catch { }
+        }
+
+        private void NotificarWindows(string titulo, string mensagem, System.Windows.Forms.ToolTipIcon icon = System.Windows.Forms.ToolTipIcon.Info)
+        {
+            if (!_windowsNotificationsEnabled) return;
+            if (string.IsNullOrWhiteSpace(mensagem)) return;
+
+            try
+            {
+                Action showAction = delegate
+                {
+                    try
+                    {
+                        if (_trayIcon != null)
+                        {
+                            if (!_trayIcon.Visible) _trayIcon.Visible = true;
+                            _trayIcon.ShowBalloonTip(4000, string.IsNullOrWhiteSpace(titulo) ? "TOTVSHub" : titulo, mensagem, icon);
+                        }
+                    }
+                    catch { }
+                };
+
+                if (Dispatcher.CheckAccess())
+                    showAction();
+                else
+                    Dispatcher.BeginInvoke(showAction);
+            }
+            catch { }
+        }
+
+        private string SelecionarPastaModerna(string titulo, string pastaInicial)
+        {
+            IntPtr hwnd = IntPtr.Zero;
+            try
+            {
+                WindowInteropHelper helper = new WindowInteropHelper(this);
+                hwnd = helper.Handle;
+            }
+            catch { }
+            return NativeWin32.PickFolderModern(hwnd, titulo, pastaInicial);
         }
     }
 }
