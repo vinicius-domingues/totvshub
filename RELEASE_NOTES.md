@@ -1,25 +1,32 @@
-﻿# TOTVSHub - Release Oficial v2.7.0
+﻿# TOTVSHub - Release Oficial v2.7.1
 
 ## 🛡️ Verificação de Integridade (SHA-256)
 ```text
-Instalador: TOTVSHub_Setup_v2.7.0.exe
-SHA-256:    B36E5BA4E9D42730B29A7B6E69E835092A319AA9240A60CA3D696EB588B72F98
-
 Portátil:   TOTVSHub.exe
-SHA-256:    FC9696A73597821D8BAE753FADAFCEEAC1CA4B26A631E477EB263B0C47D6050E
+SHA-256:    75B46F1AAA5BC17E9ED3AD2726C9B0D9B416CB9C0B686F2C0429299B0361714C
 
 Corp (Sem UAC): TOTVSHub_Corp.exe
-SHA-256:        7A07275EAA7AF34E2D070B9D96C188F196E14911A033583967E519E2DF735A7A
+SHA-256:        C3FBB80A3AA0A1D59DA6BE2BFF58F9D5828D47B0BD326560EC45B0E2FE75DCE4
 ```
 
 Para verificar no PowerShell:
 ```powershell
-Get-FileHash .\TOTVSHub_Setup_v2.7.0.exe -Algorithm SHA256
+Get-FileHash .\TOTVSHub_Setup_v2.7.1.exe -Algorithm SHA256
 ```
 
 ---
 
-## 🚀 Novidades desta Versão (v2.7.0)
+## 🚀 Novidades desta Versão (v2.7.1)
+- **Inicialização de AppServer sem solicitação de usuário e senha (UAC)**:
+  - Removido o disparo forçado de elevação (`runas`) ao iniciar o `appserver.exe -console`, eliminando a exigência de credenciais de administrador especialmente na edição corporativa (`TOTVSHub_Corp.exe`).
+  - Verificação de atalhos `.lnk` com flag de elevação (`RunAsUser`) para evitar prompts inesperados de UAC.
+- **Dois botões de acesso rápido ao Protheus nos cards**:
+  - **`Protheus (webapp)`**: abre `http://localhost:<WEBAPP:PORT>`.
+  - **`Protheus (tcp)`**: abre `http://localhost:<TCP:PORT>` (também disponível no menu da bandeja do sistema).
+  - Largura dos botões de link ajustada para exibir ambos os rótulos por completo sem truncamento.
+- **Encerramento robusto de serviços e processos (AppServer e DBAccess)**:
+  - Restaurada e reforçada a estratégia de encerramento em camadas: `ServiceController.Stop`, fallback silencioso via `net stop` / `sc stop`, coleta completa de PIDs (por serviço, executável e portas TCP/WebApp/REST com suporte a `LISTENING`/`ESCUTANDO`), `Process.Kill()` e fallback `taskkill /F /T /PID`.
+  - Adicionada detecção automática do serviço Windows do DBAccess via WMI para parada e reinício confiáveis.
 - **Central de Monitoramento (Home) como Tela Inicial Padrão**:
   - Novo layout 25-25-50: serviços ativos à esquerda, **Consumo Total consolidado** no centro (com gráficos donut/pizza de CPU e RAM, barras consolidadas e resumo de serviços) e **Visualizador de Logs em tempo real** à direita.
   - Campo de busca nos logs com ícone de lupa e placeholder informativo (`Digite aqui o trecho do log para procurar...`).
@@ -42,6 +49,6 @@ Get-FileHash .\TOTVSHub_Setup_v2.7.0.exe -Algorithm SHA256
 ---
 
 ## 📦 Qual arquivo baixar?
-- **`TOTVSHub_Setup_v2.7.0.exe`**: Instalador oficial para Windows (requer administrador, ideal para controle completo de serviços do Windows).
+- **`TOTVSHub_Setup_v2.7.1.exe`**: Instalador oficial para Windows (requer administrador, ideal para controle completo de serviços do Windows).
 - **`TOTVSHub.exe`**: Executável portátil padrão (ofuscado e assinado digitalmente, com elevação administrativa).
 - **`TOTVSHub_Corp.exe`**: Executável portátil corporativo (`asInvoker`, não solicita UAC — ideal para estações corporativas com restrição de administrador).
