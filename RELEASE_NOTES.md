@@ -3,10 +3,10 @@
 ## 🛡️ Verificação de Integridade (SHA-256)
 ```text
 Portátil:   TOTVSHub.exe
-SHA-256:    75B46F1AAA5BC17E9ED3AD2726C9B0D9B416CB9C0B686F2C0429299B0361714C
+SHA-256:    E85E35D71F6F73D4EBA66613DC2A55470EA9344BEAA9886F1E3DCDB2904E6D86
 
 Corp (Sem UAC): TOTVSHub_Corp.exe
-SHA-256:        C3FBB80A3AA0A1D59DA6BE2BFF58F9D5828D47B0BD326560EC45B0E2FE75DCE4
+SHA-256:        A3A7FDF77E1B7997A64DC1C63DA881213BE910535B0F340E38FE5280B4E50524
 ```
 
 Para verificar no PowerShell:
@@ -23,7 +23,8 @@ Get-FileHash .\TOTVSHub_Setup_v2.7.1.exe -Algorithm SHA256
 - **Dois botões de acesso rápido ao Protheus nos cards**:
   - **`Protheus (webapp)`**: abre `http://localhost:<WEBAPP:PORT>`.
   - **`Protheus (tcp)`**: abre `http://localhost:<TCP:PORT>` (também disponível no menu da bandeja do sistema).
-  - Largura dos botões de link ajustada para exibir ambos os rótulos por completo sem truncamento.
+  - Largura dos botões de link ajustada para exibir ambos os rótulos por completo sem truncamento e alinhados ao topo do botão de opções (três pontos).
+  - Menu da bandeja (System Tray) com dois iniciadores (`Iniciar Protheus (webapp)` e `Iniciar Protheus (tcp)`), abrindo automaticamente no navegador padrão do sistema e lembrando a última escolha do usuário (padrão `tcp` se nunca clicado).
 - **Encerramento robusto de serviços e processos (AppServer e DBAccess)**:
   - Restaurada e reforçada a estratégia de encerramento em camadas: `ServiceController.Stop`, fallback silencioso via `net stop` / `sc stop`, coleta completa de PIDs (por serviço, executável e portas TCP/WebApp/REST com suporte a `LISTENING`/`ESCUTANDO`), `Process.Kill()` e fallback `taskkill /F /T /PID`.
   - Adicionada detecção automática do serviço Windows do DBAccess via WMI para parada e reinício confiáveis.
