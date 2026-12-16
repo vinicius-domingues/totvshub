@@ -171,6 +171,40 @@ namespace TOTVSHub
                     catch { }
                 }
 
+        private bool _isRefreshingDbAccessLight = false;
+
+        private void AtualizarEstadoDbAccessLeveAsync()
+        {
+            if (_isRefreshingDbAccessLight) return;
+            _isRefreshingDbAccessLight = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    TestarStatusDbAccess();
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (_currentTab != HubActiveTab.DbAccess) return;
+                        AtualizarBannerDbAccess();
+                        if (_dbAccessConfig.CpuText != null)
+                        {
+                            _dbAccessConfig.CpuText.Text = _dbAccessConfig.IsRunning ? string.Format("CPU: {0:0.0}%", _dbAccessConfig.CpuPercent) : "CPU: -";
+                            _dbAccessConfig.CpuText.Foreground = _dbAccessConfig.IsRunning ? UiTheme.AccentLightBlue : UiTheme.TextMuted;
+                        }
+                        if (_dbAccessConfig.RamText != null)
+                        {
+                            _dbAccessConfig.RamText.Text = _dbAccessConfig.IsRunning ? string.Format("RAM: {0} MB", _dbAccessConfig.RamMb) : "RAM: -";
+                            _dbAccessConfig.RamText.Foreground = _dbAccessConfig.IsRunning ? UiTheme.AccentGreen : UiTheme.TextMuted;
+                        }
+                    }));
+                }
+                finally
+                {
+                    _isRefreshingDbAccessLight = false;
+                }
+            });
+        }
+
         private void CarregarDadosDbAccessAsync()
         {
             int token = _tabSwitchToken;
@@ -179,13 +213,6 @@ namespace TOTVSHub
                 ParseDbAccessIni();
                 ParseDbMonitorIni();
                 TestarStatusDbAccess();
-
-                TimeSpan elapsed = DateTime.UtcNow - _lastTabSwitchTime;
-                int remaining = 240 - (int)elapsed.TotalMilliseconds;
-                if (remaining > 20)
-                {
-                    System.Threading.Thread.Sleep(remaining);
-                }
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {

@@ -56,6 +56,7 @@ namespace TOTVSHub
 
             UiTheme.ApplyTheme(true);
             Background = UiTheme.BgWindow;
+            InvalidarCacheAbas();
 
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
             _basesRefreshTimer.Interval = TimeSpan.FromMinutes(_scanBasesMinutes);
@@ -142,6 +143,7 @@ namespace TOTVSHub
 
             UiTheme.ApplyTheme(tempDark);
             Background = UiTheme.BgWindow;
+            InvalidarCacheAbas();
 
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
             _basesRefreshTimer.Interval = TimeSpan.FromMinutes(_scanBasesMinutes);

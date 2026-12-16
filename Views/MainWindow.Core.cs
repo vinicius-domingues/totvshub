@@ -46,6 +46,7 @@ namespace TOTVSHub
         private readonly string _protheusModePrefPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _envsNeedingRestart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _cardNotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _protheusModePrefs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private List<ConflictRule> _conflictRules = new List<ConflictRule>();

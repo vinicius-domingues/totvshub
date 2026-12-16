@@ -111,6 +111,7 @@ namespace TOTVSHub
             rootGrid.Children.Add(bodyGrid);
 
             _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.HomeOverview, rootGrid);
 
             AtualizarListaOverview();
             CarregarLogOverviewAsync(true);

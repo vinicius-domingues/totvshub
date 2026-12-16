@@ -57,17 +57,19 @@ namespace TOTVSHub
             rootGrid.Children.Add(_svScrollViewer);
 
             _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.SmartView, rootGrid);
 
             if (showSkeleton)
             {
                 RenderizarSkeletonCardsSmartView();
+                VerificarPortasSmartViewAsync();
             }
             else
             {
                 RenderizarCardsSmartView();
+                AtualizarVisualPortasPadrao();
+                AtualizarEstadoSmartViewLeveAsync();
             }
-
-            VerificarPortasSmartViewAsync();
         }
 
         private void RenderizarSkeletonCardsSmartView()

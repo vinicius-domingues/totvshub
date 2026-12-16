@@ -236,6 +236,7 @@ namespace TOTVSHub
                     rootGrid.Children.Add(scroll);
         
                     _pageHost.Content = rootGrid;
+                    RegistrarAbaEmCache(HubActiveTab.Ambientes, rootGrid);
 
                     if (showSkeleton)
                     {
@@ -1069,16 +1070,26 @@ namespace TOTVSHub
                         EditarNotaCard(amb);
                     }));
         
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Baixar D-1 Oficial", UiTheme.CreateDownloadIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Baixar / Informar D-1", UiTheme.CreateDownloadIcon(UiTheme.TextSecondary, 14), delegate
                     {
-                        AbrirModalDownloadD1(amb);
+                        PerguntarBaixarOuInformarD1(amb, false);
                     }));
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Trocar D-1 com outra base", UiTheme.CreateExchangeIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar D-1 da base", UiTheme.CreateThinRefreshIcon(UiTheme.AccentLightBlue), delegate
                     {
-                        AbrirModalTrocaD1(amb);
+                        PerguntarBaixarOuInformarD1(amb, true);
                     }));
-        
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Substituir RPO", UiTheme.CreateExchangeIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        AbrirModalSubstituirRpo(amb);
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar WebApp", UiTheme.CreateGlobeIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        AtualizarWebAppDll(amb);
+                    }));
+
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Ver Fontes do D-1 (CSV)", UiTheme.CreateSourcesListIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirTelaFontesD1(amb);
@@ -1132,7 +1143,43 @@ namespace TOTVSHub
         
                     
                     string noteText;
-                    if (_cardNotes.TryGetValue(amb.AppDir, out noteText) && !string.IsNullOrWhiteSpace(noteText))
+                    if (_envsNeedingRestart.Contains(amb.AppDir))
+                    {
+                        Border restartBanner = new Border();
+                        restartBanner.Background = UiTheme.IsDark ? UiTheme.BrushFromHex("#450A0A") : UiTheme.BrushFromHex("#FEE2E2");
+                        restartBanner.BorderBrush = UiTheme.AccentRed;
+                        restartBanner.BorderThickness = new Thickness(1);
+                        restartBanner.CornerRadius = new CornerRadius(7);
+                        restartBanner.Padding = new Thickness(10, 6, 10, 6);
+                        restartBanner.Margin = new Thickness(0, 10, 0, 0);
+                        restartBanner.Cursor = Cursors.Hand;
+                        restartBanner.ToolTip = amb.State == EnvRunState.Active
+                            ? "Clique para reiniciar o serviÃ§o agora"
+                            : "Clique para dispensar o aviso";
+                        restartBanner.MouseLeftButtonUp += delegate
+                        {
+                            if (amb.State == EnvRunState.Active)
+                                ReiniciarAmbienteAsync(amb);
+                            else
+                            {
+                                _envsNeedingRestart.Remove(amb.AppDir);
+                                RenderizarCards();
+                            }
+                        };
+
+                        TextBlock restartLbl = new TextBlock();
+                        restartLbl.Text = "âš  Ã‰ necessÃ¡rio reiniciar o serviÃ§o.";
+                        restartLbl.Foreground = UiTheme.IsDark ? UiTheme.BrushFromHex("#FCA5A5") : UiTheme.BrushFromHex("#B91C1C");
+                        restartLbl.FontSize = 12;
+                        restartLbl.FontWeight = FontWeights.SemiBold;
+                        restartLbl.TextWrapping = TextWrapping.Wrap;
+                        restartBanner.Child = restartLbl;
+
+                        Grid.SetRow(restartBanner, 1);
+                        Grid.SetColumnSpan(restartBanner, 5);
+                        cardGrid.Children.Add(restartBanner);
+                    }
+                    else if (_cardNotes.TryGetValue(amb.AppDir, out noteText) && !string.IsNullOrWhiteSpace(noteText))
                     {
                         Border noteBanner = new Border();
                         noteBanner.Background = UiTheme.NoteBannerBg;
@@ -1461,104 +1508,214 @@ namespace TOTVSHub
                     }
                 }
 
-        private void AbrirModalDownloadD1(AmbienteInfo amb)
+        private void PerguntarBaixarOuInformarD1(AmbienteInfo amb, bool atualizarBase)
+                {
+                    if (amb == null) return;
+
+                    Window dlg = new Window();
+                    dlg.Title = atualizarBase ? ("Atualizar D-1 da Base - " + amb.NomeIni) : ("RepositÃ³rio D-1 - " + amb.NomeIni);
+                    dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+                    dlg.Owner = this;
+                    dlg.Width = 480;
+                    dlg.SizeToContent = SizeToContent.Height;
+                    dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    dlg.WindowStyle = WindowStyle.None;
+                    dlg.ResizeMode = ResizeMode.NoResize;
+                    dlg.Background = UiTheme.BgHeader;
+                    dlg.FontFamily = new FontFamily("Segoe UI");
+                    UiTheme.ApplyWindowChromeState(dlg, false);
+
+                    Border outer = new Border();
+                    outer.Background = UiTheme.BgHeader;
+                    outer.BorderBrush = UiTheme.BorderSubtle;
+                    outer.BorderThickness = new Thickness(1);
+                    outer.CornerRadius = new CornerRadius(12);
+                    outer.Padding = new Thickness(22, 18, 22, 20);
+                    outer.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+                    {
+                        if (e.ClickCount == 1) { try { dlg.DragMove(); } catch { } }
+                    };
+
+                    StackPanel stack = new StackPanel();
+
+                    DockPanel topRow = new DockPanel();
+                    topRow.Margin = new Thickness(0, 0, 0, 12);
+                    Button btnX = UiTheme.CreateWindowButton("âœ•", "#DC2626");
+                    btnX.Width = 28;
+                    btnX.Height = 26;
+                    DockPanel.SetDock(btnX, Dock.Right);
+                    btnX.Click += delegate { dlg.Close(); };
+                    topRow.Children.Add(btnX);
+
+                    TextBlock lblTitle = new TextBlock();
+                    lblTitle.Text = atualizarBase ? "Atualizar D-1 da base" : "Obter RepositÃ³rio D-1";
+                    lblTitle.Foreground = UiTheme.TextPrimary;
+                    lblTitle.FontSize = 15;
+                    lblTitle.FontWeight = FontWeights.Bold;
+                    lblTitle.VerticalAlignment = VerticalAlignment.Center;
+                    topRow.Children.Add(lblTitle);
+                    stack.Children.Add(topRow);
+
+                    TextBlock lblMsg = new TextBlock();
+                    lblMsg.Text = string.Format("Como deseja fornecer o arquivo D-1 (.rpo) para o ambiente {0}?", amb.NomeIni);
+                    lblMsg.Foreground = UiTheme.TextPrimary;
+                    lblMsg.FontSize = 13;
+                    lblMsg.TextWrapping = TextWrapping.Wrap;
+                    lblMsg.Margin = new Thickness(0, 0, 0, 6);
+                    stack.Children.Add(lblMsg);
+
+                    TextBlock lblSub = new TextBlock();
+                    lblSub.Text = atualizarBase
+                        ? "O novo arquivo sobrescreverÃ¡ o D-1 salvo e atualizarÃ¡ o RPO ativo da base (com backup automÃ¡tico em totvshub_rpo_old)."
+                        : "VocÃª pode baixar diretamente do servidor oficial da TOTVS ou anexar um arquivo .rpo manualmente do seu computador.";
+                    lblSub.Foreground = UiTheme.TextSecondary;
+                    lblSub.FontSize = 11.5;
+                    lblSub.TextWrapping = TextWrapping.Wrap;
+                    lblSub.Margin = new Thickness(0, 0, 0, 16);
+                    stack.Children.Add(lblSub);
+
+                    int choice = 0; // 1 = download, 2 = manual
+
+                    StackPanel btnRow = new StackPanel();
+                    btnRow.Orientation = Orientation.Horizontal;
+                    btnRow.HorizontalAlignment = HorizontalAlignment.Right;
+
+                    Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnCancel.Padding = new Thickness(14, 8, 14, 8);
+                    btnCancel.Margin = new Thickness(0, 0, 8, 0);
+                    btnCancel.Click += delegate { choice = 0; dlg.Close(); };
+                    btnRow.Children.Add(btnCancel);
+
+                    Button btnManual = UiTheme.CreateActionButton("Informar Manualmente (.rpo)", "#0F766E", "#14B8A6");
+                    btnManual.Padding = new Thickness(14, 8, 14, 8);
+                    btnManual.Margin = new Thickness(0, 0, 8, 0);
+                    btnManual.Click += delegate { choice = 2; dlg.Close(); };
+                    btnRow.Children.Add(btnManual);
+
+                    Button btnDownload = UiTheme.CreateActionButton("Baixar D-1 Oficial", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnDownload.Padding = new Thickness(14, 8, 14, 8);
+                    btnDownload.Click += delegate { choice = 1; dlg.Close(); };
+                    btnRow.Children.Add(btnDownload);
+
+                    stack.Children.Add(btnRow);
+                    outer.Child = stack;
+                    dlg.Content = outer;
+                    dlg.ShowDialog();
+
+                    if (choice == 1)
+                    {
+                        AbrirModalDownloadD1(amb, atualizarBase);
+                    }
+                    else if (choice == 2)
+                    {
+                        AnexarD1Manualmente(amb, atualizarBase, this);
+                    }
+                }
+
+        private void AbrirModalDownloadD1(AmbienteInfo amb, bool atualizarBase = false)
                 {
                     Window dlg = new Window();
-                    dlg.Title = "Baixar Repositório D-1 - " + amb.NomeIni;
-                    dlg.Width = 540;
-                    dlg.Height = 480;
+                    dlg.Title = (atualizarBase ? "Atualizar D-1 da Base - " : "Baixar RepositÃ³rio D-1 - ") + amb.NomeIni;
+                    dlg.Width = 580;
+                    dlg.Height = 560;
                     dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
                     dlg.Owner = this;
                     dlg.Background = UiTheme.BgWindow;
                     dlg.WindowStyle = WindowStyle.ToolWindow;
-        
+
                     Border shell = new Border();
                     shell.Padding = new Thickness(20);
                     shell.Background = UiTheme.BgWindow;
-        
+
                     Grid g = new Grid();
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        
-                    
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+                    g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Versions grid
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Manual attach box
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Progress + status
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer buttons
+
                     StackPanel tStack = new StackPanel();
-                    tStack.Margin = new Thickness(0, 0, 0, 16);
-        
+                    tStack.Margin = new Thickness(0, 0, 0, 14);
+
                     TextBlock title = new TextBlock();
                     title.Text = "Baixar D-1 Oficial (tttm120.rpo + CSV)";
                     title.FontSize = 16;
                     title.FontWeight = FontWeights.Bold;
                     title.Foreground = UiTheme.TextPrimary;
                     tStack.Children.Add(title);
-        
+
                     string detectedVersion = DetectarVersaoDiagnosticsJson(amb);
-        
+
                     TextBlock sub = new TextBlock();
                     if (!string.IsNullOrEmpty(detectedVersion))
                     {
-                        sub.Text = string.Format("✓ Versão {0} detectada automaticamente via diagnostics.json", detectedVersion);
+                        sub.Text = string.Format("âœ“ VersÃ£o {0} detectada automaticamente via diagnostics.json (novo download sobrescreve o anterior)", detectedVersion);
                         sub.Foreground = UiTheme.AccentGreen;
                     }
                     else
                     {
-                        sub.Text = "Selecione a versão Protheus para preencher no armazenamento D-1:";
+                        sub.Text = "Selecione a versÃ£o Protheus para baixar (ou anexe manualmente um arquivo .rpo abaixo):";
                         sub.Foreground = UiTheme.TextSecondary;
                     }
                     sub.FontSize = 12;
+                    sub.TextWrapping = TextWrapping.Wrap;
                     sub.Margin = new Thickness(0, 4, 0, 0);
                     tStack.Children.Add(sub);
-        
+
                     Grid.SetRow(tStack, 0);
                     g.Children.Add(tStack);
-        
-                    
+
                     Grid gridVersions = new Grid();
                     gridVersions.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
                     gridVersions.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
                     gridVersions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     gridVersions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        
+
                     string[,] versoes = new string[,] {
                         { "12.1.2310", "https://arte.engpro.totvs.com.br/protheus/padrao/builds/12.1.2310/latest/repositorio/panthera_onca/" },
                         { "12.1.2410", "https://arte.engpro.totvs.com.br/protheus/padrao/builds/12.1.2410/latest/repositorio/panthera_onca/" },
                         { "12.1.2510", "https://arte.engpro.totvs.com.br/protheus/padrao/builds/12.1.2510/latest/repositorio/panthera_onca/" },
                         { "12.1.2610", "https://arte.engpro.totvs.com.br/protheus/padrao/builds/12.1.2610/latest/repositorio/panthera_onca/" }
                     };
-        
+
                     ProgressBar pb = new ProgressBar();
                     pb.Height = 8;
-                    pb.Margin = new Thickness(0, 8, 0, 8);
+                    pb.Margin = new Thickness(0, 6, 0, 6);
                     pb.Visibility = Visibility.Collapsed;
                     pb.Foreground = UiTheme.AccentLightBlue;
-        
+
                     TextBlock txtStatus = new TextBlock();
-                    txtStatus.Text = !string.IsNullOrEmpty(detectedVersion) ? "Iniciando download automático para a versão detectada..." : "Selecione uma versão acima para iniciar o download.";
+                    txtStatus.Text = !string.IsNullOrEmpty(detectedVersion)
+                        ? string.Format("Clique na versÃ£o {0} para baixar/sobrescrever ou anexe um arquivo .rpo manualmente abaixo.", detectedVersion)
+                        : "Selecione uma versÃ£o acima para iniciar o download ou anexe um .rpo manualmente.";
                     txtStatus.FontSize = 11;
                     txtStatus.Foreground = UiTheme.TextSecondary;
                     txtStatus.HorizontalAlignment = HorizontalAlignment.Center;
-                    txtStatus.Margin = new Thickness(0, 14, 0, 10);
-        
+                    txtStatus.TextWrapping = TextWrapping.Wrap;
+                    txtStatus.Margin = new Thickness(0, 8, 0, 8);
+
                     List<Border> versionCards = new List<Border>();
-        
-                    Action<string, string> iniciarDownload = delegate(string versaoNome, string urlBase)
+                    Button btnUpdateBase = null;
+
+                    Action<string, string, bool> iniciarDownload = delegate(string versaoNome, string urlBase, bool aplicarNaBaseAgora)
                     {
                         foreach (Border b in versionCards) b.IsEnabled = false;
+                        if (btnUpdateBase != null) btnUpdateBase.IsEnabled = false;
                         pb.Visibility = Visibility.Visible;
                         pb.IsIndeterminate = true;
-                        txtStatus.Text = string.Format("Conectando à TOTVS para versão {0}...", versaoNome);
+                        txtStatus.Text = string.Format("Conectando Ã  TOTVS (TLS 1.2) para versÃ£o {0}...", versaoNome);
                         txtStatus.Foreground = UiTheme.AccentLightBlue;
-        
+
                         ThreadPool.QueueUserWorkItem(delegate
                         {
                             try
                             {
+                                ConfigurarProtocoloTls();
+
                                 string targetDir = ObterPastaD1AppData(amb);
                                 if (!Directory.Exists(targetDir))
                                     Directory.CreateDirectory(targetDir);
-        
-                                
+
                                 string csvFileName = null;
                                 using (System.Net.WebClient wcHtml = new System.Net.WebClient())
                                 {
@@ -1575,28 +1732,38 @@ namespace TOTVSHub
                                         }
                                     }
                                 }
-        
-                                
+
                                 Dispatcher.BeginInvoke(new Action(delegate
                                 {
-                                    txtStatus.Text = "Baixando tttm120.rpo...";
+                                    txtStatus.Text = "Baixando tttm120.rpo (sobrescrevendo versÃ£o anterior)...";
                                 }));
-        
+
                                 string rpoUrl = urlBase.TrimEnd('/') + "/tttm120.rpo";
+                                string rpoTmp = Path.Combine(targetDir, "tttm120.rpo.downloading");
                                 string rpoDest = Path.Combine(targetDir, "tttm120.rpo");
                                 using (System.Net.WebClient wcRpo = new System.Net.WebClient())
                                 {
                                     wcRpo.Headers.Add("User-Agent", "Mozilla/5.0");
-                                    wcRpo.DownloadFile(rpoUrl, rpoDest);
+                                    wcRpo.DownloadFile(rpoUrl, rpoTmp);
                                 }
-        
-                                
+
+                                // Remove arquivos RPO anteriores garantindo sobrescrita limpa mesmo ao baixar 2x
+                                foreach (string oldRpo in Directory.GetFiles(targetDir, "*.rpo"))
+                                {
+                                    try { File.Delete(oldRpo); } catch { }
+                                }
+                                File.Move(rpoTmp, rpoDest);
+
                                 if (!string.IsNullOrEmpty(csvFileName))
                                 {
                                     Dispatcher.BeginInvoke(new Action(delegate
                                     {
                                         txtStatus.Text = "Baixando CSV (" + csvFileName + ")...";
                                     }));
+                                    foreach (string oldCsv in Directory.GetFiles(targetDir, "*.csv"))
+                                    {
+                                        try { File.Delete(oldCsv); } catch { }
+                                    }
                                     string csvUrl = urlBase.TrimEnd('/') + "/" + csvFileName;
                                     string csvDest = Path.Combine(targetDir, csvFileName);
                                     using (System.Net.WebClient wcCsv = new System.Net.WebClient())
@@ -1605,14 +1772,45 @@ namespace TOTVSHub
                                         wcCsv.DownloadFile(csvUrl, csvDest);
                                     }
                                 }
-        
+
+                                bool baseAtualizada = false;
+                                if (aplicarNaBaseAgora || ObterD1Ativos().Contains(amb.AppDir))
+                                {
+                                    string apoFolder = LocalizarPastaApo(amb);
+                                    if (!string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder))
+                                    {
+                                        string normalFolder = ObterPastaNormalAppData(amb);
+                                        string currentRpoInApo = LocalizarRpoBaseAtual(apoFolder, "tttm120.rpo");
+                                        if (!string.IsNullOrEmpty(currentRpoInApo) && File.Exists(currentRpoInApo))
+                                        {
+                                            if (!ObterD1Ativos().Contains(amb.AppDir))
+                                            {
+                                                string normalTargetPath = Path.Combine(normalFolder, Path.GetFileName(currentRpoInApo));
+                                                if (!File.Exists(normalTargetPath))
+                                                    File.Copy(currentRpoInApo, normalTargetPath, true);
+                                            }
+                                            CriarBackupEmPastaOld(currentRpoInApo, apoFolder, "totvshub_rpo_old");
+                                        }
+
+                                        string activeTarget = Path.Combine(apoFolder, "tttm120.rpo");
+                                        File.Copy(rpoDest, activeTarget, true);
+                                        ObterD1Ativos().Add(amb.AppDir);
+                                        SalvarD1Ativos();
+                                        baseAtualizada = true;
+                                    }
+                                }
+
                                 Dispatcher.BeginInvoke(new Action(delegate
                                 {
                                     pb.IsIndeterminate = false;
                                     pb.Value = 100;
-                                    txtStatus.Text = string.Format("✓ Sucesso! D-1 {0} salvo no armazenamento TOTVSHub.", versaoNome);
+                                    txtStatus.Text = baseAtualizada
+                                        ? string.Format("âœ“ Sucesso! D-1 {0} baixado e aplicado na base (backup salvo em totvshub_rpo_old).", versaoNome)
+                                        : string.Format("âœ“ Sucesso! D-1 {0} salvo (sobrescrito) no armazenamento TOTVSHub.", versaoNome);
                                     txtStatus.Foreground = UiTheme.AccentGreen;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
+                                    if (btnUpdateBase != null) btnUpdateBase.IsEnabled = true;
+                                    if (baseAtualizada) MarcarNecessitaReinicio(amb);
                                 }));
                             }
                             catch (Exception ex)
@@ -1623,48 +1821,49 @@ namespace TOTVSHub
                                     txtStatus.Text = "Falha no download: " + ex.Message;
                                     txtStatus.Foreground = UiTheme.AccentRed;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
+                                    if (btnUpdateBase != null) btnUpdateBase.IsEnabled = true;
                                 }));
                             }
                         });
                     };
-        
+
                     string autoDownloadUrl = null;
                     string autoDownloadVersion = null;
-        
+
                     for (int i = 0; i < 4; i++)
                     {
                         int row = i / 2;
                         int col = i % 2;
                         string vNome = versoes[i, 0];
                         string vUrl = versoes[i, 1];
-        
+
                         bool isDetected = !string.IsNullOrEmpty(detectedVersion) && (vNome.Equals(detectedVersion, StringComparison.OrdinalIgnoreCase) || detectedVersion.Contains(vNome.Replace("12.1.", "")));
                         if (isDetected && autoDownloadUrl == null)
                         {
                             autoDownloadUrl = vUrl;
                             autoDownloadVersion = vNome;
                         }
-        
+
                         Border c = new Border();
                         c.Background = isDetected ? UiTheme.BrushFromHex("#0C4A6E") : UiTheme.BgCard;
                         c.BorderBrush = isDetected ? UiTheme.AccentLightBlue : UiTheme.BorderSubtle;
                         c.BorderThickness = new Thickness(isDetected ? 2 : 1);
                         c.CornerRadius = new CornerRadius(8);
-                        c.Padding = new Thickness(14);
+                        c.Padding = new Thickness(12);
                         c.Margin = new Thickness(col == 0 ? 0 : 6, row == 0 ? 0 : 6, col == 0 ? 6 : 0, row == 0 ? 6 : 0);
                         c.Cursor = Cursors.Hand;
-        
+
                         StackPanel inner = new StackPanel();
                         inner.VerticalAlignment = VerticalAlignment.Center;
                         inner.HorizontalAlignment = HorizontalAlignment.Center;
-        
+
                         TextBlock icon = new TextBlock();
-                        icon.Text = isDetected ? "⭐" : "📦";
-                        icon.FontSize = 20;
+                        icon.Text = isDetected ? "â­" : "ðŸ“¦";
+                        icon.FontSize = 18;
                         icon.HorizontalAlignment = HorizontalAlignment.Center;
-                        icon.Margin = new Thickness(0, 0, 0, 6);
+                        icon.Margin = new Thickness(0, 0, 0, 4);
                         inner.Children.Add(icon);
-        
+
                         TextBlock lblV = new TextBlock();
                         lblV.Text = vNome;
                         lblV.FontSize = 14;
@@ -1672,7 +1871,7 @@ namespace TOTVSHub
                         lblV.Foreground = UiTheme.AccentLightBlue;
                         lblV.HorizontalAlignment = HorizontalAlignment.Center;
                         inner.Children.Add(lblV);
-        
+
                         TextBlock lblSubV = new TextBlock();
                         lblSubV.Text = isDetected ? "Detectada (Recomendada)" : "Panthera Onca (Latest)";
                         lblSubV.FontSize = 10;
@@ -1680,33 +1879,111 @@ namespace TOTVSHub
                         lblSubV.HorizontalAlignment = HorizontalAlignment.Center;
                         lblSubV.Margin = new Thickness(0, 2, 0, 0);
                         inner.Children.Add(lblSubV);
-        
+
                         c.Child = inner;
-        
+
                         c.MouseEnter += delegate { if (!isDetected) { c.Background = UiTheme.BrushFromHex("#1E293B"); c.BorderBrush = UiTheme.AccentLightBlue; } };
                         c.MouseLeave += delegate { if (!isDetected) { c.Background = UiTheme.BgCard; c.BorderBrush = UiTheme.BorderSubtle; } };
-                        c.MouseLeftButtonUp += delegate { iniciarDownload(vNome, vUrl); };
-        
+                        c.MouseLeftButtonUp += delegate { iniciarDownload(vNome, vUrl, atualizarBase); };
+
                         Grid.SetRow(c, row);
                         Grid.SetColumn(c, col);
                         gridVersions.Children.Add(c);
                         versionCards.Add(c);
                     }
-        
+
                     Grid.SetRow(gridVersions, 1);
                     g.Children.Add(gridVersions);
-        
+
+                    // Campo de busca para anexar o D-1 (.rpo) manualmente
+                    Border manualCard = new Border();
+                    manualCard.Background = UiTheme.BgCard;
+                    manualCard.BorderBrush = UiTheme.BorderSubtle;
+                    manualCard.BorderThickness = new Thickness(1);
+                    manualCard.CornerRadius = new CornerRadius(8);
+                    manualCard.Padding = new Thickness(12, 10, 12, 10);
+                    manualCard.Margin = new Thickness(0, 12, 0, 4);
+
+                    StackPanel manualStack = new StackPanel();
+                    TextBlock manualTitle = new TextBlock();
+                    manualTitle.Text = "Ou anexar D-1 manualmente (.rpo)";
+                    manualTitle.FontSize = 12;
+                    manualTitle.FontWeight = FontWeights.SemiBold;
+                    manualTitle.Foreground = UiTheme.TextPrimary;
+                    manualTitle.Margin = new Thickness(0, 0, 0, 6);
+                    manualStack.Children.Add(manualTitle);
+
+                    Grid manualRow = new Grid();
+                    manualRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    manualRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    manualRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    TextBox txtManualPath = new TextBox();
+                    txtManualPath.IsReadOnly = true;
+                    txtManualPath.Text = "Selecione um arquivo .rpo do computador...";
+                    txtManualPath.Foreground = UiTheme.TextMuted;
+                    txtManualPath.Background = UiTheme.BgInput;
+                    txtManualPath.BorderBrush = UiTheme.BorderSubtle;
+                    txtManualPath.BorderThickness = new Thickness(1);
+                    txtManualPath.Padding = new Thickness(8, 5, 8, 5);
+                    txtManualPath.FontSize = 11.5;
+                    txtManualPath.VerticalContentAlignment = VerticalAlignment.Center;
+                    Grid.SetColumn(txtManualPath, 0);
+                    manualRow.Children.Add(txtManualPath);
+
+                    string selectedManualRpo = null;
+
+                    Button btnBrowseRpo = UiTheme.CreateActionButton("Procurar .rpo", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnBrowseRpo.Height = 30;
+                    btnBrowseRpo.Padding = new Thickness(10, 0, 10, 0);
+                    btnBrowseRpo.Margin = new Thickness(8, 0, 0, 0);
+                    btnBrowseRpo.Click += delegate
+                    {
+                        Microsoft.Win32.OpenFileDialog ofd = new Microsoft.Win32.OpenFileDialog();
+                        ofd.Title = "Selecionar arquivo D-1 (.rpo)";
+                        ofd.Filter = "Arquivos RPO (*.rpo)|*.rpo";
+                        ofd.CheckFileExists = true;
+                        if (ofd.ShowDialog(dlg) == true && File.Exists(ofd.FileName))
+                        {
+                            selectedManualRpo = ofd.FileName;
+                            txtManualPath.Text = ofd.FileName;
+                            txtManualPath.Foreground = UiTheme.TextPrimary;
+                        }
+                    };
+                    Grid.SetColumn(btnBrowseRpo, 1);
+                    manualRow.Children.Add(btnBrowseRpo);
+
+                    Button btnAttachRpo = UiTheme.CreateActionButton("Anexar", "#059669", "#10B981");
+                    btnAttachRpo.Height = 30;
+                    btnAttachRpo.Padding = new Thickness(12, 0, 12, 0);
+                    btnAttachRpo.Margin = new Thickness(6, 0, 0, 0);
+                    btnAttachRpo.Click += delegate
+                    {
+                        if (AnexarD1Manualmente(amb, atualizarBase, dlg, selectedManualRpo))
+                        {
+                            txtStatus.Text = "âœ“ D-1 anexado manualmente com sucesso!";
+                            txtStatus.Foreground = UiTheme.AccentGreen;
+                        }
+                    };
+                    Grid.SetColumn(btnAttachRpo, 2);
+                    manualRow.Children.Add(btnAttachRpo);
+
+                    manualStack.Children.Add(manualRow);
+                    manualCard.Child = manualStack;
+                    Grid.SetRow(manualCard, 2);
+                    g.Children.Add(manualCard);
+
                     StackPanel progStack = new StackPanel();
                     progStack.Margin = new Thickness(0, 4, 0, 0);
                     progStack.Children.Add(pb);
                     progStack.Children.Add(txtStatus);
-                    Grid.SetRow(progStack, 2);
+                    Grid.SetRow(progStack, 3);
                     g.Children.Add(progStack);
-        
+
                     DockPanel bRow = new DockPanel();
                     bRow.Margin = new Thickness(0, 8, 0, 0);
-        
-                    Button btnOpenFolder = UiTheme.CreateActionButton("📂 Abrir", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+
+                    Button btnOpenFolder = UiTheme.CreateActionButton("ðŸ“‚ Abrir", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
                     btnOpenFolder.Height = 32;
                     btnOpenFolder.Padding = new Thickness(12, 0, 12, 0);
                     btnOpenFolder.Click += delegate
@@ -1716,7 +1993,26 @@ namespace TOTVSHub
                     };
                     DockPanel.SetDock(btnOpenFolder, Dock.Left);
                     bRow.Children.Add(btnOpenFolder);
-        
+
+                    btnUpdateBase = UiTheme.CreateActionButton("Atualizar D-1 da base", "#0F766E", "#14B8A6");
+                    btnUpdateBase.Height = 32;
+                    btnUpdateBase.Padding = new Thickness(14, 0, 14, 0);
+                    btnUpdateBase.Margin = new Thickness(8, 0, 0, 0);
+                    btnUpdateBase.ToolTip = "Baixa (sobrescrevendo) o D-1 da versÃ£o detectada e jÃ¡ aplica na pasta /apo da base";
+                    btnUpdateBase.Click += delegate
+                    {
+                        if (!string.IsNullOrEmpty(autoDownloadUrl) && !string.IsNullOrEmpty(autoDownloadVersion))
+                        {
+                            iniciarDownload(autoDownloadVersion, autoDownloadUrl, true);
+                        }
+                        else
+                        {
+                            StyledDialog.Info(dlg, "Selecione a VersÃ£o", "A versÃ£o desta base nÃ£o foi detectada automaticamente. Clique em um dos cards de versÃ£o acima ou anexe um .rpo manualmente.");
+                        }
+                    };
+                    DockPanel.SetDock(btnUpdateBase, Dock.Left);
+                    bRow.Children.Add(btnUpdateBase);
+
                     Button btnClose = UiTheme.CreateActionButton("Fechar", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnClose.Height = 32;
                     btnClose.Padding = new Thickness(18, 0, 18, 0);
@@ -1724,68 +2020,94 @@ namespace TOTVSHub
                     DockPanel.SetDock(btnClose, Dock.Right);
                     btnClose.Click += delegate { dlg.Close(); };
                     bRow.Children.Add(btnClose);
-        
-                    Grid.SetRow(bRow, 3);
+
+                    Grid.SetRow(bRow, 4);
                     g.Children.Add(bRow);
-        
+
                     shell.Child = g;
                     dlg.Content = shell;
-        
-                    
-                    if (!string.IsNullOrEmpty(autoDownloadUrl) && !string.IsNullOrEmpty(autoDownloadVersion))
+
+                    if (atualizarBase && !string.IsNullOrEmpty(autoDownloadUrl) && !string.IsNullOrEmpty(autoDownloadVersion))
                     {
                         dlg.Loaded += delegate
                         {
-                            iniciarDownload(autoDownloadVersion, autoDownloadUrl);
+                            iniciarDownload(autoDownloadVersion, autoDownloadUrl, true);
                         };
                     }
-        
+
                     dlg.ShowDialog();
                 }
 
-        private void AbrirModalTrocaD1(AmbienteInfo amb)
+        private void AbrirModalSubstituirRpo(AmbienteInfo amb)
                 {
+                    if (amb == null) return;
+
+                    string versaoDestino = DetectarVersaoDiagnosticsJson(amb);
+
                     Window dlg = new Window();
-                    dlg.Title = "Troca de D-1 - " + amb.NomeIni;
-                    dlg.Width = 560;
-                    dlg.Height = 440;
+                    dlg.Title = "Substituir RPO - " + amb.NomeIni;
+                    dlg.Width = 620;
+                    dlg.Height = 520;
                     dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
                     dlg.Owner = this;
                     dlg.Background = UiTheme.BgWindow;
                     dlg.WindowStyle = WindowStyle.ToolWindow;
-        
+
                     Border shell = new Border();
                     shell.Padding = new Thickness(20);
                     shell.Background = UiTheme.BgWindow;
-        
+
                     Grid g = new Grid();
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        
-                    
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Mode selector
+                    g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Bases list
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Manual RPO picker (for RPO mode)
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Warning box
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
+
                     StackPanel tStack = new StackPanel();
-                    tStack.Margin = new Thickness(0, 0, 0, 14);
-        
+                    tStack.Margin = new Thickness(0, 0, 0, 12);
+
                     TextBlock title = new TextBlock();
-                    title.Text = "Substituir D-1 a partir de outra base";
+                    title.Text = "Substituir RPO â€” " + amb.NomeIni;
                     title.FontSize = 16;
                     title.FontWeight = FontWeights.Bold;
                     title.Foreground = UiTheme.TextPrimary;
                     tStack.Children.Add(title);
-        
+
                     TextBlock sub = new TextBlock();
-                    sub.Text = string.Format("Selecione qual base mapeada fornecerá o repositório D-1 para {0}:", amb.NomeIni);
-                    sub.FontSize = 12;
-                    sub.Foreground = UiTheme.TextSecondary;
+                    sub.Text = !string.IsNullOrEmpty(versaoDestino)
+                        ? string.Format("VersÃ£o detectada da base destino: {0}  â€¢  Backup automÃ¡tico em totvshub_rpo_old", versaoDestino)
+                        : "VersÃ£o da base destino nÃ£o detectada via diagnostics.json  â€¢  Backup automÃ¡tico em totvshub_rpo_old";
+                    sub.FontSize = 11.5;
+                    sub.Foreground = !string.IsNullOrEmpty(versaoDestino) ? UiTheme.AccentLightBlue : UiTheme.AccentAmber;
                     sub.Margin = new Thickness(0, 4, 0, 0);
                     tStack.Children.Add(sub);
-        
+
                     Grid.SetRow(tStack, 0);
                     g.Children.Add(tStack);
-        
-                    
+
+                    // Seletor de modo: RPO Padrao (tttm120.rpo) vs D-1
+                    bool isD1Mode = false;
+
+                    StackPanel modeBar = new StackPanel();
+                    modeBar.Orientation = Orientation.Horizontal;
+                    modeBar.Margin = new Thickness(0, 0, 0, 10);
+
+                    Button btnModeRpo = UiTheme.CreateActionButton("RPO PadrÃ£o (tttm120.rpo)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnModeRpo.Height = 30;
+                    btnModeRpo.Padding = new Thickness(14, 0, 14, 0);
+                    btnModeRpo.Margin = new Thickness(0, 0, 8, 0);
+
+                    Button btnModeD1 = UiTheme.CreateActionButton("Trocar D-1 de outra base", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnModeD1.Height = 30;
+                    btnModeD1.Padding = new Thickness(14, 0, 14, 0);
+
+                    modeBar.Children.Add(btnModeRpo);
+                    modeBar.Children.Add(btnModeD1);
+                    Grid.SetRow(modeBar, 1);
+                    g.Children.Add(modeBar);
+
                     ListBox lbBases = new ListBox();
                     lbBases.Background = UiTheme.BgCard;
                     lbBases.BorderBrush = UiTheme.BorderSubtle;
@@ -1793,83 +2115,243 @@ namespace TOTVSHub
                     lbBases.Foreground = UiTheme.TextPrimary;
                     lbBases.Margin = new Thickness(0, 0, 0, 8);
                     lbBases.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        
-                    List<AmbienteInfo> outrasBases = (_ambientes ?? new List<AmbienteInfo>())
-                        .Where(a => a != null && !string.Equals(a.AppDir, amb.AppDir, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-        
+                    Grid.SetRow(lbBases, 2);
+                    g.Children.Add(lbBases);
+
+                    // Picker manual de arquivo .rpo para modo RPO Padrao
+                    Border manualBox = new Border();
+                    manualBox.Background = UiTheme.BgCard;
+                    manualBox.BorderBrush = UiTheme.BorderSubtle;
+                    manualBox.BorderThickness = new Thickness(1);
+                    manualBox.CornerRadius = new CornerRadius(6);
+                    manualBox.Padding = new Thickness(10, 8, 10, 8);
+                    manualBox.Margin = new Thickness(0, 0, 0, 6);
+
+                    Grid manualGrid = new Grid();
+                    manualGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    manualGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    TextBlock lblManualFile = new TextBlock();
+                    lblManualFile.Text = "Ou selecione um arquivo .rpo diretamente do computador...";
+                    lblManualFile.Foreground = UiTheme.TextMuted;
+                    lblManualFile.FontSize = 11.5;
+                    lblManualFile.VerticalAlignment = VerticalAlignment.Center;
+                    lblManualFile.TextTrimming = TextTrimming.CharacterEllipsis;
+                    Grid.SetColumn(lblManualFile, 0);
+                    manualGrid.Children.Add(lblManualFile);
+
+                    string manualRpoPath = null;
+                    Button btnPickManualRpo = UiTheme.CreateActionButton("Selecionar .rpo", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnPickManualRpo.Height = 28;
+                    btnPickManualRpo.Padding = new Thickness(10, 0, 10, 0);
+                    btnPickManualRpo.Margin = new Thickness(8, 0, 0, 0);
+                    Grid.SetColumn(btnPickManualRpo, 1);
+                    manualGrid.Children.Add(btnPickManualRpo);
+
+                    manualBox.Child = manualGrid;
+                    Grid.SetRow(manualBox, 3);
+                    g.Children.Add(manualBox);
+
                     Border warningBox = new Border();
                     warningBox.Background = UiTheme.BrushFromHex("#451A03");
                     warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
                     warningBox.BorderThickness = new Thickness(1);
                     warningBox.CornerRadius = new CornerRadius(6);
                     warningBox.Padding = new Thickness(12, 8, 12, 8);
-                    warningBox.Margin = new Thickness(0, 6, 0, 6);
+                    warningBox.Margin = new Thickness(0, 4, 0, 6);
                     warningBox.Visibility = Visibility.Collapsed;
-        
+
                     TextBlock txtWarning = new TextBlock();
                     txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
-                    txtWarning.FontSize = 12;
+                    txtWarning.FontSize = 11.5;
                     txtWarning.TextWrapping = TextWrapping.Wrap;
-                    txtWarning.Text = "⚠️ A base selecionada não possui arquivos D-1 disponíveis em seu repositório. Não é possível realizar a troca.";
                     warningBox.Child = txtWarning;
-        
-                    Grid.SetRow(warningBox, 2);
+                    Grid.SetRow(warningBox, 4);
                     g.Children.Add(warningBox);
-        
+
                     DockPanel bRow = new DockPanel();
-                    bRow.Margin = new Thickness(0, 8, 0, 0);
-        
+                    bRow.Margin = new Thickness(0, 6, 0, 0);
+
                     Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
                     btnCancel.Height = 32;
                     btnCancel.Padding = new Thickness(16, 0, 16, 0);
                     DockPanel.SetDock(btnCancel, Dock.Left);
                     btnCancel.Click += delegate { dlg.Close(); };
                     bRow.Children.Add(btnCancel);
-        
-                    Button btnConfirm = UiTheme.CreateActionButton("Confirmar Substituição", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+
+                    Button btnConfirm = UiTheme.CreateActionButton("Confirmar SubstituiÃ§Ã£o", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnConfirm.Height = 32;
                     btnConfirm.Padding = new Thickness(18, 0, 18, 0);
                     btnConfirm.HorizontalAlignment = HorizontalAlignment.Right;
                     btnConfirm.IsEnabled = false;
                     DockPanel.SetDock(btnConfirm, Dock.Right);
                     bRow.Children.Add(btnConfirm);
-        
-                    Grid.SetRow(bRow, 3);
+
+                    Grid.SetRow(bRow, 5);
                     g.Children.Add(bRow);
-        
-                    if (outrasBases.Count == 0)
+
+                    List<AmbienteInfo> outrasBases = (_ambientes ?? new List<AmbienteInfo>())
+                        .Where(a => a != null && !string.Equals(a.AppDir, amb.AppDir, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    Action atualizarValidacaoSelecao = delegate
                     {
-                        TextBlock emptyMsg = new TextBlock();
-                        emptyMsg.Text = "Nenhuma outra base cadastrada no TOTVSHub.";
-                        emptyMsg.Foreground = UiTheme.TextMuted;
-                        emptyMsg.Margin = new Thickness(12);
-                        lbBases.Items.Add(emptyMsg);
-                    }
-                    else
+                        if (!isD1Mode && !string.IsNullOrEmpty(manualRpoPath) && File.Exists(manualRpoPath) && lbBases.SelectedItem == null)
+                        {
+                            warningBox.Background = UiTheme.BrushFromHex("#451A03");
+                            warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
+                            txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
+                            txtWarning.Text = "âš ï¸ Arquivo .rpo manual selecionado. Certifique-se de que ele Ã© da mesma versÃ£o do Protheus antes de confirmar.";
+                            warningBox.Visibility = Visibility.Visible;
+                            btnConfirm.IsEnabled = true;
+                            return;
+                        }
+
+                        ListBoxItem selected = lbBases.SelectedItem as ListBoxItem;
+                        if (selected == null)
+                        {
+                            btnConfirm.IsEnabled = false;
+                            warningBox.Visibility = Visibility.Collapsed;
+                            return;
+                        }
+
+                        Border card = selected.Content as Border;
+                        AmbienteInfo fonteAmb = card != null ? card.Tag as AmbienteInfo : null;
+                        bool temArquivo = selected.Tag is bool && (bool)selected.Tag;
+
+                        if (!temArquivo || fonteAmb == null)
+                        {
+                            warningBox.Background = UiTheme.BrushFromHex("#451A03");
+                            warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
+                            txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
+                            txtWarning.Text = isD1Mode
+                                ? "âš ï¸ A base selecionada nÃ£o possui arquivos D-1 disponÃ­veis em seu repositÃ³rio."
+                                : "âš ï¸ A base selecionada nÃ£o possui arquivo RPO padrÃ£o localizado na pasta /apo.";
+                            warningBox.Visibility = Visibility.Visible;
+                            btnConfirm.IsEnabled = false;
+                            return;
+                        }
+
+                        string versaoOrigem = DetectarVersaoDiagnosticsJson(fonteAmb);
+                        bool versoesDiferentes = !string.IsNullOrEmpty(versaoDestino) &&
+                                                 !string.IsNullOrEmpty(versaoOrigem) &&
+                                                 !string.Equals(versaoDestino, versaoOrigem, StringComparison.OrdinalIgnoreCase);
+
+                        if (versoesDiferentes)
+                        {
+                            warningBox.Background = UiTheme.BrushFromHex("#450A0A");
+                            warningBox.BorderBrush = UiTheme.AccentRed;
+                            txtWarning.Foreground = UiTheme.BrushFromHex("#FCA5A5");
+                            txtWarning.Text = string.Format(
+                                "â›” VersÃµes incompatÃ­veis! A base de origem ({0}) estÃ¡ na versÃ£o {1}, enquanto {2} estÃ¡ na versÃ£o {3}. NÃ£o Ã© permitido substituir RPO entre versÃµes diferentes.",
+                                fonteAmb.NomeIni, versaoOrigem, amb.NomeIni, versaoDestino);
+                            warningBox.Visibility = Visibility.Visible;
+                            btnConfirm.IsEnabled = false;
+                            return;
+                        }
+
+                        if (string.IsNullOrEmpty(versaoDestino) || string.IsNullOrEmpty(versaoOrigem))
+                        {
+                            warningBox.Background = UiTheme.BrushFromHex("#451A03");
+                            warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
+                            txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
+                            txtWarning.Text = "âš ï¸ NÃ£o foi possÃ­vel detectar automaticamente a versÃ£o de uma das bases via diagnostics.json. Confirme se ambas possuem a mesma release antes de prosseguir.";
+                            warningBox.Visibility = Visibility.Visible;
+                            btnConfirm.IsEnabled = true;
+                            return;
+                        }
+
+                        warningBox.Visibility = Visibility.Collapsed;
+                        btnConfirm.IsEnabled = true;
+                    };
+
+                    Action popularListaBases = delegate
                     {
+                        lbBases.Items.Clear();
+                        lbBases.SelectedItem = null;
+                        manualBox.Visibility = isD1Mode ? Visibility.Collapsed : Visibility.Visible;
+
+                        if (outrasBases.Count == 0)
+                        {
+                            TextBlock emptyMsg = new TextBlock();
+                            emptyMsg.Text = "Nenhuma outra base cadastrada no TOTVSHub.";
+                            emptyMsg.Foreground = UiTheme.TextMuted;
+                            emptyMsg.Margin = new Thickness(12);
+                            lbBases.Items.Add(emptyMsg);
+                            atualizarValidacaoSelecao();
+                            return;
+                        }
+
                         foreach (AmbienteInfo outro in outrasBases)
                         {
-                            string outroD1Dir = ObterPastaD1AppData(outro);
-                            string[] rpos = Directory.Exists(outroD1Dir) ? Directory.GetFiles(outroD1Dir, "*.rpo") : new string[0];
-                            bool temD1 = rpos.Length > 0;
-        
+                            string verOutro = DetectarVersaoDiagnosticsJson(outro);
+                            bool versaoIncompativel = !string.IsNullOrEmpty(versaoDestino) &&
+                                                      !string.IsNullOrEmpty(verOutro) &&
+                                                      !string.Equals(versaoDestino, verOutro, StringComparison.OrdinalIgnoreCase);
+
+                            bool temArquivo = false;
+                            string badgeText = "Inexistente";
+
+                            if (isD1Mode)
+                            {
+                                string outroD1Dir = ObterPastaD1AppData(outro);
+                                string[] rpos = Directory.Exists(outroD1Dir) ? Directory.GetFiles(outroD1Dir, "*.rpo") : new string[0];
+                                temArquivo = rpos.Length > 0;
+                                if (temArquivo)
+                                {
+                                    long sz = 0;
+                                    try { sz = new FileInfo(rpos[0]).Length; } catch { }
+                                    badgeText = string.Format("âœ“ D-1 ({0})", FormatarTamanhoRpo(sz));
+                                }
+                            }
+                            else
+                            {
+                                string outroApo = LocalizarPastaApo(outro);
+                                string rpoBase = LocalizarRpoBaseAtual(outroApo, "tttm120.rpo");
+                                temArquivo = !string.IsNullOrEmpty(rpoBase) && File.Exists(rpoBase);
+                                if (temArquivo)
+                                {
+                                    long sz = 0;
+                                    try { sz = new FileInfo(rpoBase).Length; } catch { }
+                                    badgeText = string.Format("âœ“ {0} ({1})", Path.GetFileName(rpoBase), FormatarTamanhoRpo(sz));
+                                }
+                            }
+
                             Border itemCard = new Border();
                             itemCard.Tag = outro;
                             itemCard.Padding = new Thickness(10, 8, 10, 8);
                             itemCard.Margin = new Thickness(0, 2, 0, 2);
-        
+
                             Grid itemGrid = new Grid();
                             itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                             itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        
+
                             StackPanel itemInfo = new StackPanel();
+                            StackPanel titleLine = new StackPanel { Orientation = Orientation.Horizontal };
                             TextBlock itemNome = new TextBlock();
                             itemNome.Text = outro.NomeIni;
                             itemNome.FontWeight = FontWeights.SemiBold;
                             itemNome.Foreground = UiTheme.TextPrimary;
-                            itemInfo.Children.Add(itemNome);
-        
+                            titleLine.Children.Add(itemNome);
+
+                            if (!string.IsNullOrEmpty(verOutro))
+                            {
+                                Border verPill = new Border();
+                                verPill.CornerRadius = new CornerRadius(4);
+                                verPill.Padding = new Thickness(5, 1, 5, 1);
+                                verPill.Margin = new Thickness(8, 0, 0, 0);
+                                verPill.Background = versaoIncompativel ? UiTheme.BrushFromHex("#450A0A") : UiTheme.TagBg;
+                                TextBlock verTxt = new TextBlock();
+                                verTxt.Text = versaoIncompativel ? ("â›” " + verOutro) : verOutro;
+                                verTxt.FontSize = 10;
+                                verTxt.FontWeight = FontWeights.Bold;
+                                verTxt.Foreground = versaoIncompativel ? UiTheme.AccentRed : UiTheme.AccentLightBlue;
+                                verPill.Child = verTxt;
+                                titleLine.Children.Add(verPill);
+                            }
+
+                            itemInfo.Children.Add(titleLine);
+
                             TextBlock itemDir = new TextBlock();
                             itemDir.Text = outro.AppDir;
                             itemDir.FontSize = 10;
@@ -1877,107 +2359,237 @@ namespace TOTVSHub
                             itemInfo.Children.Add(itemDir);
                             Grid.SetColumn(itemInfo, 0);
                             itemGrid.Children.Add(itemInfo);
-        
+
                             Border badge = new Border();
                             badge.CornerRadius = new CornerRadius(4);
                             badge.Padding = new Thickness(6, 2, 6, 2);
                             badge.VerticalAlignment = VerticalAlignment.Center;
                             badge.HorizontalAlignment = HorizontalAlignment.Right;
-                            badge.Background = temD1 ? UiTheme.BrushFromHex("#064E3B") : UiTheme.BrushFromHex("#450A0A");
-        
+                            badge.Background = temArquivo ? UiTheme.BrushFromHex("#064E3B") : UiTheme.BrushFromHex("#450A0A");
+
                             TextBlock txtBadge = new TextBlock();
-                            txtBadge.Text = temD1 ? string.Format("✓ D-1 Disponível ({0})", rpos.Length) : "Inexistente";
-                            txtBadge.FontSize = 11;
-                            txtBadge.Foreground = temD1 ? UiTheme.AccentGreen : UiTheme.AccentRed;
+                            txtBadge.Text = badgeText;
+                            txtBadge.FontSize = 10.5;
+                            txtBadge.Foreground = temArquivo ? UiTheme.AccentGreen : UiTheme.AccentRed;
                             badge.Child = txtBadge;
                             Grid.SetColumn(badge, 1);
                             itemGrid.Children.Add(badge);
-        
+
                             itemCard.Child = itemGrid;
-        
+
                             ListBoxItem lbi = new ListBoxItem();
                             lbi.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                             lbi.Content = itemCard;
-                            lbi.Tag = temD1;
+                            lbi.Tag = temArquivo;
                             lbBases.Items.Add(lbi);
                         }
-                    }
-        
-                    lbBases.SelectionChanged += delegate
+
+                        atualizarValidacaoSelecao();
+                    };
+
+                    btnModeRpo.Click += delegate
                     {
-                        ListBoxItem selected = lbBases.SelectedItem as ListBoxItem;
-                        if (selected != null)
+                        isD1Mode = false;
+                        btnModeRpo.Background = UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex);
+                        btnModeD1.Background = UiTheme.BrushFromHex(UiTheme.NeutralBtnHex);
+                        popularListaBases();
+                    };
+
+                    btnModeD1.Click += delegate
+                    {
+                        isD1Mode = true;
+                        manualRpoPath = null;
+                        lblManualFile.Text = "Ou selecione um arquivo .rpo diretamente do computador...";
+                        lblManualFile.Foreground = UiTheme.TextMuted;
+                        btnModeD1.Background = UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex);
+                        btnModeRpo.Background = UiTheme.BrushFromHex(UiTheme.NeutralBtnHex);
+                        popularListaBases();
+                    };
+
+                    btnPickManualRpo.Click += delegate
+                    {
+                        Microsoft.Win32.OpenFileDialog ofd = new Microsoft.Win32.OpenFileDialog();
+                        ofd.Title = "Selecionar arquivo RPO (.rpo)";
+                        ofd.Filter = "Arquivos RPO (*.rpo)|*.rpo";
+                        ofd.CheckFileExists = true;
+                        if (ofd.ShowDialog(dlg) == true && File.Exists(ofd.FileName))
                         {
-                            bool temD1 = selected.Tag is bool && (bool)selected.Tag;
-                            btnConfirm.IsEnabled = temD1;
-                            warningBox.Visibility = temD1 ? Visibility.Collapsed : Visibility.Visible;
-                        }
-                        else
-                        {
-                            btnConfirm.IsEnabled = false;
-                            warningBox.Visibility = Visibility.Collapsed;
+                            manualRpoPath = ofd.FileName;
+                            lbBases.SelectedItem = null;
+                            long sz = 0;
+                            try { sz = new FileInfo(manualRpoPath).Length; } catch { }
+                            lblManualFile.Text = string.Format("{0} ({1})", Path.GetFileName(manualRpoPath), FormatarTamanhoRpo(sz));
+                            lblManualFile.Foreground = UiTheme.AccentGreen;
+                            atualizarValidacaoSelecao();
                         }
                     };
-        
+
+                    lbBases.SelectionChanged += delegate
+                    {
+                        if (lbBases.SelectedItem != null)
+                        {
+                            manualRpoPath = null;
+                            lblManualFile.Text = "Ou selecione um arquivo .rpo diretamente do computador...";
+                            lblManualFile.Foreground = UiTheme.TextMuted;
+                        }
+                        atualizarValidacaoSelecao();
+                    };
+
                     btnConfirm.Click += delegate
                     {
                         if (!btnConfirm.IsEnabled) return;
-                        ListBoxItem selected = lbBases.SelectedItem as ListBoxItem;
-                        if (selected == null) return;
-                        bool temD1 = selected.Tag is bool && (bool)selected.Tag;
-                        if (!temD1) return;
-        
-                        Border card = selected.Content as Border;
-                        AmbienteInfo fonteAmb = card != null ? card.Tag as AmbienteInfo : null;
-                        if (fonteAmb == null) return;
-        
-                        string srcD1Dir = ObterPastaD1AppData(fonteAmb);
-                        string dstD1Dir = ObterPastaD1AppData(amb);
-        
-                        if (!Directory.Exists(srcD1Dir) || Directory.GetFiles(srcD1Dir, "*.rpo").Length == 0)
+
+                        string apoDest = LocalizarPastaApo(amb);
+                        if (string.IsNullOrEmpty(apoDest) || !Directory.Exists(apoDest))
                         {
-                            StyledDialog.Info(dlg, "TOTVSHub", "A base de origem não possui arquivos D-1 para copiar.");
+                            StyledDialog.Info(dlg, "TOTVSHub", "NÃ£o foi possÃ­vel localizar a pasta /apo do ambiente destino.");
                             return;
                         }
-        
+
                         try
                         {
-                            if (!Directory.Exists(dstD1Dir)) Directory.CreateDirectory(dstD1Dir);
-        
-                            string[] files = Directory.GetFiles(srcD1Dir);
-                            foreach (string f in files)
+                            if (!isD1Mode && !string.IsNullOrEmpty(manualRpoPath) && File.Exists(manualRpoPath) && lbBases.SelectedItem == null)
                             {
-                                string destFile = Path.Combine(dstD1Dir, Path.GetFileName(f));
-                                File.Copy(f, destFile, true);
+                                long srcSz = new FileInfo(manualRpoPath).Length;
+                                string currentDestRpo = LocalizarRpoBaseAtual(apoDest, Path.GetFileName(manualRpoPath));
+                                string destName = !string.IsNullOrEmpty(currentDestRpo) ? Path.GetFileName(currentDestRpo) : Path.GetFileName(manualRpoPath);
+                                string destPath = Path.Combine(apoDest, destName);
+                                string destInfo = File.Exists(destPath)
+                                    ? string.Format("{0} ({1})", destName, FormatarTamanhoRpo(new FileInfo(destPath).Length))
+                                    : destName;
+
+                                bool ok = StyledDialog.AskYesNo(
+                                    dlg,
+                                    "Confirmar SubstituiÃ§Ã£o de RPO",
+                                    string.Format("Deseja substituir o RPO de {0} pelo arquivo selecionado?", amb.NomeIni),
+                                    string.Format("â€¢ Origem: {0} ({1})\nâ€¢ Destino: {2}\nâ€¢ Backup anterior serÃ¡ salvo em: totvshub_rpo_old",
+                                        Path.GetFileName(manualRpoPath), FormatarTamanhoRpo(srcSz), destInfo),
+                                    "Substituir",
+                                    "Cancelar");
+                                if (!ok) return;
+
+                                if (File.Exists(destPath))
+                                    CriarBackupEmPastaOld(destPath, apoDest, "totvshub_rpo_old");
+
+                                File.Copy(manualRpoPath, destPath, true);
+                                MarcarNecessitaReinicio(amb);
+                                StyledDialog.Info(dlg, "RPO SubstituÃ­do", string.Format("RPO de {0} atualizado com sucesso!\nBackup salvo em totvshub_rpo_old.", amb.NomeIni));
+                                dlg.Close();
+                                return;
                             }
-        
-                            
-                            if (ObterD1Ativos().Contains(amb.AppDir))
+
+                            ListBoxItem selected = lbBases.SelectedItem as ListBoxItem;
+                            if (selected == null) return;
+                            Border card = selected.Content as Border;
+                            AmbienteInfo fonteAmb = card != null ? card.Tag as AmbienteInfo : null;
+                            if (fonteAmb == null) return;
+
+                            string versaoOrigem = DetectarVersaoDiagnosticsJson(fonteAmb);
+                            if (!string.IsNullOrEmpty(versaoDestino) && !string.IsNullOrEmpty(versaoOrigem) &&
+                                !string.Equals(versaoDestino, versaoOrigem, StringComparison.OrdinalIgnoreCase))
                             {
-                                string apoFolder = LocalizarPastaApo(amb);
-                                if (!string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder))
+                                StyledDialog.Info(dlg, "VersÃµes IncompatÃ­veis", "NÃ£o Ã© permitido substituir RPO entre versÃµes diferentes do Protheus.");
+                                return;
+                            }
+
+                            if (isD1Mode)
+                            {
+                                string srcD1Dir = ObterPastaD1AppData(fonteAmb);
+                                string dstD1Dir = ObterPastaD1AppData(amb);
+                                string[] srcRpos = Directory.Exists(srcD1Dir) ? Directory.GetFiles(srcD1Dir, "*.rpo") : new string[0];
+                                if (srcRpos.Length == 0)
+                                {
+                                    StyledDialog.Info(dlg, "TOTVSHub", "A base de origem nÃ£o possui arquivos D-1 para copiar.");
+                                    return;
+                                }
+
+                                long srcSz = new FileInfo(srcRpos[0]).Length;
+                                bool ok = StyledDialog.AskYesNo(
+                                    dlg,
+                                    "Confirmar Troca de D-1",
+                                    string.Format("Deseja copiar o D-1 de '{0}' para '{1}'?", fonteAmb.NomeIni, amb.NomeIni),
+                                    string.Format("â€¢ Arquivo: {0} ({1})\nâ€¢ VersÃ£o origem: {2} | VersÃ£o destino: {3}\nâ€¢ Backup do RPO anterior serÃ¡ salvo em totvshub_rpo_old.",
+                                        Path.GetFileName(srcRpos[0]), FormatarTamanhoRpo(srcSz),
+                                        versaoOrigem ?? "Desconhecida", versaoDestino ?? "Desconhecida"),
+                                    "Confirmar",
+                                    "Cancelar");
+                                if (!ok) return;
+
+                                if (!Directory.Exists(dstD1Dir)) Directory.CreateDirectory(dstD1Dir);
+                                foreach (string oldDst in Directory.GetFiles(dstD1Dir, "*.rpo"))
+                                {
+                                    CriarBackupEmPastaOld(oldDst, apoDest, "totvshub_rpo_old");
+                                    try { File.Delete(oldDst); } catch { }
+                                }
+
+                                foreach (string f in Directory.GetFiles(srcD1Dir))
+                                {
+                                    File.Copy(f, Path.Combine(dstD1Dir, Path.GetFileName(f)), true);
+                                }
+
+                                if (ObterD1Ativos().Contains(amb.AppDir))
                                 {
                                     string[] dstRpos = Directory.GetFiles(dstD1Dir, "*.rpo");
                                     if (dstRpos.Length > 0)
                                     {
-                                        string targetRpo = Path.Combine(apoFolder, Path.GetFileName(dstRpos[0]));
+                                        string targetRpo = Path.Combine(apoDest, Path.GetFileName(dstRpos[0]));
+                                        if (File.Exists(targetRpo))
+                                            CriarBackupEmPastaOld(targetRpo, apoDest, "totvshub_rpo_old");
                                         File.Copy(dstRpos[0], targetRpo, true);
+                                        MarcarNecessitaReinicio(amb);
                                     }
                                 }
+
+                                StyledDialog.Info(dlg, "D-1 SubstituÃ­do", string.Format("RepositÃ³rio D-1 copiado de '{0}' para '{1}' com sucesso!", fonteAmb.NomeIni, amb.NomeIni));
+                                dlg.Close();
                             }
-        
-                            StyledDialog.Info(dlg, "TOTVSHub", string.Format("Repositório D-1 copiado com sucesso de '{0}' para '{1}'!", fonteAmb.NomeIni, amb.NomeIni));
-                            dlg.Close();
+                            else
+                            {
+                                string srcApo = LocalizarPastaApo(fonteAmb);
+                                string srcRpo = LocalizarRpoBaseAtual(srcApo, "tttm120.rpo");
+                                if (string.IsNullOrEmpty(srcRpo) || !File.Exists(srcRpo))
+                                {
+                                    StyledDialog.Info(dlg, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o RPO padrÃ£o da base selecionada.");
+                                    return;
+                                }
+
+                                string currentDestRpo = LocalizarRpoBaseAtual(apoDest, Path.GetFileName(srcRpo));
+                                string destName = !string.IsNullOrEmpty(currentDestRpo) ? Path.GetFileName(currentDestRpo) : Path.GetFileName(srcRpo);
+                                string destPath = Path.Combine(apoDest, destName);
+
+                                long srcSz = new FileInfo(srcRpo).Length;
+                                string destSzTxt = File.Exists(destPath) ? FormatarTamanhoRpo(new FileInfo(destPath).Length) : "novo arquivo";
+
+                                bool ok = StyledDialog.AskYesNo(
+                                    dlg,
+                                    "Confirmar SubstituiÃ§Ã£o de RPO",
+                                    string.Format("Deseja substituir o RPO de '{0}' pelo RPO de '{1}'?", amb.NomeIni, fonteAmb.NomeIni),
+                                    string.Format("â€¢ Origem: {0} ({1}) â€” VersÃ£o: {2}\nâ€¢ Destino: {3} ({4}) â€” VersÃ£o: {5}\nâ€¢ Backup automÃ¡tico serÃ¡ salvo em: {6}",
+                                        Path.GetFileName(srcRpo), FormatarTamanhoRpo(srcSz), versaoOrigem ?? "Desconhecida",
+                                        destName, destSzTxt, versaoDestino ?? "Desconhecida",
+                                        Path.Combine(apoDest, "totvshub_rpo_old")),
+                                    "Substituir",
+                                    "Cancelar");
+                                if (!ok) return;
+
+                                if (File.Exists(destPath))
+                                    CriarBackupEmPastaOld(destPath, apoDest, "totvshub_rpo_old");
+
+                                File.Copy(srcRpo, destPath, true);
+                                MarcarNecessitaReinicio(amb);
+
+                                StyledDialog.Info(dlg, "RPO SubstituÃ­do", string.Format("RPO de '{0}' substituÃ­do com sucesso!\nBackup anterior salvo em totvshub_rpo_old.", amb.NomeIni));
+                                dlg.Close();
+                            }
                         }
                         catch (Exception ex)
                         {
-                            StyledDialog.Info(dlg, "TOTVSHub", "Erro ao copiar D-1: " + ex.Message);
+                            StyledDialog.Info(dlg, "Erro na SubstituiÃ§Ã£o", "NÃ£o foi possÃ­vel substituir o RPO: " + ex.Message, "Se o AppServer estiver em execuÃ§Ã£o, pare o serviÃ§o antes de substituir o RPO.");
                         }
                     };
-        
-                    Grid.SetRow(lbBases, 1);
-                    g.Children.Add(lbBases);
-        
+
+                    popularListaBases();
+
                     shell.Child = g;
                     dlg.Content = shell;
                     dlg.ShowDialog();
@@ -2001,7 +2613,7 @@ namespace TOTVSHub
                         bool res = StyledDialog.AskYesNo(this, "TOTVSHub - Fontes D-1", string.Format("Nenhum arquivo CSV de fontes foi encontrado no repositório D-1 de '{0}'.\n\nDeseja realizar o download do D-1 agora?", amb.NomeIni));
                         if (res)
                         {
-                            AbrirModalDownloadD1(amb);
+                            PerguntarBaixarOuInformarD1(amb, false);
                         }
                         return;
                     }

@@ -556,7 +556,7 @@ namespace TOTVSHub
                 // Notificação de queda de serviço monitorado (Item 3)
                 if (previousState == EnvRunState.Active && amb.State == EnvRunState.Stopped)
                 {
-                    RegistrarAlertaQuedaAmbiente(amb);
+                    // Notificacao de queda de servico removida (sem balloon tip)
                 }
             }
         }
@@ -623,13 +623,14 @@ namespace TOTVSHub
                     if (_alertBadge != null && _alertCountText != null)
                     {
                         _alertCountText.Text = _alertasAtivos.Count.ToString();
+                SincronizarAlertBadgesEmCache();
                         _alertBadge.Background = UiTheme.AccentRed;
                     }
                     if (_trayIcon != null)
                     {
                         try
                         {
-                            _trayIcon.ShowBalloonTip(4000, "Ambiente Caiu", string.Format("O serviço do ambiente {0} parou.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
+                        _trayIcon.ToString(); // Balloon tip desativado
                         }
                         catch { }
                     }
@@ -786,6 +787,7 @@ namespace TOTVSHub
             if (_alertBadge != null && _alertCountText != null)
             {
                 _alertCountText.Text = _alertasAtivos.Count.ToString();
+                SincronizarAlertBadgesEmCache();
                 _alertBadge.Background = _alertasAtivos.Count > 0
                     ? UiTheme.AccentRed
                     : UiTheme.BrushFromHex("#475569");

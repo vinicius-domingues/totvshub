@@ -13,43 +13,110 @@ namespace TOTVSHub
         private int _tabSwitchToken = 0;
         private DateTime _lastTabSwitchTime = DateTime.MinValue;
 
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, UIElement> _cachedTabViews =
+            new System.Collections.Generic.Dictionary<HubActiveTab, UIElement>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Border> _cachedAlertBadges =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _cachedAlertCounts =
+            new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
+
         public HubActiveTab CurrentTab
         {
             get { return _currentTab; }
             set { _currentTab = value; }
         }
 
+        private void RegistrarAbaEmCache(HubActiveTab tab, UIElement rootView)
+        {
+            if (rootView == null) return;
+            _cachedTabViews[tab] = rootView;
+            if (_alertBadge != null) _cachedAlertBadges[tab] = _alertBadge;
+            if (_alertCountText != null) _cachedAlertCounts[tab] = _alertCountText;
+            SincronizarAlertBadgesEmCache();
+        }
+
+        private void InvalidarCacheAbas()
+        {
+            _cachedTabViews.Clear();
+            _cachedAlertBadges.Clear();
+            _cachedAlertCounts.Clear();
+        }
+
+        private void SincronizarAlertBadgesEmCache()
+        {
+            int cnt = _alertasAtivos != null ? _alertasAtivos.Count : 0;
+            Brush bg = cnt > 0 ? UiTheme.AccentRed : UiTheme.BrushFromHex("#475569");
+            foreach (var kv in _cachedAlertBadges)
+            {
+                if (kv.Value != null) kv.Value.Background = bg;
+            }
+            foreach (var kv in _cachedAlertCounts)
+            {
+                if (kv.Value != null) kv.Value.Text = cnt.ToString();
+            }
+        }
+
         public void SwitchToTab(HubActiveTab tab)
         {
+            if (tab != HubActiveTab.HomeOverview)
+            {
+                PararOverviewTimer();
+            }
+
             _currentTab = tab;
             _lastTabSwitchTime = DateTime.UtcNow;
-            int token = ++_tabSwitchToken;
+            ++_tabSwitchToken;
+
+            UIElement cachedView;
+            if (_cachedTabViews.TryGetValue(tab, out cachedView) && cachedView != null)
+            {
+                _isInDashboardView = (tab == HubActiveTab.Ambientes);
+                _pageHost.Content = cachedView;
+
+                Border bdg;
+                if (_cachedAlertBadges.TryGetValue(tab, out bdg) && bdg != null) _alertBadge = bdg;
+                TextBlock cntTxt;
+                if (_cachedAlertCounts.TryGetValue(tab, out cntTxt) && cntTxt != null) _alertCountText = cntTxt;
+                SincronizarAlertBadgesEmCache();
+
+                switch (tab)
+                {
+                    case HubActiveTab.HomeOverview:
+                        IniciarOverviewTimer();
+                        AtualizarConsumosOverviewLive();
+                        CarregarLogOverviewAsync(false);
+                        break;
+                    case HubActiveTab.Ambientes:
+                        AtualizarResumoEVisualCards();
+                        break;
+                    case HubActiveTab.DbAccess:
+                        AtualizarBannerDbAccess();
+                        AtualizarEstadoDbAccessLeveAsync();
+                        break;
+                    case HubActiveTab.SmartView:
+                        AtualizarVisualPortasPadrao();
+                        AtualizarEstadoSmartViewLeveAsync();
+                        break;
+                }
+                return;
+            }
 
             switch (tab)
             {
                 case HubActiveTab.HomeOverview:
-                    ShowSkeletonLoadingView();
                     if (_isInitialScanCompleted)
-                    {
-                        System.Windows.Threading.DispatcherTimer timerHome = new System.Windows.Threading.DispatcherTimer();
-                        timerHome.Interval = TimeSpan.FromMilliseconds(240);
-                        timerHome.Tick += delegate
-                        {
-                            timerHome.Stop();
-                            if (token != _tabSwitchToken || _currentTab != HubActiveTab.HomeOverview) return;
-                            ShowHomeOverviewView();
-                        };
-                        timerHome.Start();
-                    }
+                        ShowHomeOverviewView();
+                    else
+                        ShowSkeletonLoadingView();
                     break;
                 case HubActiveTab.Ambientes:
-                    ShowDashboardView(true);
+                    ShowDashboardView(false);
                     break;
                 case HubActiveTab.DbAccess:
-                    ShowDbAccessView(true);
+                    ShowDbAccessView(false);
                     break;
                 case HubActiveTab.SmartView:
-                    ShowSmartView(true);
+                    ShowSmartView(false);
                     break;
             }
         }

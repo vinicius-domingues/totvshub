@@ -99,13 +99,26 @@ namespace TOTVSHub
                 rootGrid.Children.Add(_dbAccessScrollViewer);
 
                 _pageHost.Content = rootGrid;
+                RegistrarAbaEmCache(HubActiveTab.DbAccess, rootGrid);
 
                 if (showSkeleton)
                 {
                     RenderizarSkeletonCardsDbAccess();
+                    CarregarDadosDbAccessAsync();
                 }
-
-                CarregarDadosDbAccessAsync();
+                else
+                {
+                    if (_dbAccessConfig.Environments != null && _dbAccessConfig.Environments.Count > 0)
+                    {
+                        AtualizarBannerDbAccess();
+                        RenderizarCardsDbAccess();
+                        AtualizarEstadoDbAccessLeveAsync();
+                    }
+                    else
+                    {
+                        CarregarDadosDbAccessAsync();
+                    }
+                }
             }
 
             _pageHost.Content = rootGrid;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -13,6 +13,21 @@ namespace TOTVSHub
         [STAThread]
         public static void Main(string[] args)
         {
+            // Habilita TLS 1.2 / 1.3 globalmente para downloads HTTPS (D-1 oficial TOTVS)
+            try
+            {
+                System.Net.ServicePointManager.Expect100Continue = true;
+                System.Net.ServicePointManager.SecurityProtocol =
+                    (System.Net.SecurityProtocolType)3072 |
+                    (System.Net.SecurityProtocolType)768 |
+                    (System.Net.SecurityProtocolType)12288;
+            }
+            catch
+            {
+                try { System.Net.ServicePointManager.SecurityProtocol = (System.Net.SecurityProtocolType)3072; }
+                catch { }
+            }
+
             // Força renderização por software para compatibilidade total com sessões RDP e evitar UCEERR_RENDERTHREADFAILURE (0x88980406)
             try
             {

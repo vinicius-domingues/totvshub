@@ -148,6 +148,54 @@ namespace TOTVSHub
             return _smartViewDetectedFolder;
         }
 
+        private void AtualizarEstadoSmartViewLeveAsync()
+        {
+            if (_isCheckingSmartView) return;
+            _isCheckingSmartView = true;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    TestarPortaTcp(_smartViewPort7017);
+                    TestarPortaTcp(_smartViewPort7019);
+
+                    int pid = NativeWin32.GetProcessIdByTcpPort(7017);
+                    if (pid == 0) pid = NativeWin32.GetProcessIdByTcpPort(7019);
+                    _smartViewPid = pid;
+                    if (pid > 0 && string.IsNullOrEmpty(_smartViewDetectedFolder))
+                    {
+                        string exePath = NativeWin32.GetProcessImagePathSafe(pid);
+                        if (!string.IsNullOrEmpty(exePath))
+                        {
+                            _smartViewDetectedFolder = Path.GetDirectoryName(exePath);
+                            SalvarSmartViewPrefFolder(_smartViewDetectedFolder);
+                        }
+                    }
+
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (_currentTab != HubActiveTab.SmartView) return;
+                        AtualizarVisualPortasPadrao();
+                        _svLastUpdatedTime = DateTime.Now;
+                        if (_svLastUpdateLabel != null)
+                            _svLastUpdateLabel.Text = string.Format("Atualizado em {0:dd/MM/yyyy HH:mm:ss}  •", _svLastUpdatedTime);
+                        if (_svStatsLabel != null)
+                        {
+                            int svAtivos = (_smartViewPort7017 != null && _smartViewPort7017.IsOpen ? 1 : 0) +
+                                           (_smartViewPort7019 != null && _smartViewPort7019.IsOpen ? 1 : 0);
+                            string ativoTxt = (svAtivos == 1) ? "ativo" : "ativos";
+                            _svStatsLabel.Text = string.Format("{0} de 2 {1}", svAtivos, ativoTxt);
+                        }
+                    }));
+                }
+                finally
+                {
+                    _isCheckingSmartView = false;
+                }
+            });
+        }
+
         private void VerificarPortasSmartViewAsync()
         {
             if (_isCheckingSmartView) return;
@@ -172,12 +220,7 @@ namespace TOTVSHub
                     }
                 }
 
-                TimeSpan elapsed = DateTime.UtcNow - _lastTabSwitchTime;
-                int remaining = 240 - (int)elapsed.TotalMilliseconds;
-                if (remaining > 20)
-                {
-                    System.Threading.Thread.Sleep(remaining);
-                }
+
 
                 _isCheckingSmartView = false;
 

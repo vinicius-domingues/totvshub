@@ -730,8 +730,9 @@ namespace TOTVSHub
                         return;
                     }
 
+                    bool clearedWarn = _envsNeedingRestart.Remove(amb.AppDir);
                     amb.State = EnvRunState.Initializing;
-                    AtualizarResumoEVisualCards();
+                    if (clearedWarn) RenderizarCards(); else AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
 
                     ThreadPool.QueueUserWorkItem(delegate
@@ -762,8 +763,9 @@ namespace TOTVSHub
                     if (amb.State == EnvRunState.Stopped || amb.State == EnvRunState.Stopping)
                         return;
 
+                    bool clearedWarnStop = _envsNeedingRestart.Remove(amb.AppDir);
                     amb.State = EnvRunState.Stopping;
-                    AtualizarResumoEVisualCards();
+                    if (clearedWarnStop) RenderizarCards(); else AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
 
                     ThreadPool.QueueUserWorkItem(delegate
@@ -793,8 +795,9 @@ namespace TOTVSHub
                         return;
 
                     bool wasService = amb.RunningAsService && !string.IsNullOrEmpty(amb.ServiceName);
+                    bool clearedWarn = _envsNeedingRestart.Remove(amb.AppDir);
                     amb.State = EnvRunState.Initializing;
-                    AtualizarResumoEVisualCards();
+                    if (clearedWarn) RenderizarCards(); else AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
 
                     ThreadPool.QueueUserWorkItem(delegate
@@ -1114,6 +1117,59 @@ namespace TOTVSHub
                     return null;
                 }
 
+        private static void ConfigurarProtocoloTls()
+                {
+                    try
+                    {
+                        System.Net.ServicePointManager.Expect100Continue = true;
+                        System.Net.ServicePointManager.SecurityProtocol =
+                            (System.Net.SecurityProtocolType)3072 |
+                            (System.Net.SecurityProtocolType)768 |
+                            (System.Net.SecurityProtocolType)12288;
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            System.Net.ServicePointManager.SecurityProtocol = (System.Net.SecurityProtocolType)3072;
+                        }
+                        catch { }
+                    }
+                }
+
+        private static string FormatarTamanhoRpo(long bytes)
+                {
+                    if (bytes <= 0) return "0 KB";
+                    long kb = (bytes + 1023) / 1024;
+                    if (kb >= 1024)
+                        return string.Format("{0:N1} MB ({1:N0} KB)", bytes / (1024.0 * 1024.0), kb);
+                    return string.Format("{0:N0} KB", kb);
+                }
+
+        private static string CriarBackupEmPastaOld(string sourceFile, string parentFolder, string backupFolderName)
+                {
+                    if (string.IsNullOrEmpty(sourceFile) || !File.Exists(sourceFile) || string.IsNullOrEmpty(parentFolder))
+                        return null;
+
+                    string backupDir = Path.Combine(parentFolder, backupFolderName);
+                    if (!Directory.Exists(backupDir))
+                        Directory.CreateDirectory(backupDir);
+
+                    string baseName = Path.GetFileNameWithoutExtension(sourceFile);
+                    string ext = Path.GetExtension(sourceFile);
+                    string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                    string backupPath = Path.Combine(backupDir, string.Format("{0}_{1}{2}", baseName, stamp, ext));
+                    File.Copy(sourceFile, backupPath, true);
+                    return backupPath;
+                }
+
+        private void MarcarNecessitaReinicio(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrEmpty(amb.AppDir)) return;
+                    _envsNeedingRestart.Add(amb.AppDir);
+                    RenderizarCards();
+                }
+
         private void AlternarEstadoD1(AmbienteInfo amb, Button btnD1)
                 {
                     try
@@ -1121,14 +1177,13 @@ namespace TOTVSHub
                         string apoFolder = LocalizarPastaApo(amb);
                         if (string.IsNullOrEmpty(apoFolder) || !Directory.Exists(apoFolder))
                         {
-                            StyledDialog.Info(this, "TOTVSHub", "Não foi possível localizar o diretório de repositórios (/apo) deste ambiente.");
+                            StyledDialog.Info(this, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o diretÃ³rio de repositÃ³rios (/apo) deste ambiente.");
                             return;
                         }
-        
+
                         string normalFolder = ObterPastaNormalAppData(amb);
                         string d1Folder = ObterPastaD1AppData(amb);
-        
-                        
+
                         string legacyD1 = Path.Combine(apoFolder, "totvshub_d1");
                         if (Directory.Exists(legacyD1))
                         {
@@ -1143,7 +1198,7 @@ namespace TOTVSHub
                             }
                             catch { }
                         }
-        
+
                         string legacyNormal = Path.Combine(apoFolder, "totvshub_normal");
                         if (Directory.Exists(legacyNormal))
                         {
@@ -1158,56 +1213,49 @@ namespace TOTVSHub
                             }
                             catch { }
                         }
-        
+
                         bool isCurrentlyActive = ObterD1Ativos().Contains(amb.AppDir);
-        
+
                         if (isCurrentlyActive)
                         {
-                            
                             string[] normalFiles = Directory.GetFiles(normalFolder, "*.rpo");
                             if (normalFiles.Length == 0)
                             {
-                                StyledDialog.Info(this, "TOTVSHub", "Não há arquivo de RPO padrão de backup no armazenamento do TOTVSHub para restaurar.");
+                                StyledDialog.Info(this, "TOTVSHub", "NÃ£o hÃ¡ arquivo de RPO padrÃ£o de backup no armazenamento do TOTVSHub para restaurar.");
                                 return;
                             }
-        
+
                             string normalRpoSource = normalFiles[0];
                             string normalFileName = Path.GetFileName(normalRpoSource);
                             string targetInApo = Path.Combine(apoFolder, normalFileName);
-        
-                            
+
                             if (File.Exists(targetInApo))
                             {
                                 try { File.Delete(targetInApo); } catch { }
                             }
-        
-                            
+
                             File.Copy(normalRpoSource, targetInApo, true);
-        
+
                             ObterD1Ativos().Remove(amb.AppDir);
                             SalvarD1Ativos();
-        
+
                             UiTheme.ApplyRpoButtonStyle(btnD1, false);
                             btnD1.ToolTip = "D-1 Inativo (Clique para ativar D-1)";
+                            MarcarNecessitaReinicio(amb);
                         }
                         else
                         {
-                            
                             string[] d1Files = Directory.GetFiles(d1Folder, "*.rpo");
-        
+
                             if (d1Files.Length == 0)
                             {
-                                bool res = StyledDialog.AskYesNo(this, "TOTVSHub - Repositório D-1", "O repositório D-1 deste ambiente ainda não foi baixado na pasta AppData.\nDeseja iniciar o download agora?");
-                                if (res)
-                                {
-                                    AbrirModalDownloadD1(amb);
-                                }
+                                PerguntarBaixarOuInformarD1(amb, false);
                                 return;
                             }
-        
+
                             string d1SourcePath = d1Files[0];
                             string d1FileName = Path.GetFileName(d1SourcePath);
-        
+
                             string currentRpoInApo = LocalizarRpoBaseAtual(apoFolder, d1FileName);
                             if (!string.IsNullOrEmpty(currentRpoInApo))
                             {
@@ -1215,58 +1263,283 @@ namespace TOTVSHub
                                 if (!File.Exists(normalTargetPath))
                                     File.Copy(currentRpoInApo, normalTargetPath, true);
                             }
-        
+
                             string activeTargetPath = Path.Combine(apoFolder, d1FileName);
                             File.Copy(d1SourcePath, activeTargetPath, true);
-        
+
                             ObterD1Ativos().Add(amb.AppDir);
                             SalvarD1Ativos();
-        
+
                             UiTheme.ApplyRpoButtonStyle(btnD1, true);
-                            btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrão)";
+                            btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrÃ£o)";
+                            MarcarNecessitaReinicio(amb);
                         }
                     }
                     catch (Exception ex)
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alterar RPO D-1: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execução, encerre-o antes de alterar os arquivos RPO.");
+                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alterar RPO D-1: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execuÃ§Ã£o, encerre-o antes de alterar os arquivos RPO.");
                     }
+                }
+
+        private bool AnexarD1Manualmente(AmbienteInfo amb, bool atualizarBase, Window ownerDlg = null, string preselectedFilePath = null)
+                {
+                    if (amb == null) return false;
+
+                    string chosenPath = preselectedFilePath;
+                    if (string.IsNullOrWhiteSpace(chosenPath) || !File.Exists(chosenPath))
+                    {
+                        Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
+                        dlg.Title = "Selecionar arquivo D-1 (.rpo) para " + amb.NomeIni;
+                        dlg.Filter = "Arquivos RPO (*.rpo)|*.rpo";
+                        dlg.CheckFileExists = true;
+
+                        if (dlg.ShowDialog(ownerDlg ?? this) != true || string.IsNullOrEmpty(dlg.FileName) || !File.Exists(dlg.FileName))
+                            return false;
+
+                        chosenPath = dlg.FileName;
+                    }
+
+                    try
+                    {
+                        string targetDir = ObterPastaD1AppData(amb);
+                        if (!Directory.Exists(targetDir))
+                            Directory.CreateDirectory(targetDir);
+
+                        foreach (string oldRpo in Directory.GetFiles(targetDir, "*.rpo"))
+                        {
+                            try { File.Delete(oldRpo); } catch { }
+                        }
+
+                        string fileName = Path.GetFileName(chosenPath);
+                        string destInAppData = Path.Combine(targetDir, fileName);
+                        File.Copy(chosenPath, destInAppData, true);
+
+                        long fileBytes = new FileInfo(destInAppData).Length;
+
+                        bool aplicarNaBase = atualizarBase || ObterD1Ativos().Contains(amb.AppDir);
+                        if (aplicarNaBase)
+                        {
+                            string apoFolder = LocalizarPastaApo(amb);
+                            if (!string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder))
+                            {
+                                string normalFolder = ObterPastaNormalAppData(amb);
+                                string currentRpoInApo = LocalizarRpoBaseAtual(apoFolder, fileName);
+                                if (!string.IsNullOrEmpty(currentRpoInApo) && File.Exists(currentRpoInApo))
+                                {
+                                    if (!ObterD1Ativos().Contains(amb.AppDir))
+                                    {
+                                        string normalTargetPath = Path.Combine(normalFolder, Path.GetFileName(currentRpoInApo));
+                                        if (!File.Exists(normalTargetPath))
+                                            File.Copy(currentRpoInApo, normalTargetPath, true);
+                                    }
+                                    CriarBackupEmPastaOld(currentRpoInApo, apoFolder, "totvshub_rpo_old");
+                                }
+
+                                string activeTarget = Path.Combine(apoFolder, fileName);
+                                File.Copy(destInAppData, activeTarget, true);
+                                ObterD1Ativos().Add(amb.AppDir);
+                                SalvarD1Ativos();
+                                MarcarNecessitaReinicio(amb);
+                            }
+                        }
+
+                        StyledDialog.Info(
+                            ownerDlg ?? this,
+                            "D-1 Anexado com Sucesso",
+                            string.Format("Arquivo \"{0}\" ({1}) salvo no repositÃ³rio D-1 de {2}.", fileName, FormatarTamanhoRpo(fileBytes), amb.NomeIni),
+                            aplicarNaBase ? "O RPO ativo da base tambÃ©m foi atualizado (backup salvo em totvshub_rpo_old)." : "Clique no botÃ£o de calendÃ¡rio (D-1) no card para ativÃ¡-lo.");
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        StyledDialog.Info(ownerDlg ?? this, "Erro ao Anexar D-1", "NÃ£o foi possÃ­vel copiar o arquivo RPO selecionado.", ex.Message);
+                        return false;
+                    }
+                }
+
+        private void ResolverCaminhosRpoCustom(
+                    AmbienteInfo amb,
+                    out string baseDir,
+                    out string customFolder,
+                    out string activePath,
+                    out string savedPath,
+                    out string customFileName)
+                {
+                    baseDir = null;
+                    customFolder = null;
+                    activePath = null;
+                    savedPath = null;
+                    customFileName = "custom.rpo";
+
+                    if (amb == null) return;
+
+                    List<string> candidateDirs = new List<string>();
+                    string rpoCustomVal = ObterChaveIniQualquerSecao(amb, "RPOCUSTOM");
+                    if (!string.IsNullOrWhiteSpace(rpoCustomVal))
+                    {
+                        string rcClean = rpoCustomVal.Trim().Trim('"').Trim();
+                        string fn = Path.GetFileName(rcClean);
+                        if (!string.IsNullOrEmpty(fn))
+                            customFileName = fn;
+
+                        string rcDir = Path.GetDirectoryName(rcClean);
+                        if (!string.IsNullOrEmpty(rcDir))
+                        {
+                            if (Directory.Exists(rcDir))
+                                candidateDirs.Add(NormalizePath(rcDir));
+                            else if (!string.IsNullOrEmpty(amb.AppDir))
+                            {
+                                string comb = Path.Combine(amb.AppDir, rcDir.TrimStart('\\', '/'));
+                                if (Directory.Exists(comb))
+                                    candidateDirs.Add(NormalizePath(comb));
+                            }
+                        }
+                    }
+
+                    string apoFolder = LocalizarPastaApo(amb);
+                    if (!string.IsNullOrEmpty(apoFolder) && Directory.Exists(apoFolder))
+                    {
+                        string normApo = NormalizePath(apoFolder);
+                        if (!candidateDirs.Any(d => string.Equals(d, normApo, StringComparison.OrdinalIgnoreCase)))
+                            candidateDirs.Add(normApo);
+                    }
+
+                    if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
+                    {
+                        string normApp = NormalizePath(amb.AppDir);
+                        if (!candidateDirs.Any(d => string.Equals(d, normApp, StringComparison.OrdinalIgnoreCase)))
+                            candidateDirs.Add(normApp);
+                    }
+
+                    if (candidateDirs.Count == 0) return;
+
+                    // 1. Prioriza a pasta que possui arquivo custom ativo com tamanho > 0 bytes
+                    string bestNonZeroDir = null;
+                    long bestNonZeroBytes = 0;
+                    string bestNonZeroFile = null;
+
+                    foreach (string dir in candidateDirs)
+                    {
+                        string[] namesToTry = string.Equals(customFileName, "custom.rpo", StringComparison.OrdinalIgnoreCase)
+                            ? new string[] { customFileName }
+                            : new string[] { customFileName, "custom.rpo" };
+
+                        foreach (string nm in namesToTry)
+                        {
+                            string p = Path.Combine(dir, nm);
+                            if (File.Exists(p))
+                            {
+                                try
+                                {
+                                    long len = new FileInfo(p).Length;
+                                    if (len > bestNonZeroBytes)
+                                    {
+                                        bestNonZeroBytes = len;
+                                        bestNonZeroDir = dir;
+                                        bestNonZeroFile = nm;
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(bestNonZeroDir))
+                    {
+                        baseDir = bestNonZeroDir;
+                        customFileName = bestNonZeroFile;
+                    }
+                    else
+                    {
+                        // 2. Se nao houver ativo > 0KB, prioriza pasta que possui backup em totvshub_customrpo
+                        foreach (string dir in candidateDirs)
+                        {
+                            string cf = Path.Combine(dir, "totvshub_customrpo");
+                            if (Directory.Exists(cf))
+                            {
+                                try
+                                {
+                                    if (Directory.GetFiles(cf, "*.rpo").Length > 0)
+                                    {
+                                        baseDir = dir;
+                                        break;
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+
+                        // 3. Caso contrario, verifica se alguma pasta possui custom.rpo (mesmo 0KB) ou usa a primeira candidata
+                        if (string.IsNullOrEmpty(baseDir))
+                        {
+                            foreach (string dir in candidateDirs)
+                            {
+                                if (File.Exists(Path.Combine(dir, customFileName)) || File.Exists(Path.Combine(dir, "custom.rpo")))
+                                {
+                                    baseDir = dir;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (string.IsNullOrEmpty(baseDir))
+                            baseDir = candidateDirs[0];
+                    }
+
+                    customFolder = Path.Combine(baseDir, "totvshub_customrpo");
+                    activePath = Path.Combine(baseDir, customFileName);
+                    if (!File.Exists(activePath) && File.Exists(Path.Combine(baseDir, "custom.rpo")))
+                    {
+                        customFileName = "custom.rpo";
+                        activePath = Path.Combine(baseDir, customFileName);
+                    }
+
+                    if (Directory.Exists(customFolder))
+                    {
+                        string exactSaved = Path.Combine(customFolder, customFileName);
+                        if (File.Exists(exactSaved))
+                        {
+                            savedPath = exactSaved;
+                        }
+                        else
+                        {
+                            try
+                            {
+                                string[] inCustom = Directory.GetFiles(customFolder, "*.rpo");
+                                if (inCustom.Length > 0)
+                                {
+                                    savedPath = inCustom[0];
+                                    if (!File.Exists(activePath))
+                                    {
+                                        customFileName = Path.GetFileName(savedPath);
+                                        activePath = Path.Combine(baseDir, customFileName);
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(savedPath))
+                        savedPath = Path.Combine(customFolder, customFileName);
                 }
 
         private bool VerificarRpoCustomAtivo(AmbienteInfo amb)
                 {
                     try
                     {
-                        string apoFolder = LocalizarPastaApo(amb);
-                        if (string.IsNullOrEmpty(apoFolder) || !Directory.Exists(apoFolder))
-                        {
-                            if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
-                                apoFolder = amb.AppDir;
-                            else
-                                return false;
-                        }
-        
-                        if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
-                        {
-                            string customInApo = Path.Combine(apoFolder, "custom.rpo");
-                            string customFolderInApo = Path.Combine(apoFolder, "totvshub_customrpo");
-                            string customInApp = Path.Combine(amb.AppDir, "custom.rpo");
-                            string customFolderInApp = Path.Combine(amb.AppDir, "totvshub_customrpo");
-        
-                            if (!File.Exists(customInApo) && !Directory.Exists(customFolderInApo) && (File.Exists(customInApp) || Directory.Exists(customFolderInApp)))
-                            {
-                                apoFolder = amb.AppDir;
-                            }
-                        }
-        
-                        string rpoCustomVal = ObterChaveIniQualquerSecao(amb, "RPOCUSTOM");
-                        if (!string.IsNullOrWhiteSpace(rpoCustomVal))
-                        {
-                            string fn = Path.GetFileName(rpoCustomVal.Trim().Trim('"'));
-                            if (!string.IsNullOrEmpty(fn) && File.Exists(Path.Combine(apoFolder, fn)))
-                                return true;
-                        }
-        
-                        if (File.Exists(Path.Combine(apoFolder, "custom.rpo")))
+                        string baseDir, customFolder, activePath, savedPath, customFileName;
+                        ResolverCaminhosRpoCustom(amb, out baseDir, out customFolder, out activePath, out savedPath, out customFileName);
+
+                        bool activeExists = !string.IsNullOrEmpty(activePath) && File.Exists(activePath);
+                        long activeBytes = activeExists ? new FileInfo(activePath).Length : 0;
+                        bool savedExists = !string.IsNullOrEmpty(savedPath) && File.Exists(savedPath);
+
+                        // Se existir arquivo em totvshub_customrpo e o vigente estiver com 0KB (gerado pelo appserver), considera DESATIVADO
+                        if (savedExists && (!activeExists || activeBytes == 0))
+                            return false;
+
+                        if (activeExists && activeBytes > 0)
                             return true;
                     }
                     catch { }
@@ -1277,50 +1550,22 @@ namespace TOTVSHub
                 {
                     try
                     {
-                        string apoFolder = LocalizarPastaApo(amb);
-                        if (string.IsNullOrEmpty(apoFolder) || !Directory.Exists(apoFolder))
-                        {
-                            if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
-                                apoFolder = amb.AppDir;
-                            else
-                                return "-";
-                        }
-        
-                        string customFolder = Path.Combine(apoFolder, "totvshub_customrpo");
-        
-                        List<string> candidatePaths = new List<string>();
-        
-                        string rpoCustomVal = ObterChaveIniQualquerSecao(amb, "RPOCUSTOM");
-                        if (!string.IsNullOrWhiteSpace(rpoCustomVal))
-                        {
-                            string fn = Path.GetFileName(rpoCustomVal.Trim().Trim('"'));
-                            if (!string.IsNullOrEmpty(fn))
-                            {
-                                candidatePaths.Add(Path.Combine(apoFolder, fn));
-                                candidatePaths.Add(Path.Combine(customFolder, fn));
-                            }
-                        }
-        
-                        candidatePaths.Add(Path.Combine(apoFolder, "custom.rpo"));
-                        candidatePaths.Add(Path.Combine(customFolder, "custom.rpo"));
-        
-                        if (Directory.Exists(customFolder))
-                        {
-                            string[] inCustom = Directory.GetFiles(customFolder, "*.rpo");
-                            for (int i = 0; i < inCustom.Length; i++)
-                                candidatePaths.Add(inCustom[i]);
-                        }
-        
-                        for (int i = 0; i < candidatePaths.Count; i++)
-                        {
-                            string cp = candidatePaths[i];
-                            if (!string.IsNullOrEmpty(cp) && File.Exists(cp))
-                            {
-                                FileInfo fi = new FileInfo(cp);
-                                long kb = fi.Length == 0 ? 0 : (fi.Length + 1023) / 1024;
-                                return string.Format("{0:N0} KB", kb);
-                            }
-                        }
+                        string baseDir, customFolder, activePath, savedPath, customFileName;
+                        ResolverCaminhosRpoCustom(amb, out baseDir, out customFolder, out activePath, out savedPath, out customFileName);
+
+                        bool activeExists = !string.IsNullOrEmpty(activePath) && File.Exists(activePath);
+                        long activeBytes = activeExists ? new FileInfo(activePath).Length : 0;
+                        bool savedExists = !string.IsNullOrEmpty(savedPath) && File.Exists(savedPath);
+                        long savedBytes = savedExists ? new FileInfo(savedPath).Length : 0;
+
+                        if (activeExists && activeBytes > 0)
+                            return FormatarTamanhoRpo(activeBytes);
+
+                        if (savedExists)
+                            return FormatarTamanhoRpo(savedBytes) + " no backup";
+
+                        if (activeExists)
+                            return "0 KB";
                     }
                     catch { }
                     return "-";
@@ -1330,95 +1575,161 @@ namespace TOTVSHub
                 {
                     try
                     {
-                        string apoFolder = LocalizarPastaApo(amb);
-                        if (string.IsNullOrEmpty(apoFolder) || !Directory.Exists(apoFolder))
+                        string baseDir, customFolder, activePath, savedPath, customFileName;
+                        ResolverCaminhosRpoCustom(amb, out baseDir, out customFolder, out activePath, out savedPath, out customFileName);
+
+                        if (string.IsNullOrEmpty(baseDir) || !Directory.Exists(baseDir))
                         {
-                            if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
-                                apoFolder = amb.AppDir;
-                            else
-                            {
-                                StyledDialog.Info(this, "TOTVSHub", "Não foi possível localizar o diretório de repositórios (/apo) deste ambiente.");
-                                return;
-                            }
+                            StyledDialog.Info(this, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o diretÃ³rio de repositÃ³rios (/apo) deste ambiente.");
+                            return;
                         }
-        
-                        if (!string.IsNullOrEmpty(amb.AppDir) && Directory.Exists(amb.AppDir))
-                        {
-                            string customInApo = Path.Combine(apoFolder, "custom.rpo");
-                            string customFolderInApo = Path.Combine(apoFolder, "totvshub_customrpo");
-                            string customInApp = Path.Combine(amb.AppDir, "custom.rpo");
-                            string customFolderInApp = Path.Combine(amb.AppDir, "totvshub_customrpo");
-        
-                            if (!File.Exists(customInApo) && !Directory.Exists(customFolderInApo) && (File.Exists(customInApp) || Directory.Exists(customFolderInApp)))
-                            {
-                                apoFolder = amb.AppDir;
-                            }
-                        }
-        
-                        string customFolder = Path.Combine(apoFolder, "totvshub_customrpo");
-        
-                        string customFileName = "custom.rpo";
-                        string rpoCustomVal = ObterChaveIniQualquerSecao(amb, "RPOCUSTOM");
-                        if (!string.IsNullOrWhiteSpace(rpoCustomVal))
-                        {
-                            string fn = Path.GetFileName(rpoCustomVal.Trim().Trim('"'));
-                            if (!string.IsNullOrEmpty(fn))
-                                customFileName = fn;
-                        }
-        
-                        if (Directory.Exists(customFolder))
-                        {
-                            string[] inCustom = Directory.GetFiles(customFolder, "*.rpo");
-                            if (inCustom.Length > 0 && !File.Exists(Path.Combine(apoFolder, customFileName)))
-                                customFileName = Path.GetFileName(inCustom[0]);
-                        }
-        
-                        string activePath = Path.Combine(apoFolder, customFileName);
-                        string savedPath = Path.Combine(customFolder, customFileName);
-        
-                        bool isActive = File.Exists(activePath);
-        
+
+                        bool activeExists = !string.IsNullOrEmpty(activePath) && File.Exists(activePath);
+                        long activeBytes = activeExists ? new FileInfo(activePath).Length : 0;
+                        bool savedExists = !string.IsNullOrEmpty(savedPath) && File.Exists(savedPath);
+                        long savedBytes = savedExists ? new FileInfo(savedPath).Length : 0;
+
+                        bool isActive = (activeExists && activeBytes > 0);
+
                         if (isActive)
                         {
-                            
-                            Directory.CreateDirectory(customFolder);
-                            if (File.Exists(savedPath))
+                            // Caso ja exista algo em totvshub_customrpo E tambem exista um arquivo > 0KB fora da pasta:
+                            // avisa que vai sobrescrever mostrando os dois arquivos e seus pesos
+                            if (savedExists)
+                            {
+                                string aviso = "JÃ¡ existe um RPOCustom guardado em totvshub_customrpo e tambÃ©m hÃ¡ um arquivo ativo fora da pasta.\n\nDesativar agora irÃ¡ SOBRESCREVER o arquivo guardado:";
+                                string detalhes = string.Format(
+                                    "â€¢ Ativo (fora da pasta): {0} â€” {1}\nâ€¢ Guardado (totvshub_customrpo): {2} â€” {3}\n\nDeseja continuar e sobrescrever?",
+                                    Path.GetFileName(activePath), FormatarTamanhoRpo(activeBytes),
+                                    Path.GetFileName(savedPath), FormatarTamanhoRpo(savedBytes));
+
+                                bool confirmOverwrite = StyledDialog.AskYesNo(
+                                    this,
+                                    "Confirmar Sobrescrita de RPOCustom",
+                                    aviso,
+                                    detalhes,
+                                    "Sobrescrever",
+                                    "Cancelar");
+                                if (!confirmOverwrite)
+                                    return;
+
                                 File.Delete(savedPath);
-        
-                            File.Move(activePath, savedPath);
-        
+                            }
+
+                            Directory.CreateDirectory(customFolder);
+                            string destSaved = Path.Combine(customFolder, Path.GetFileName(activePath));
+                            if (File.Exists(destSaved))
+                                File.Delete(destSaved);
+
+                            File.Move(activePath, destSaved);
+
                             UiTheme.ApplyRpoButtonStyle(btnCustom, false);
-                            btnCustom.ToolTip = "RPOCustom Inativo (Clique para reativar)";
+                            btnCustom.ToolTip = string.Format("RPOCustom ({0}) - Inativo (Clique para reativar)", ObterTamanhoCustomRpoFormatado(amb));
                             if (lblSize != null)
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
+
+                            MarcarNecessitaReinicio(amb);
                         }
                         else
                         {
-                            
-                            if (!File.Exists(savedPath))
+                            if (!savedExists)
                             {
-                                StyledDialog.Info(this, "TOTVSHub", "Arquivo " + customFileName + " não foi encontrado em " + customFolder + " para restaurar.");
+                                StyledDialog.Info(this, "TOTVSHub", "Nenhum arquivo RPOCustom vÃ¡lido foi encontrado na pasta ou em totvshub_customrpo para reativar.");
                                 return;
                             }
-        
-                            bool res = StyledDialog.AskYesNo(this, "TOTVSHub", "Isso irá restaurar/sobrescrever o custom.rpo pelo arquivo de totvshub_customrpo. Deseja continuar?");
-                            if (!res)
-                                return;
-        
-                            if (File.Exists(activePath))
-                                File.Delete(activePath);
-        
-                            File.Move(savedPath, activePath);
-        
+
+                            // Se existe um arquivo vigente com 0KB (gerado automaticamente pelo appserver), remove-o silenciosamente antes de restaurar
+                            if (activeExists && activeBytes == 0)
+                            {
+                                try { File.Delete(activePath); } catch { }
+                            }
+
+                            string restoreDest = Path.Combine(baseDir, Path.GetFileName(savedPath));
+                            if (File.Exists(restoreDest))
+                                File.Delete(restoreDest);
+
+                            File.Move(savedPath, restoreDest);
+
                             UiTheme.ApplyRpoButtonStyle(btnCustom, true);
-                            btnCustom.ToolTip = "RPOCustom Ativo (Clique para desativar)";
+                            btnCustom.ToolTip = string.Format("RPOCustom ({0}) - Ativo (Clique para desativar)", ObterTamanhoCustomRpoFormatado(amb));
                             if (lblSize != null)
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
+
+                            MarcarNecessitaReinicio(amb);
                         }
                     }
                     catch (Exception ex)
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alternar RPOCustom: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execução, encerre-o antes de alterar os arquivos RPO.");
+                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alternar RPOCustom: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execuÃ§Ã£o, encerre-o antes de alterar os arquivos RPO.");
+                    }
+                }
+
+        private void AtualizarWebAppDll(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrEmpty(amb.AppDir) || !Directory.Exists(amb.AppDir))
+                    {
+                        StyledDialog.Info(this, "Atualizar WebApp", "Pasta do AppServer nÃ£o encontrada para este ambiente.");
+                        return;
+                    }
+
+                    Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
+                    dlg.Title = "Selecionar arquivo .dll do WebApp - " + amb.NomeIni;
+                    dlg.Filter = "Bibliotecas WebApp (*.dll)|*.dll|Todos os arquivos (*.*)|*.*";
+                    dlg.CheckFileExists = true;
+
+                    if (dlg.ShowDialog(this) != true || string.IsNullOrEmpty(dlg.FileName) || !File.Exists(dlg.FileName))
+                        return;
+
+                    try
+                    {
+                        string srcDll = dlg.FileName;
+                        string dllName = Path.GetFileName(srcDll);
+                        long srcBytes = new FileInfo(srcDll).Length;
+
+                        string targetDir = amb.AppDir;
+                        string subWebApp = Path.Combine(amb.AppDir, "webapp");
+                        if (Directory.Exists(subWebApp) && (File.Exists(Path.Combine(subWebApp, dllName)) || !File.Exists(Path.Combine(amb.AppDir, dllName))))
+                        {
+                            targetDir = subWebApp;
+                        }
+
+                        string destPath = Path.Combine(targetDir, dllName);
+                        bool existsDest = File.Exists(destPath);
+                        string extraInfo = existsDest
+                            ? string.Format("O arquivo atual ({0}) serÃ¡ salvo em backup na pasta totvshub_webapp_old antes de ser substituÃ­do.", FormatarTamanhoRpo(new FileInfo(destPath).Length))
+                            : "O arquivo serÃ¡ copiado diretamente para o diretÃ³rio de destino.";
+
+                        bool confirm = StyledDialog.AskYesNo(
+                            this,
+                            "Atualizar WebApp",
+                            string.Format("Deseja aplicar o arquivo \"{0}\" ({1}) no ambiente {2}?", dllName, FormatarTamanhoRpo(srcBytes), amb.NomeIni),
+                            string.Format("Destino: {0}\n\n{1}", destPath, extraInfo),
+                            "Atualizar",
+                            "Cancelar");
+
+                        if (!confirm) return;
+
+                        if (existsDest)
+                        {
+                            CriarBackupEmPastaOld(destPath, targetDir, "totvshub_webapp_old");
+                        }
+
+                        File.Copy(srcDll, destPath, true);
+                        MarcarNecessitaReinicio(amb);
+
+                        StyledDialog.Info(
+                            this,
+                            "WebApp Atualizado",
+                            string.Format("Arquivo \"{0}\" atualizado com sucesso em {1}.", dllName, amb.NomeIni),
+                            "Ã‰ necessÃ¡rio reiniciar o serviÃ§o para que a nova biblioteca entre em vigor.");
+                    }
+                    catch (Exception ex)
+                    {
+                        StyledDialog.Info(
+                            this,
+                            "Erro ao Atualizar WebApp",
+                            "NÃ£o foi possÃ­vel substituir a DLL do WebApp: " + ex.Message,
+                            "Se o AppServer estiver em execuÃ§Ã£o, pare o serviÃ§o antes de atualizar o arquivo .dll.");
                     }
                 }
 
