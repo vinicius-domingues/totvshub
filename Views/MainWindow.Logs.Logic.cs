@@ -19,6 +19,9 @@ namespace TOTVSHub
         private string _activeLogFilePath;
         private string _activeLogFolderPath;
         private string _activeLogServiceOrigin;
+        private string _activeLogTypeHint;
+        private Border _logTabsHost;
+        private Dictionary<string, List<string>> _customMonitoredLogs;
         private int _activeLogPid;
         private bool _activeLogAutoScroll = true;
         private long _activeLogLastFileLength = 0;
@@ -126,7 +129,157 @@ namespace TOTVSHub
             }
             catch { }
 
+            try
+            {
+                List<string> extras = ObterLogsCustomizadosPasta(folderPath);
+                foreach (string extraFile in extras)
+                {
+                    if (!string.IsNullOrEmpty(extraFile) && File.Exists(extraFile) &&
+                        !result.Any(r => string.Equals(r, extraFile, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        result.Add(extraFile);
+                    }
+                }
+            }
+            catch { }
+
             return result;
+        }
+
+        private Dictionary<string, List<string>> ObterLogsCustomizadosMapa()
+        {
+            if (_customMonitoredLogs != null)
+                return _customMonitoredLogs;
+
+            _customMonitoredLogs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!string.IsNullOrEmpty(_customLogsPrefPath) && File.Exists(_customLogsPrefPath))
+                {
+                    foreach (string line in File.ReadAllLines(_customLogsPrefPath, Encoding.UTF8))
+                    {
+                        int sep = line.IndexOf('|');
+                        if (sep > 0)
+                        {
+                            string dir = NormalizePath(line.Substring(0, sep).Trim());
+                            string logFile = NormalizePath(line.Substring(sep + 1).Trim());
+                            if (!string.IsNullOrEmpty(dir) && !string.IsNullOrEmpty(logFile))
+                            {
+                                List<string> list;
+                                if (!_customMonitoredLogs.TryGetValue(dir, out list))
+                                {
+                                    list = new List<string>();
+                                    _customMonitoredLogs[dir] = list;
+                                }
+                                if (!list.Any(x => string.Equals(x, logFile, StringComparison.OrdinalIgnoreCase)))
+                                    list.Add(logFile);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return _customMonitoredLogs;
+        }
+
+        private void SalvarLogsCustomizadosMapa()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_customLogsPrefPath)) return;
+                List<string> lines = new List<string>();
+                foreach (KeyValuePair<string, List<string>> kv in ObterLogsCustomizadosMapa())
+                {
+                    foreach (string file in kv.Value)
+                    {
+                        if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(file))
+                            lines.Add(kv.Key + "|" + file);
+                    }
+                }
+                File.WriteAllLines(_customLogsPrefPath, lines.ToArray(), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private List<string> ObterLogsCustomizadosPasta(string folderPath)
+        {
+            List<string> list;
+            string key = NormalizePath(folderPath);
+            if (!string.IsNullOrEmpty(key) && ObterLogsCustomizadosMapa().TryGetValue(key, out list))
+                return list;
+            return new List<string>();
+        }
+
+        private bool EhLogCustomizado(string folderPath, string filePath)
+        {
+            if (string.IsNullOrEmpty(folderPath) || string.IsNullOrEmpty(filePath)) return false;
+            List<string> list = ObterLogsCustomizadosPasta(folderPath);
+            string normFile = NormalizePath(filePath);
+            return list.Any(x => string.Equals(NormalizePath(x), normFile, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void AdicionarArquivoLogMonitorado()
+        {
+            OpenFileDialog ofd = new OpenFileDialog();
+            ofd.Title = "Selecionar arquivo de log para monitorar";
+            ofd.Filter = "Arquivos de Log (*.log;*.txt;*.out)|*.log;*.txt;*.out|Todos os arquivos (*.*)|*.*";
+            ofd.CheckFileExists = true;
+            if (!string.IsNullOrEmpty(_activeLogFolderPath) && Directory.Exists(_activeLogFolderPath))
+                ofd.InitialDirectory = _activeLogFolderPath;
+
+            if (ofd.ShowDialog(this) != true || string.IsNullOrEmpty(ofd.FileName) || !File.Exists(ofd.FileName))
+                return;
+
+            string normFolder = NormalizePath(_activeLogFolderPath);
+            string normFile = NormalizePath(ofd.FileName);
+            if (string.IsNullOrEmpty(normFolder))
+                normFolder = NormalizePath(Path.GetDirectoryName(normFile));
+
+            Dictionary<string, List<string>> map = ObterLogsCustomizadosMapa();
+            List<string> list;
+            if (!map.TryGetValue(normFolder, out list))
+            {
+                list = new List<string>();
+                map[normFolder] = list;
+            }
+            if (!list.Any(x => string.Equals(NormalizePath(x), normFile, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(normFile);
+                SalvarLogsCustomizadosMapa();
+            }
+
+            _activeLogFilePath = normFile;
+            _activeLogLastFileLength = 0;
+            if (_logsBreadcrumbSub != null)
+                _logsBreadcrumbSub.Text = Path.GetFileName(normFile);
+
+            AtualizarAbasArquivosLog();
+            RecarregarLogSelecionadoAsync();
+        }
+
+        private void RemoverArquivoLogMonitorado(string filePath)
+        {
+            string normFolder = NormalizePath(_activeLogFolderPath);
+            string normFile = NormalizePath(filePath);
+            Dictionary<string, List<string>> map = ObterLogsCustomizadosMapa();
+            List<string> list;
+            if (!string.IsNullOrEmpty(normFolder) && map.TryGetValue(normFolder, out list))
+            {
+                list.RemoveAll(x => string.Equals(NormalizePath(x), normFile, StringComparison.OrdinalIgnoreCase));
+                SalvarLogsCustomizadosMapa();
+            }
+
+            List<string> updated = DescobrirArquivosDeLog(_activeLogFolderPath, _activeLogTypeHint);
+            if (string.Equals(NormalizePath(_activeLogFilePath), normFile, StringComparison.OrdinalIgnoreCase))
+            {
+                _activeLogFilePath = updated.FirstOrDefault();
+                _activeLogLastFileLength = 0;
+                if (_logsBreadcrumbSub != null)
+                    _logsBreadcrumbSub.Text = !string.IsNullOrEmpty(_activeLogFilePath) ? Path.GetFileName(_activeLogFilePath) : "Sem logs disponíveis";
+            }
+
+            AtualizarAbasArquivosLog();
+            RecarregarLogSelecionadoAsync();
         }
 
         private void RecarregarLogSelecionadoAsync()

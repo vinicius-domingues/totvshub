@@ -177,7 +177,7 @@ namespace TOTVSHub
             {
                 string folderName = Path.GetFileName(dir.TrimEnd('\\'));
                 if (ignoreOld && !string.IsNullOrEmpty(folderName) &&
-                    folderName.EndsWith(".old", StringComparison.OrdinalIgnoreCase))
+                    System.Text.RegularExpressions.Regex.IsMatch(folderName, @"\.old\d*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 {
                     return;
                 }
@@ -738,6 +738,12 @@ namespace TOTVSHub
                             string.Equals(rule.KeyName, "DBAlias", StringComparison.OrdinalIgnoreCase))
                         {
                             foundVal = amb.DBAlias;
+                        }
+                        if (string.IsNullOrWhiteSpace(foundVal) &&
+                            string.Equals(rule.SectionPattern, "TCP", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(rule.KeyName, "Port", StringComparison.OrdinalIgnoreCase))
+                        {
+                            foundVal = amb.TcpPort;
                         }
                         if (!string.IsNullOrWhiteSpace(foundVal))
                         {

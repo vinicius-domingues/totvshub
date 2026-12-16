@@ -20,6 +20,7 @@ namespace TOTVSHub
 
             _activeLogServiceOrigin = !string.IsNullOrEmpty(serviceOrigin) ? serviceOrigin : "Serviço";
             _activeLogFolderPath = folderPath;
+            _activeLogTypeHint = logTypeHint;
             _activeLogPid = pid;
             _activeLogAutoScroll = true;
             _activeLogLastFileLength = 0;
@@ -190,12 +191,29 @@ namespace TOTVSHub
             btnOpenNotepad.Width = 32;
             btnOpenNotepad.Height = 28;
             btnOpenNotepad.Padding = new Thickness(0);
+            btnOpenNotepad.Margin = new Thickness(0, 0, 6, 0);
             btnOpenNotepad.ToolTip = "Abrir arquivo completo no editor de texto padrão";
             btnOpenNotepad.Click += delegate
             {
                 AbrirLogNoEditorExterno();
             };
             actionsStack.Children.Add(btnOpenNotepad);
+
+            Button btnAddLog = UiTheme.CreateActionButton(
+                "+",
+                UiTheme.PrimaryBlueHex,
+                UiTheme.PrimaryBlueHoverHex);
+            btnAddLog.Width = 32;
+            btnAddLog.Height = 28;
+            btnAddLog.Padding = new Thickness(0);
+            btnAddLog.FontSize = 16;
+            btnAddLog.FontWeight = FontWeights.Bold;
+            btnAddLog.ToolTip = "Acrescentar monitoramento de arquivo de log";
+            btnAddLog.Click += delegate
+            {
+                AdicionarArquivoLogMonitorado();
+            };
+            actionsStack.Children.Add(btnAddLog);
 
             Grid.SetColumn(actionsStack, 2);
             headGrid.Children.Add(actionsStack);
@@ -255,9 +273,14 @@ namespace TOTVSHub
             Grid.SetRow(searchBar, 3);
             rootGrid.Children.Add(searchBar);
 
-            Border logTabsBar = BuildLogFileTabs(logFiles);
-            Grid.SetRow(logTabsBar, 4);
-            rootGrid.Children.Add(logTabsBar);
+            _logTabsHost = new Border();
+            _logTabsHost.Background = UiTheme.BgHeader;
+            _logTabsHost.BorderBrush = UiTheme.BorderSubtle;
+            _logTabsHost.BorderThickness = new Thickness(0, 1, 0, 0);
+            _logTabsHost.Padding = new Thickness(20, 6, 20, 0);
+            PreencherAbasArquivosLog(_logTabsHost, logFiles);
+            Grid.SetRow(_logTabsHost, 4);
+            rootGrid.Children.Add(_logTabsHost);
 
             Border consoleContainer = new Border();
             consoleContainer.Background = UiTheme.BrushFromHex("#060A10");
@@ -451,18 +474,23 @@ namespace TOTVSHub
             canvas.Children.Add(poly);
         }
 
-        private Border BuildLogFileTabs(List<string> logFiles)
+        private void AtualizarAbasArquivosLog()
         {
-            Border bar = new Border();
-            bar.Background = UiTheme.BgHeader;
-            bar.BorderBrush = UiTheme.BorderSubtle;
-            bar.BorderThickness = new Thickness(0, 1, 0, 0);
-            bar.Padding = new Thickness(20, 6, 20, 0);
+            if (_logTabsHost == null) return;
+            List<string> logFiles = DescobrirArquivosDeLog(_activeLogFolderPath, _activeLogTypeHint);
+            PreencherAbasArquivosLog(_logTabsHost, logFiles);
+        }
+
+        private void PreencherAbasArquivosLog(Border host, List<string> logFiles)
+        {
+            ScrollViewer tabScroll = new ScrollViewer();
+            tabScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            tabScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
 
             StackPanel tabsContainer = new StackPanel();
             tabsContainer.Orientation = Orientation.Horizontal;
 
-            if (logFiles.Count == 0)
+            if (logFiles == null || logFiles.Count == 0)
             {
                 TextBlock emptyTxt = new TextBlock();
                 emptyTxt.Text = "Nenhum arquivo .log encontrado na pasta: " + _activeLogFolderPath;
@@ -479,14 +507,16 @@ namespace TOTVSHub
                 {
                     string capturedPath = filePath;
                     string fileName = Path.GetFileName(capturedPath);
+                    bool isCustom = EhLogCustomizado(_activeLogFolderPath, capturedPath);
 
                     Border tabItem = new Border();
                     tabItem.Height = 32;
-                    tabItem.Padding = new Thickness(14, 0, 14, 0);
+                    tabItem.Padding = new Thickness(12, 0, isCustom ? 8 : 14, 0);
                     tabItem.Margin = new Thickness(0, 0, 6, 0);
                     tabItem.CornerRadius = new CornerRadius(6, 6, 0, 0);
                     tabItem.Cursor = Cursors.Hand;
                     tabItem.BorderThickness = new Thickness(1, 1, 1, 0);
+                    tabItem.ToolTip = capturedPath;
 
                     StackPanel inner = new StackPanel();
                     inner.Orientation = Orientation.Horizontal;
@@ -503,6 +533,28 @@ namespace TOTVSHub
                     label.FontSize = 12;
                     label.VerticalAlignment = VerticalAlignment.Center;
                     inner.Children.Add(label);
+
+                    if (isCustom)
+                    {
+                        Button btnRemove = UiTheme.CreateFramelessIconButton(
+                            new TextBlock
+                            {
+                                Text = "✕",
+                                FontSize = 10,
+                                FontWeight = FontWeights.Bold,
+                                Foreground = UiTheme.TextMuted,
+                                VerticalAlignment = VerticalAlignment.Center
+                            },
+                            "Remover monitoramento deste arquivo de log");
+                        btnRemove.Padding = new Thickness(4, 2, 2, 2);
+                        btnRemove.Margin = new Thickness(6, 0, 0, 0);
+                        btnRemove.Click += delegate(object s, RoutedEventArgs e)
+                        {
+                            e.Handled = true;
+                            RemoverArquivoLogMonitorado(capturedPath);
+                        };
+                        inner.Children.Add(btnRemove);
+                    }
 
                     tabItem.Child = inner;
 
@@ -538,8 +590,8 @@ namespace TOTVSHub
                 }
             }
 
-            bar.Child = tabsContainer;
-            return bar;
+            tabScroll.Content = tabsContainer;
+            host.Child = tabScroll;
         }
     }
 }

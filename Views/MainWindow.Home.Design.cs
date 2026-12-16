@@ -1097,7 +1097,7 @@ namespace TOTVSHub
         
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Trocar / Atualizar Binário", UiTheme.CreateThinRefreshIcon(UiTheme.TextSecondary), delegate
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Funcionalidade em desenvolvimento:\nTroca e atualização automática de binários em breve!");
+                        TrocarAtualizarBinario(amb);
                     }));
         
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar ambiente" : "Ocultar ambiente", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
@@ -1154,7 +1154,7 @@ namespace TOTVSHub
                         restartBanner.Margin = new Thickness(0, 10, 0, 0);
                         restartBanner.Cursor = Cursors.Hand;
                         restartBanner.ToolTip = amb.State == EnvRunState.Active
-                            ? "Clique para reiniciar o serviÃ§o agora"
+                            ? "Clique para reiniciar o serviço agora"
                             : "Clique para dispensar o aviso";
                         restartBanner.MouseLeftButtonUp += delegate
                         {
@@ -1168,7 +1168,7 @@ namespace TOTVSHub
                         };
 
                         TextBlock restartLbl = new TextBlock();
-                        restartLbl.Text = "âš  Ã‰ necessÃ¡rio reiniciar o serviÃ§o.";
+                        restartLbl.Text = "⚠ É necessário reiniciar o serviço.";
                         restartLbl.Foreground = UiTheme.IsDark ? UiTheme.BrushFromHex("#FCA5A5") : UiTheme.BrushFromHex("#B91C1C");
                         restartLbl.FontSize = 12;
                         restartLbl.FontWeight = FontWeights.SemiBold;
@@ -1513,7 +1513,7 @@ namespace TOTVSHub
                     if (amb == null) return;
 
                     Window dlg = new Window();
-                    dlg.Title = atualizarBase ? ("Atualizar D-1 da Base - " + amb.NomeIni) : ("RepositÃ³rio D-1 - " + amb.NomeIni);
+                    dlg.Title = atualizarBase ? ("Atualizar D-1 da Base - " + amb.NomeIni) : ("Repositório D-1 - " + amb.NomeIni);
                     dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
                     dlg.Owner = this;
                     dlg.Width = 480;
@@ -1540,7 +1540,7 @@ namespace TOTVSHub
 
                     DockPanel topRow = new DockPanel();
                     topRow.Margin = new Thickness(0, 0, 0, 12);
-                    Button btnX = UiTheme.CreateWindowButton("âœ•", "#DC2626");
+                    Button btnX = UiTheme.CreateWindowButton("✕", "#DC2626");
                     btnX.Width = 28;
                     btnX.Height = 26;
                     DockPanel.SetDock(btnX, Dock.Right);
@@ -1548,7 +1548,7 @@ namespace TOTVSHub
                     topRow.Children.Add(btnX);
 
                     TextBlock lblTitle = new TextBlock();
-                    lblTitle.Text = atualizarBase ? "Atualizar D-1 da base" : "Obter RepositÃ³rio D-1";
+                    lblTitle.Text = atualizarBase ? "Atualizar D-1 da base" : "Obter Repositório D-1";
                     lblTitle.Foreground = UiTheme.TextPrimary;
                     lblTitle.FontSize = 15;
                     lblTitle.FontWeight = FontWeights.Bold;
@@ -1566,8 +1566,8 @@ namespace TOTVSHub
 
                     TextBlock lblSub = new TextBlock();
                     lblSub.Text = atualizarBase
-                        ? "O novo arquivo sobrescreverÃ¡ o D-1 salvo e atualizarÃ¡ o RPO ativo da base (com backup automÃ¡tico em totvshub_rpo_old)."
-                        : "VocÃª pode baixar diretamente do servidor oficial da TOTVS ou anexar um arquivo .rpo manualmente do seu computador.";
+                        ? "O novo arquivo sobrescreverá o D-1 salvo e atualizará o RPO ativo da base (com backup automático em totvshub_rpo_old)."
+                        : "Você pode baixar diretamente do servidor oficial da TOTVS ou anexar um arquivo .rpo manualmente do seu computador.";
                     lblSub.Foreground = UiTheme.TextSecondary;
                     lblSub.FontSize = 11.5;
                     lblSub.TextWrapping = TextWrapping.Wrap;
@@ -1615,7 +1615,7 @@ namespace TOTVSHub
         private void AbrirModalDownloadD1(AmbienteInfo amb, bool atualizarBase = false)
                 {
                     Window dlg = new Window();
-                    dlg.Title = (atualizarBase ? "Atualizar D-1 da Base - " : "Baixar RepositÃ³rio D-1 - ") + amb.NomeIni;
+                    dlg.Title = (atualizarBase ? "Atualizar D-1 da Base - " : "Baixar Repositório D-1 - ") + amb.NomeIni;
                     dlg.Width = 580;
                     dlg.Height = 560;
                     dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -1649,12 +1649,12 @@ namespace TOTVSHub
                     TextBlock sub = new TextBlock();
                     if (!string.IsNullOrEmpty(detectedVersion))
                     {
-                        sub.Text = string.Format("âœ“ VersÃ£o {0} detectada automaticamente via diagnostics.json (novo download sobrescreve o anterior)", detectedVersion);
+                        sub.Text = string.Format("✓ Versão {0} detectada automaticamente via diagnostics.json (novo download sobrescreve o anterior)", detectedVersion);
                         sub.Foreground = UiTheme.AccentGreen;
                     }
                     else
                     {
-                        sub.Text = "Selecione a versÃ£o Protheus para baixar (ou anexe manualmente um arquivo .rpo abaixo):";
+                        sub.Text = "Selecione a versão Protheus para baixar (ou anexe manualmente um arquivo .rpo abaixo):";
                         sub.Foreground = UiTheme.TextSecondary;
                     }
                     sub.FontSize = 12;
@@ -1686,8 +1686,8 @@ namespace TOTVSHub
 
                     TextBlock txtStatus = new TextBlock();
                     txtStatus.Text = !string.IsNullOrEmpty(detectedVersion)
-                        ? string.Format("Clique na versÃ£o {0} para baixar/sobrescrever ou anexe um arquivo .rpo manualmente abaixo.", detectedVersion)
-                        : "Selecione uma versÃ£o acima para iniciar o download ou anexe um .rpo manualmente.";
+                        ? string.Format("Clique na versão {0} para baixar/sobrescrever ou anexe um arquivo .rpo manualmente abaixo.", detectedVersion)
+                        : "Selecione uma versão acima para iniciar o download ou anexe um .rpo manualmente.";
                     txtStatus.FontSize = 11;
                     txtStatus.Foreground = UiTheme.TextSecondary;
                     txtStatus.HorizontalAlignment = HorizontalAlignment.Center;
@@ -1703,7 +1703,7 @@ namespace TOTVSHub
                         if (btnUpdateBase != null) btnUpdateBase.IsEnabled = false;
                         pb.Visibility = Visibility.Visible;
                         pb.IsIndeterminate = true;
-                        txtStatus.Text = string.Format("Conectando Ã  TOTVS (TLS 1.2) para versÃ£o {0}...", versaoNome);
+                        txtStatus.Text = string.Format("Conectando à TOTVS (TLS 1.2) para versão {0}...", versaoNome);
                         txtStatus.Foreground = UiTheme.AccentLightBlue;
 
                         ThreadPool.QueueUserWorkItem(delegate
@@ -1735,7 +1735,7 @@ namespace TOTVSHub
 
                                 Dispatcher.BeginInvoke(new Action(delegate
                                 {
-                                    txtStatus.Text = "Baixando tttm120.rpo (sobrescrevendo versÃ£o anterior)...";
+                                    txtStatus.Text = "Baixando tttm120.rpo (sobrescrevendo versão anterior)...";
                                 }));
 
                                 string rpoUrl = urlBase.TrimEnd('/') + "/tttm120.rpo";
@@ -1805,8 +1805,8 @@ namespace TOTVSHub
                                     pb.IsIndeterminate = false;
                                     pb.Value = 100;
                                     txtStatus.Text = baseAtualizada
-                                        ? string.Format("âœ“ Sucesso! D-1 {0} baixado e aplicado na base (backup salvo em totvshub_rpo_old).", versaoNome)
-                                        : string.Format("âœ“ Sucesso! D-1 {0} salvo (sobrescrito) no armazenamento TOTVSHub.", versaoNome);
+                                        ? string.Format("✓ Sucesso! D-1 {0} baixado e aplicado na base (backup salvo em totvshub_rpo_old).", versaoNome)
+                                        : string.Format("✓ Sucesso! D-1 {0} salvo (sobrescrito) no armazenamento TOTVSHub.", versaoNome);
                                     txtStatus.Foreground = UiTheme.AccentGreen;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
                                     if (btnUpdateBase != null) btnUpdateBase.IsEnabled = true;
@@ -1858,7 +1858,7 @@ namespace TOTVSHub
                         inner.HorizontalAlignment = HorizontalAlignment.Center;
 
                         TextBlock icon = new TextBlock();
-                        icon.Text = isDetected ? "â­" : "ðŸ“¦";
+                        icon.Text = isDetected ? "⭐" : "📦";
                         icon.FontSize = 18;
                         icon.HorizontalAlignment = HorizontalAlignment.Center;
                         icon.Margin = new Thickness(0, 0, 0, 4);
@@ -1961,7 +1961,7 @@ namespace TOTVSHub
                     {
                         if (AnexarD1Manualmente(amb, atualizarBase, dlg, selectedManualRpo))
                         {
-                            txtStatus.Text = "âœ“ D-1 anexado manualmente com sucesso!";
+                            txtStatus.Text = "✓ D-1 anexado manualmente com sucesso!";
                             txtStatus.Foreground = UiTheme.AccentGreen;
                         }
                     };
@@ -1983,7 +1983,7 @@ namespace TOTVSHub
                     DockPanel bRow = new DockPanel();
                     bRow.Margin = new Thickness(0, 8, 0, 0);
 
-                    Button btnOpenFolder = UiTheme.CreateActionButton("ðŸ“‚ Abrir", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    Button btnOpenFolder = UiTheme.CreateActionButton("📂 Abrir", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
                     btnOpenFolder.Height = 32;
                     btnOpenFolder.Padding = new Thickness(12, 0, 12, 0);
                     btnOpenFolder.Click += delegate
@@ -1998,7 +1998,7 @@ namespace TOTVSHub
                     btnUpdateBase.Height = 32;
                     btnUpdateBase.Padding = new Thickness(14, 0, 14, 0);
                     btnUpdateBase.Margin = new Thickness(8, 0, 0, 0);
-                    btnUpdateBase.ToolTip = "Baixa (sobrescrevendo) o D-1 da versÃ£o detectada e jÃ¡ aplica na pasta /apo da base";
+                    btnUpdateBase.ToolTip = "Baixa (sobrescrevendo) o D-1 da versão detectada e já aplica na pasta /apo da base";
                     btnUpdateBase.Click += delegate
                     {
                         if (!string.IsNullOrEmpty(autoDownloadUrl) && !string.IsNullOrEmpty(autoDownloadVersion))
@@ -2007,7 +2007,7 @@ namespace TOTVSHub
                         }
                         else
                         {
-                            StyledDialog.Info(dlg, "Selecione a VersÃ£o", "A versÃ£o desta base nÃ£o foi detectada automaticamente. Clique em um dos cards de versÃ£o acima ou anexe um .rpo manualmente.");
+                            StyledDialog.Info(dlg, "Selecione a Versão", "A versão desta base não foi detectada automaticamente. Clique em um dos cards de versão acima ou anexe um .rpo manualmente.");
                         }
                     };
                     DockPanel.SetDock(btnUpdateBase, Dock.Left);
@@ -2069,7 +2069,7 @@ namespace TOTVSHub
                     tStack.Margin = new Thickness(0, 0, 0, 12);
 
                     TextBlock title = new TextBlock();
-                    title.Text = "Substituir RPO â€” " + amb.NomeIni;
+                    title.Text = "Substituir RPO — " + amb.NomeIni;
                     title.FontSize = 16;
                     title.FontWeight = FontWeights.Bold;
                     title.Foreground = UiTheme.TextPrimary;
@@ -2077,8 +2077,8 @@ namespace TOTVSHub
 
                     TextBlock sub = new TextBlock();
                     sub.Text = !string.IsNullOrEmpty(versaoDestino)
-                        ? string.Format("VersÃ£o detectada da base destino: {0}  â€¢  Backup automÃ¡tico em totvshub_rpo_old", versaoDestino)
-                        : "VersÃ£o da base destino nÃ£o detectada via diagnostics.json  â€¢  Backup automÃ¡tico em totvshub_rpo_old";
+                        ? string.Format("Versão detectada da base destino: {0}  •  Backup automático em totvshub_rpo_old", versaoDestino)
+                        : "Versão da base destino não detectada via diagnostics.json  •  Backup automático em totvshub_rpo_old";
                     sub.FontSize = 11.5;
                     sub.Foreground = !string.IsNullOrEmpty(versaoDestino) ? UiTheme.AccentLightBlue : UiTheme.AccentAmber;
                     sub.Margin = new Thickness(0, 4, 0, 0);
@@ -2094,7 +2094,7 @@ namespace TOTVSHub
                     modeBar.Orientation = Orientation.Horizontal;
                     modeBar.Margin = new Thickness(0, 0, 0, 10);
 
-                    Button btnModeRpo = UiTheme.CreateActionButton("RPO PadrÃ£o (tttm120.rpo)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    Button btnModeRpo = UiTheme.CreateActionButton("RPO Padrão (tttm120.rpo)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnModeRpo.Height = 30;
                     btnModeRpo.Padding = new Thickness(14, 0, 14, 0);
                     btnModeRpo.Margin = new Thickness(0, 0, 8, 0);
@@ -2179,7 +2179,7 @@ namespace TOTVSHub
                     btnCancel.Click += delegate { dlg.Close(); };
                     bRow.Children.Add(btnCancel);
 
-                    Button btnConfirm = UiTheme.CreateActionButton("Confirmar SubstituiÃ§Ã£o", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    Button btnConfirm = UiTheme.CreateActionButton("Confirmar Substituição", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnConfirm.Height = 32;
                     btnConfirm.Padding = new Thickness(18, 0, 18, 0);
                     btnConfirm.HorizontalAlignment = HorizontalAlignment.Right;
@@ -2201,7 +2201,7 @@ namespace TOTVSHub
                             warningBox.Background = UiTheme.BrushFromHex("#451A03");
                             warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
                             txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
-                            txtWarning.Text = "âš ï¸ Arquivo .rpo manual selecionado. Certifique-se de que ele Ã© da mesma versÃ£o do Protheus antes de confirmar.";
+                            txtWarning.Text = "⚠️ Arquivo .rpo manual selecionado. Certifique-se de que ele é da mesma versão do Protheus antes de confirmar.";
                             warningBox.Visibility = Visibility.Visible;
                             btnConfirm.IsEnabled = true;
                             return;
@@ -2225,8 +2225,8 @@ namespace TOTVSHub
                             warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
                             txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
                             txtWarning.Text = isD1Mode
-                                ? "âš ï¸ A base selecionada nÃ£o possui arquivos D-1 disponÃ­veis em seu repositÃ³rio."
-                                : "âš ï¸ A base selecionada nÃ£o possui arquivo RPO padrÃ£o localizado na pasta /apo.";
+                                ? "⚠️ A base selecionada não possui arquivos D-1 disponíveis em seu repositório."
+                                : "⚠️ A base selecionada não possui arquivo RPO padrão localizado na pasta /apo.";
                             warningBox.Visibility = Visibility.Visible;
                             btnConfirm.IsEnabled = false;
                             return;
@@ -2243,7 +2243,7 @@ namespace TOTVSHub
                             warningBox.BorderBrush = UiTheme.AccentRed;
                             txtWarning.Foreground = UiTheme.BrushFromHex("#FCA5A5");
                             txtWarning.Text = string.Format(
-                                "â›” VersÃµes incompatÃ­veis! A base de origem ({0}) estÃ¡ na versÃ£o {1}, enquanto {2} estÃ¡ na versÃ£o {3}. NÃ£o Ã© permitido substituir RPO entre versÃµes diferentes.",
+                                "⛔ Versões incompatíveis! A base de origem ({0}) está na versão {1}, enquanto {2} está na versão {3}. Não é permitido substituir RPO entre versões diferentes.",
                                 fonteAmb.NomeIni, versaoOrigem, amb.NomeIni, versaoDestino);
                             warningBox.Visibility = Visibility.Visible;
                             btnConfirm.IsEnabled = false;
@@ -2255,7 +2255,7 @@ namespace TOTVSHub
                             warningBox.Background = UiTheme.BrushFromHex("#451A03");
                             warningBox.BorderBrush = UiTheme.BrushFromHex("#F59E0B");
                             txtWarning.Foreground = UiTheme.BrushFromHex("#FDE68A");
-                            txtWarning.Text = "âš ï¸ NÃ£o foi possÃ­vel detectar automaticamente a versÃ£o de uma das bases via diagnostics.json. Confirme se ambas possuem a mesma release antes de prosseguir.";
+                            txtWarning.Text = "⚠️ Não foi possível detectar automaticamente a versão de uma das bases via diagnostics.json. Confirme se ambas possuem a mesma release antes de prosseguir.";
                             warningBox.Visibility = Visibility.Visible;
                             btnConfirm.IsEnabled = true;
                             return;
@@ -2301,7 +2301,7 @@ namespace TOTVSHub
                                 {
                                     long sz = 0;
                                     try { sz = new FileInfo(rpos[0]).Length; } catch { }
-                                    badgeText = string.Format("âœ“ D-1 ({0})", FormatarTamanhoRpo(sz));
+                                    badgeText = string.Format("✓ D-1 ({0})", FormatarTamanhoRpo(sz));
                                 }
                             }
                             else
@@ -2313,7 +2313,7 @@ namespace TOTVSHub
                                 {
                                     long sz = 0;
                                     try { sz = new FileInfo(rpoBase).Length; } catch { }
-                                    badgeText = string.Format("âœ“ {0} ({1})", Path.GetFileName(rpoBase), FormatarTamanhoRpo(sz));
+                                    badgeText = string.Format("✓ {0} ({1})", Path.GetFileName(rpoBase), FormatarTamanhoRpo(sz));
                                 }
                             }
 
@@ -2342,7 +2342,7 @@ namespace TOTVSHub
                                 verPill.Margin = new Thickness(8, 0, 0, 0);
                                 verPill.Background = versaoIncompativel ? UiTheme.BrushFromHex("#450A0A") : UiTheme.TagBg;
                                 TextBlock verTxt = new TextBlock();
-                                verTxt.Text = versaoIncompativel ? ("â›” " + verOutro) : verOutro;
+                                verTxt.Text = versaoIncompativel ? ("⛔ " + verOutro) : verOutro;
                                 verTxt.FontSize = 10;
                                 verTxt.FontWeight = FontWeights.Bold;
                                 verTxt.Foreground = versaoIncompativel ? UiTheme.AccentRed : UiTheme.AccentLightBlue;
@@ -2442,7 +2442,7 @@ namespace TOTVSHub
                         string apoDest = LocalizarPastaApo(amb);
                         if (string.IsNullOrEmpty(apoDest) || !Directory.Exists(apoDest))
                         {
-                            StyledDialog.Info(dlg, "TOTVSHub", "NÃ£o foi possÃ­vel localizar a pasta /apo do ambiente destino.");
+                            StyledDialog.Info(dlg, "TOTVSHub", "Não foi possível localizar a pasta /apo do ambiente destino.");
                             return;
                         }
 
@@ -2460,9 +2460,9 @@ namespace TOTVSHub
 
                                 bool ok = StyledDialog.AskYesNo(
                                     dlg,
-                                    "Confirmar SubstituiÃ§Ã£o de RPO",
+                                    "Confirmar Substituição de RPO",
                                     string.Format("Deseja substituir o RPO de {0} pelo arquivo selecionado?", amb.NomeIni),
-                                    string.Format("â€¢ Origem: {0} ({1})\nâ€¢ Destino: {2}\nâ€¢ Backup anterior serÃ¡ salvo em: totvshub_rpo_old",
+                                    string.Format("• Origem: {0} ({1})\n• Destino: {2}\n• Backup anterior será salvo em: totvshub_rpo_old",
                                         Path.GetFileName(manualRpoPath), FormatarTamanhoRpo(srcSz), destInfo),
                                     "Substituir",
                                     "Cancelar");
@@ -2473,7 +2473,7 @@ namespace TOTVSHub
 
                                 File.Copy(manualRpoPath, destPath, true);
                                 MarcarNecessitaReinicio(amb);
-                                StyledDialog.Info(dlg, "RPO SubstituÃ­do", string.Format("RPO de {0} atualizado com sucesso!\nBackup salvo em totvshub_rpo_old.", amb.NomeIni));
+                                StyledDialog.Info(dlg, "RPO Substituído", string.Format("RPO de {0} atualizado com sucesso!\nBackup salvo em totvshub_rpo_old.", amb.NomeIni));
                                 dlg.Close();
                                 return;
                             }
@@ -2488,7 +2488,7 @@ namespace TOTVSHub
                             if (!string.IsNullOrEmpty(versaoDestino) && !string.IsNullOrEmpty(versaoOrigem) &&
                                 !string.Equals(versaoDestino, versaoOrigem, StringComparison.OrdinalIgnoreCase))
                             {
-                                StyledDialog.Info(dlg, "VersÃµes IncompatÃ­veis", "NÃ£o Ã© permitido substituir RPO entre versÃµes diferentes do Protheus.");
+                                StyledDialog.Info(dlg, "Versões Incompatíveis", "Não é permitido substituir RPO entre versões diferentes do Protheus.");
                                 return;
                             }
 
@@ -2499,7 +2499,7 @@ namespace TOTVSHub
                                 string[] srcRpos = Directory.Exists(srcD1Dir) ? Directory.GetFiles(srcD1Dir, "*.rpo") : new string[0];
                                 if (srcRpos.Length == 0)
                                 {
-                                    StyledDialog.Info(dlg, "TOTVSHub", "A base de origem nÃ£o possui arquivos D-1 para copiar.");
+                                    StyledDialog.Info(dlg, "TOTVSHub", "A base de origem não possui arquivos D-1 para copiar.");
                                     return;
                                 }
 
@@ -2508,7 +2508,7 @@ namespace TOTVSHub
                                     dlg,
                                     "Confirmar Troca de D-1",
                                     string.Format("Deseja copiar o D-1 de '{0}' para '{1}'?", fonteAmb.NomeIni, amb.NomeIni),
-                                    string.Format("â€¢ Arquivo: {0} ({1})\nâ€¢ VersÃ£o origem: {2} | VersÃ£o destino: {3}\nâ€¢ Backup do RPO anterior serÃ¡ salvo em totvshub_rpo_old.",
+                                    string.Format("• Arquivo: {0} ({1})\n• Versão origem: {2} | Versão destino: {3}\n• Backup do RPO anterior será salvo em totvshub_rpo_old.",
                                         Path.GetFileName(srcRpos[0]), FormatarTamanhoRpo(srcSz),
                                         versaoOrigem ?? "Desconhecida", versaoDestino ?? "Desconhecida"),
                                     "Confirmar",
@@ -2540,7 +2540,7 @@ namespace TOTVSHub
                                     }
                                 }
 
-                                StyledDialog.Info(dlg, "D-1 SubstituÃ­do", string.Format("RepositÃ³rio D-1 copiado de '{0}' para '{1}' com sucesso!", fonteAmb.NomeIni, amb.NomeIni));
+                                StyledDialog.Info(dlg, "D-1 Substituído", string.Format("Repositório D-1 copiado de '{0}' para '{1}' com sucesso!", fonteAmb.NomeIni, amb.NomeIni));
                                 dlg.Close();
                             }
                             else
@@ -2549,7 +2549,7 @@ namespace TOTVSHub
                                 string srcRpo = LocalizarRpoBaseAtual(srcApo, "tttm120.rpo");
                                 if (string.IsNullOrEmpty(srcRpo) || !File.Exists(srcRpo))
                                 {
-                                    StyledDialog.Info(dlg, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o RPO padrÃ£o da base selecionada.");
+                                    StyledDialog.Info(dlg, "TOTVSHub", "Não foi possível localizar o RPO padrão da base selecionada.");
                                     return;
                                 }
 
@@ -2562,9 +2562,9 @@ namespace TOTVSHub
 
                                 bool ok = StyledDialog.AskYesNo(
                                     dlg,
-                                    "Confirmar SubstituiÃ§Ã£o de RPO",
+                                    "Confirmar Substituição de RPO",
                                     string.Format("Deseja substituir o RPO de '{0}' pelo RPO de '{1}'?", amb.NomeIni, fonteAmb.NomeIni),
-                                    string.Format("â€¢ Origem: {0} ({1}) â€” VersÃ£o: {2}\nâ€¢ Destino: {3} ({4}) â€” VersÃ£o: {5}\nâ€¢ Backup automÃ¡tico serÃ¡ salvo em: {6}",
+                                    string.Format("• Origem: {0} ({1}) — Versão: {2}\n• Destino: {3} ({4}) — Versão: {5}\n• Backup automático será salvo em: {6}",
                                         Path.GetFileName(srcRpo), FormatarTamanhoRpo(srcSz), versaoOrigem ?? "Desconhecida",
                                         destName, destSzTxt, versaoDestino ?? "Desconhecida",
                                         Path.Combine(apoDest, "totvshub_rpo_old")),
@@ -2578,13 +2578,13 @@ namespace TOTVSHub
                                 File.Copy(srcRpo, destPath, true);
                                 MarcarNecessitaReinicio(amb);
 
-                                StyledDialog.Info(dlg, "RPO SubstituÃ­do", string.Format("RPO de '{0}' substituÃ­do com sucesso!\nBackup anterior salvo em totvshub_rpo_old.", amb.NomeIni));
+                                StyledDialog.Info(dlg, "RPO Substituído", string.Format("RPO de '{0}' substituído com sucesso!\nBackup anterior salvo em totvshub_rpo_old.", amb.NomeIni));
                                 dlg.Close();
                             }
                         }
                         catch (Exception ex)
                         {
-                            StyledDialog.Info(dlg, "Erro na SubstituiÃ§Ã£o", "NÃ£o foi possÃ­vel substituir o RPO: " + ex.Message, "Se o AppServer estiver em execuÃ§Ã£o, pare o serviÃ§o antes de substituir o RPO.");
+                            StyledDialog.Info(dlg, "Erro na Substituição", "Não foi possível substituir o RPO: " + ex.Message, "Se o AppServer estiver em execução, pare o serviço antes de substituir o RPO.");
                         }
                     };
 

@@ -1177,7 +1177,7 @@ namespace TOTVSHub
                         string apoFolder = LocalizarPastaApo(amb);
                         if (string.IsNullOrEmpty(apoFolder) || !Directory.Exists(apoFolder))
                         {
-                            StyledDialog.Info(this, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o diretÃ³rio de repositÃ³rios (/apo) deste ambiente.");
+                            StyledDialog.Info(this, "TOTVSHub", "Não foi possível localizar o diretório de repositórios (/apo) deste ambiente.");
                             return;
                         }
 
@@ -1221,7 +1221,7 @@ namespace TOTVSHub
                             string[] normalFiles = Directory.GetFiles(normalFolder, "*.rpo");
                             if (normalFiles.Length == 0)
                             {
-                                StyledDialog.Info(this, "TOTVSHub", "NÃ£o hÃ¡ arquivo de RPO padrÃ£o de backup no armazenamento do TOTVSHub para restaurar.");
+                                StyledDialog.Info(this, "TOTVSHub", "Não há arquivo de RPO padrão de backup no armazenamento do TOTVSHub para restaurar.");
                                 return;
                             }
 
@@ -1271,13 +1271,13 @@ namespace TOTVSHub
                             SalvarD1Ativos();
 
                             UiTheme.ApplyRpoButtonStyle(btnD1, true);
-                            btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrÃ£o)";
+                            btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrão)";
                             MarcarNecessitaReinicio(amb);
                         }
                     }
                     catch (Exception ex)
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alterar RPO D-1: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execuÃ§Ã£o, encerre-o antes de alterar os arquivos RPO.");
+                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alterar RPO D-1: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execução, encerre-o antes de alterar os arquivos RPO.");
                     }
                 }
 
@@ -1346,13 +1346,13 @@ namespace TOTVSHub
                         StyledDialog.Info(
                             ownerDlg ?? this,
                             "D-1 Anexado com Sucesso",
-                            string.Format("Arquivo \"{0}\" ({1}) salvo no repositÃ³rio D-1 de {2}.", fileName, FormatarTamanhoRpo(fileBytes), amb.NomeIni),
-                            aplicarNaBase ? "O RPO ativo da base tambÃ©m foi atualizado (backup salvo em totvshub_rpo_old)." : "Clique no botÃ£o de calendÃ¡rio (D-1) no card para ativÃ¡-lo.");
+                            string.Format("Arquivo \"{0}\" ({1}) salvo no repositório D-1 de {2}.", fileName, FormatarTamanhoRpo(fileBytes), amb.NomeIni),
+                            aplicarNaBase ? "O RPO ativo da base também foi atualizado (backup salvo em totvshub_rpo_old)." : "Clique no botão de calendário (D-1) no card para ativá-lo.");
                         return true;
                     }
                     catch (Exception ex)
                     {
-                        StyledDialog.Info(ownerDlg ?? this, "Erro ao Anexar D-1", "NÃ£o foi possÃ­vel copiar o arquivo RPO selecionado.", ex.Message);
+                        StyledDialog.Info(ownerDlg ?? this, "Erro ao Anexar D-1", "Não foi possível copiar o arquivo RPO selecionado.", ex.Message);
                         return false;
                     }
                 }
@@ -1580,7 +1580,7 @@ namespace TOTVSHub
 
                         if (string.IsNullOrEmpty(baseDir) || !Directory.Exists(baseDir))
                         {
-                            StyledDialog.Info(this, "TOTVSHub", "NÃ£o foi possÃ­vel localizar o diretÃ³rio de repositÃ³rios (/apo) deste ambiente.");
+                            StyledDialog.Info(this, "TOTVSHub", "Não foi possível localizar o diretório de repositórios (/apo) deste ambiente.");
                             return;
                         }
 
@@ -1597,9 +1597,9 @@ namespace TOTVSHub
                             // avisa que vai sobrescrever mostrando os dois arquivos e seus pesos
                             if (savedExists)
                             {
-                                string aviso = "JÃ¡ existe um RPOCustom guardado em totvshub_customrpo e tambÃ©m hÃ¡ um arquivo ativo fora da pasta.\n\nDesativar agora irÃ¡ SOBRESCREVER o arquivo guardado:";
+                                string aviso = "Já existe um RPOCustom guardado em totvshub_customrpo e também há um arquivo ativo fora da pasta.\n\nDesativar agora irá SOBRESCREVER o arquivo guardado:";
                                 string detalhes = string.Format(
-                                    "â€¢ Ativo (fora da pasta): {0} â€” {1}\nâ€¢ Guardado (totvshub_customrpo): {2} â€” {3}\n\nDeseja continuar e sobrescrever?",
+                                    "• Ativo (fora da pasta): {0} — {1}\n• Guardado (totvshub_customrpo): {2} — {3}\n\nDeseja continuar e sobrescrever?",
                                     Path.GetFileName(activePath), FormatarTamanhoRpo(activeBytes),
                                     Path.GetFileName(savedPath), FormatarTamanhoRpo(savedBytes));
 
@@ -1634,7 +1634,7 @@ namespace TOTVSHub
                         {
                             if (!savedExists)
                             {
-                                StyledDialog.Info(this, "TOTVSHub", "Nenhum arquivo RPOCustom vÃ¡lido foi encontrado na pasta ou em totvshub_customrpo para reativar.");
+                                StyledDialog.Info(this, "TOTVSHub", "Nenhum arquivo RPOCustom válido foi encontrado na pasta ou em totvshub_customrpo para reativar.");
                                 return;
                             }
 
@@ -1660,7 +1660,7 @@ namespace TOTVSHub
                     }
                     catch (Exception ex)
                     {
-                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alternar RPOCustom: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execuÃ§Ã£o, encerre-o antes de alterar os arquivos RPO.");
+                        StyledDialog.Info(this, "TOTVSHub", "Erro ao alternar RPOCustom: " + ex.Message + "\n\nSe o ambiente TOTVS estiver em execução, encerre-o antes de alterar os arquivos RPO.");
                     }
                 }
 
@@ -1668,7 +1668,7 @@ namespace TOTVSHub
                 {
                     if (amb == null || string.IsNullOrEmpty(amb.AppDir) || !Directory.Exists(amb.AppDir))
                     {
-                        StyledDialog.Info(this, "Atualizar WebApp", "Pasta do AppServer nÃ£o encontrada para este ambiente.");
+                        StyledDialog.Info(this, "Atualizar WebApp", "Pasta do AppServer não encontrada para este ambiente.");
                         return;
                     }
 
@@ -1696,8 +1696,8 @@ namespace TOTVSHub
                         string destPath = Path.Combine(targetDir, dllName);
                         bool existsDest = File.Exists(destPath);
                         string extraInfo = existsDest
-                            ? string.Format("O arquivo atual ({0}) serÃ¡ salvo em backup na pasta totvshub_webapp_old antes de ser substituÃ­do.", FormatarTamanhoRpo(new FileInfo(destPath).Length))
-                            : "O arquivo serÃ¡ copiado diretamente para o diretÃ³rio de destino.";
+                            ? string.Format("O arquivo atual ({0}) será salvo em backup na pasta totvshub_webapp_old antes de ser substituído.", FormatarTamanhoRpo(new FileInfo(destPath).Length))
+                            : "O arquivo será copiado diretamente para o diretório de destino.";
 
                         bool confirm = StyledDialog.AskYesNo(
                             this,
@@ -1721,18 +1721,387 @@ namespace TOTVSHub
                             this,
                             "WebApp Atualizado",
                             string.Format("Arquivo \"{0}\" atualizado com sucesso em {1}.", dllName, amb.NomeIni),
-                            "Ã‰ necessÃ¡rio reiniciar o serviÃ§o para que a nova biblioteca entre em vigor.");
+                            "É necessário reiniciar o serviço para que a nova biblioteca entre em vigor.");
                     }
                     catch (Exception ex)
                     {
                         StyledDialog.Info(
                             this,
                             "Erro ao Atualizar WebApp",
-                            "NÃ£o foi possÃ­vel substituir a DLL do WebApp: " + ex.Message,
-                            "Se o AppServer estiver em execuÃ§Ã£o, pare o serviÃ§o antes de atualizar o arquivo .dll.");
+                            "Não foi possível substituir a DLL do WebApp: " + ex.Message,
+                            "Se o AppServer estiver em execução, pare o serviço antes de atualizar o arquivo .dll.");
                     }
                 }
 
+        private static void CopiarDiretorioRecursivo(string origemDir, string destinoDir, bool sobrescrever)
+                {
+                    if (!Directory.Exists(origemDir)) return;
+                    if (!Directory.Exists(destinoDir))
+                        Directory.CreateDirectory(destinoDir);
+
+                    foreach (string arquivo in Directory.GetFiles(origemDir))
+                    {
+                        string destFile = Path.Combine(destinoDir, Path.GetFileName(arquivo));
+                        File.Copy(arquivo, destFile, sobrescrever);
+                    }
+
+                    foreach (string subDir in Directory.GetDirectories(origemDir))
+                    {
+                        string destSub = Path.Combine(destinoDir, Path.GetFileName(subDir));
+                        CopiarDiretorioRecursivo(subDir, destSub, sobrescrever);
+                    }
+                }
+
+        private string ObterUltimaPastaBinarioSalva()
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(_lastBinaryDirPrefPath) && File.Exists(_lastBinaryDirPrefPath))
+                        {
+                            string saved = File.ReadAllText(_lastBinaryDirPrefPath, Encoding.UTF8).Trim();
+                            if (!string.IsNullOrEmpty(saved) && Directory.Exists(saved))
+                                return saved;
+                        }
+                    }
+                    catch { }
+                    return null;
+                }
+
+        private void SalvarUltimaPastaBinario(string folderPath)
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(_lastBinaryDirPrefPath) && !string.IsNullOrEmpty(folderPath))
+                            File.WriteAllText(_lastBinaryDirPrefPath, folderPath.Trim(), Encoding.UTF8);
+                    }
+                    catch { }
+                }
+
+        private void TrocarAtualizarBinario(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrEmpty(amb.AppDir) || !Directory.Exists(amb.AppDir))
+                    {
+                        StyledDialog.Info(this, "Trocar / Atualizar Binário", "Diretório do AppServer não encontrado para este ambiente.");
+                        return;
+                    }
+
+                    // Etapa A: Aviso de confirmação informando que o AppServer será derrubado
+                    bool confirmStepA = StyledDialog.AskYesNo(
+                        this,
+                        "Trocar / Atualizar Binário — " + amb.NomeIni,
+                        "ATENÇÃO: O serviço/processo do AppServer será derrubado para realizar a troca do binário.",
+                        "A pasta atual será renomeada para backup (.old / .old1...) e substituída pela pasta do novo binário, preservando appserver.ini, webapp.dll e a pasta logs.\n\nDeseja continuar?",
+                        "Continuar",
+                        "Cancelar");
+                    if (!confirmStepA) return;
+
+                    // Etapa B: Pedir onde está a pasta do novo binário e guardar
+                    string sourceBinDir = null;
+                    using (System.Windows.Forms.FolderBrowserDialog fbd = new System.Windows.Forms.FolderBrowserDialog())
+                    {
+                        fbd.Description = "Selecione a pasta contendo o novo binário do AppServer";
+                        string lastBinDir = ObterUltimaPastaBinarioSalva();
+                        if (!string.IsNullOrEmpty(lastBinDir))
+                            fbd.SelectedPath = lastBinDir;
+
+                        if (fbd.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                            return;
+
+                        sourceBinDir = NormalizePath(fbd.SelectedPath);
+                    }
+
+                    if (string.IsNullOrEmpty(sourceBinDir) || !Directory.Exists(sourceBinDir))
+                    {
+                        StyledDialog.Info(this, "Pasta Inválida", "A pasta selecionada para o novo binário não existe.");
+                        return;
+                    }
+
+                    string originalDir = NormalizePath(amb.AppDir);
+                    string parentDir = Path.GetDirectoryName(originalDir);
+                    string dirBaseName = Path.GetFileName(originalDir);
+
+                    if (string.IsNullOrEmpty(parentDir) || string.IsNullOrEmpty(dirBaseName))
+                    {
+                        StyledDialog.Info(this, "Diretório Inválido", "Não foi possível identificar o diretório pai do AppServer.");
+                        return;
+                    }
+
+                    if (string.Equals(sourceBinDir, originalDir, StringComparison.OrdinalIgnoreCase) ||
+                        sourceBinDir.StartsWith(originalDir + "\\", StringComparison.OrdinalIgnoreCase) ||
+                        originalDir.StartsWith(sourceBinDir + "\\", StringComparison.OrdinalIgnoreCase))
+                    {
+                        StyledDialog.Info(this, "Pasta Inválida", "A pasta do novo binário não pode ser a mesma pasta (nem subpasta/pasta pai) do AppServer atual.");
+                        return;
+                    }
+
+                    // Guarda a pasta do novo binário para futuras atualizações
+                    SalvarUltimaPastaBinario(sourceBinDir);
+
+                    if (!File.Exists(Path.Combine(sourceBinDir, "appserver.exe")))
+                    {
+                        bool confirmNoExe = StyledDialog.AskYesNo(
+                            this,
+                            "Verificar Pasta do Binário",
+                            "O arquivo 'appserver.exe' não foi encontrado diretamente na raiz da pasta selecionada.",
+                            "Pasta selecionada: " + sourceBinDir + "\n\nTem certeza de que esta é a pasta correta do novo binário?",
+                            "Sim, continuar",
+                            "Cancelar");
+                        if (!confirmNoExe) return;
+                    }
+
+                    // Calcula o próximo nome disponível de backup (.old, .old1, .old2, ...)
+                    string previewBackupName = dirBaseName + ".old";
+                    if (Directory.Exists(Path.Combine(parentDir, previewBackupName)))
+                    {
+                        int n = 1;
+                        while (Directory.Exists(Path.Combine(parentDir, dirBaseName + ".old" + n)))
+                            n++;
+                        previewBackupName = dirBaseName + ".old" + n;
+                    }
+
+                    // Confirmação final antes de derrubar o AppServer e executar a troca
+                    bool confirmFinal = StyledDialog.AskYesNo(
+                        this,
+                        "Confirmar Troca de Binário",
+                        string.Format("Confirma derrubar o AppServer '{0}' e aplicar o novo binário agora?", amb.NomeIni),
+                        string.Format(
+                            "• Novo binário: {0}\n• Destino: {1}\n• Backup anterior: {2}\n• Preservados da pasta anterior: appserver.ini, webapp.dll e pasta logs",
+                            sourceBinDir, originalDir, Path.Combine(parentDir, previewBackupName)),
+                        "Derrubar e Atualizar",
+                        "Cancelar");
+                    if (!confirmFinal) return;
+
+                    // Janela de progresso modal leve enquanto executa etapas C..G em background
+                    Window progDlg = new Window();
+                    progDlg.Title = "Atualizando Binário — " + amb.NomeIni;
+                    progDlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+                    progDlg.Owner = this;
+                    progDlg.Width = 480;
+                    progDlg.SizeToContent = SizeToContent.Height;
+                    progDlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    progDlg.WindowStyle = WindowStyle.None;
+                    progDlg.ResizeMode = ResizeMode.NoResize;
+                    progDlg.Background = UiTheme.BgHeader;
+                    progDlg.FontFamily = new FontFamily("Segoe UI");
+                    UiTheme.ApplyWindowChromeState(progDlg, false);
+
+                    Border progOuter = new Border();
+                    progOuter.Background = UiTheme.BgHeader;
+                    progOuter.BorderBrush = UiTheme.BorderSubtle;
+                    progOuter.BorderThickness = new Thickness(1);
+                    progOuter.CornerRadius = new CornerRadius(12);
+                    progOuter.Padding = new Thickness(22, 18, 22, 20);
+
+                    StackPanel progStack = new StackPanel();
+                    TextBlock progTitle = new TextBlock();
+                    progTitle.Text = "Trocando binário de " + amb.NomeIni;
+                    progTitle.Foreground = UiTheme.TextPrimary;
+                    progTitle.FontSize = 15;
+                    progTitle.FontWeight = FontWeights.Bold;
+                    progTitle.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progTitle);
+
+                    TextBlock progStep = new TextBlock();
+                    progStep.Text = "Etapa 1/5: Derrubando AppServer...";
+                    progStep.Foreground = UiTheme.AccentLightBlue;
+                    progStep.FontSize = 12.5;
+                    progStep.TextWrapping = TextWrapping.Wrap;
+                    progStep.Margin = new Thickness(0, 0, 0, 10);
+                    progStack.Children.Add(progStep);
+
+                    ProgressBar progBar = new ProgressBar();
+                    progBar.Height = 8;
+                    progBar.IsIndeterminate = true;
+                    progBar.Foreground = UiTheme.AccentLightBlue;
+                    progStack.Children.Add(progBar);
+
+                    progOuter.Child = progStack;
+                    progDlg.Content = progOuter;
+
+                    Action<string> setStep = delegate(string msg)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate { progStep.Text = msg; }));
+                    };
+
+                    bool fetchUser = _showProcessUser;
+                    bool opSuccess = false;
+                    string opError = null;
+                    string finalBackupDir = null;
+                    List<string> restoredItems = new List<string>();
+
+                    progDlg.Loaded += delegate
+                    {
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            string movedOldDir = null;
+                            try
+                            {
+                                // Etapa C: Derrubar o AppServer
+                                setStep("Etapa 1/5: Derrubando serviço/processo do AppServer...");
+                                PararPorPidOuServico(amb);
+                                Thread.Sleep(1200);
+                                if (ColetarPidsAmbiente(amb).Count > 0)
+                                {
+                                    PararPorPidOuServico(amb);
+                                    Thread.Sleep(1000);
+                                }
+
+                                // Etapa D: Renomear pasta atual para .old (ou .old1, .old2, ...)
+                                setStep("Etapa 2/5: Renomeando pasta atual para backup (.old)...");
+                                string backupDir = Path.Combine(parentDir, dirBaseName + ".old");
+                                if (Directory.Exists(backupDir))
+                                {
+                                    int idx = 1;
+                                    while (Directory.Exists(Path.Combine(parentDir, dirBaseName + ".old" + idx)))
+                                        idx++;
+                                    backupDir = Path.Combine(parentDir, dirBaseName + ".old" + idx);
+                                }
+
+                                Exception moveEx = null;
+                                bool moved = false;
+                                for (int attempt = 0; attempt < 6; attempt++)
+                                {
+                                    try
+                                    {
+                                        Directory.Move(originalDir, backupDir);
+                                        moved = true;
+                                        break;
+                                    }
+                                    catch (Exception exMove)
+                                    {
+                                        moveEx = exMove;
+                                        Thread.Sleep(700);
+                                    }
+                                }
+
+                                if (!moved)
+                                    throw new IOException("Não foi possível renomear a pasta atual do AppServer (" + originalDir + "). Verifique se algum arquivo/terminal ainda está aberto na pasta.", moveEx);
+
+                                // Lembra exatamente a pasta anterior que acabou de ser removida/renomeada
+                                movedOldDir = backupDir;
+                                finalBackupDir = backupDir;
+
+                                // Etapa E: Copiar novo binário para o local original (sem .old)
+                                setStep("Etapa 3/5: Copiando novo binário para " + originalDir + "...");
+                                CopiarDiretorioRecursivo(sourceBinDir, originalDir, true);
+
+                                // Etapa F: Restaurar webapp.dll, pasta logs e appserver.ini da pasta imediatamente anterior, sobrescrevendo
+                                setStep("Etapa 4/5: Restaurando appserver.ini, webapp.dll e pasta logs da versão anterior...");
+
+                                string oldIni = Path.Combine(movedOldDir, "appserver.ini");
+                                if (File.Exists(oldIni))
+                                {
+                                    File.Copy(oldIni, Path.Combine(originalDir, "appserver.ini"), true);
+                                    restoredItems.Add("appserver.ini");
+                                }
+
+                                string oldWebAppRoot = Path.Combine(movedOldDir, "webapp.dll");
+                                if (File.Exists(oldWebAppRoot))
+                                {
+                                    File.Copy(oldWebAppRoot, Path.Combine(originalDir, "webapp.dll"), true);
+                                    restoredItems.Add("webapp.dll");
+                                }
+
+                                string oldWebAppSub = Path.Combine(movedOldDir, "webapp", "webapp.dll");
+                                if (File.Exists(oldWebAppSub))
+                                {
+                                    string newWebAppSubDir = Path.Combine(originalDir, "webapp");
+                                    if (!Directory.Exists(newWebAppSubDir))
+                                        Directory.CreateDirectory(newWebAppSubDir);
+                                    File.Copy(oldWebAppSub, Path.Combine(newWebAppSubDir, "webapp.dll"), true);
+                                    if (!restoredItems.Contains("webapp.dll"))
+                                        restoredItems.Add("webapp\\webapp.dll");
+                                }
+
+                                string oldLogsDir = Path.Combine(movedOldDir, "logs");
+                                if (Directory.Exists(oldLogsDir))
+                                {
+                                    CopiarDiretorioRecursivo(oldLogsDir, Path.Combine(originalDir, "logs"), true);
+                                    restoredItems.Add("pasta logs");
+                                }
+
+                                // Etapa G: Criar arquivo txt atualizado_binario_por_totvs_hub
+                                setStep("Etapa 5/5: Gravando registro atualizado_binario_por_totvs_hub.txt...");
+                                string markerPath = Path.Combine(originalDir, "atualizado_binario_por_totvs_hub.txt");
+                                StringBuilder markerSb = new StringBuilder();
+                                markerSb.AppendLine("Binário atualizado automaticamente pelo TOTVSHub");
+                                markerSb.AppendLine("Data/Hora: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"));
+                                markerSb.AppendLine("Ambiente: " + amb.NomeIni);
+                                markerSb.AppendLine("Origem do novo binário: " + sourceBinDir);
+                                markerSb.AppendLine("Backup da pasta anterior: " + movedOldDir);
+                                markerSb.AppendLine("Arquivos preservados: " + (restoredItems.Count > 0 ? string.Join(", ", restoredItems.ToArray()) : "nenhum encontrado na pasta anterior"));
+                                File.WriteAllText(markerPath, markerSb.ToString(), Encoding.UTF8);
+
+                                opSuccess = true;
+                            }
+                            catch (Exception ex)
+                            {
+                                opError = ex.Message;
+
+                                // Rollback seguro se a pasta original já foi movida mas falhou durante a cópia
+                                if (!string.IsNullOrEmpty(movedOldDir) && Directory.Exists(movedOldDir))
+                                {
+                                    try
+                                    {
+                                        if (Directory.Exists(originalDir))
+                                            Directory.Delete(originalDir, true);
+                                        Directory.Move(movedOldDir, originalDir);
+                                        opError += "\n\nRollback automático realizado: a pasta anterior foi restaurada intacta.";
+                                    }
+                                    catch { }
+                                }
+                            }
+                            finally
+                            {
+                                Dispatcher.BeginInvoke(new Action(delegate
+                                {
+                                    try { progDlg.Close(); } catch { }
+                                }));
+                            }
+                        });
+                    };
+
+                    progDlg.ShowDialog();
+
+                    if (opSuccess)
+                    {
+                        amb.State = EnvRunState.Stopped;
+                        amb.Pid = 0;
+                        amb.ProcessUser = null;
+                        _envsNeedingRestart.Remove(amb.AppDir);
+                        try
+                        {
+                            if (File.Exists(amb.IniPath))
+                                AtualizarDadosIniAmbiente(amb);
+                        }
+                        catch { }
+                        SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
+                        RecalcularAlertas();
+                        RenderizarCards();
+
+                        string preservedTxt = restoredItems.Count > 0
+                            ? string.Join(", ", restoredItems.ToArray())
+                            : "nenhum dos arquivos opcionais existia na pasta anterior";
+
+                        StyledDialog.Info(
+                            this,
+                            "Binário Atualizado com Sucesso",
+                            string.Format("O binário de '{0}' foi atualizado com sucesso!", amb.NomeIni),
+                            string.Format(
+                                "• Backup anterior: {0}\n• Nova pasta ativa: {1}\n• Restaurados: {2}\n• Registro criado: atualizado_binario_por_totvs_hub.txt",
+                                finalBackupDir, originalDir, preservedTxt));
+                    }
+                    else
+                    {
+                        SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
+                        AtualizarResumoEVisualCards();
+                        StyledDialog.Info(
+                            this,
+                            "Falha ao Trocar Binário",
+                            "Ocorreu um erro durante a atualização do binário:",
+                            opError ?? "Erro desconhecido.");
+                    }
+                }
         private void CopiarDadosCardParaClipboard(AmbienteInfo amb)
                 {
                     try

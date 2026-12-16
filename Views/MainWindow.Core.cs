@@ -44,6 +44,9 @@ namespace TOTVSHub
         private readonly string _customLinksPrefPath;
         private readonly string _driveUrlPrefPath;
         private readonly string _protheusModePrefPath;
+        private readonly string _customLogsPrefPath;
+        private readonly string _lastBinaryDirPrefPath;
+        private readonly string _tcpRuleFlagPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> _envsNeedingRestart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -132,6 +135,9 @@ namespace TOTVSHub
             _customLinksPrefPath = Path.Combine(_appDataDir, "custom_links.txt");
             _driveUrlPrefPath = Path.Combine(_appDataDir, "drive_url.txt");
             _protheusModePrefPath = Path.Combine(_appDataDir, "protheus_mode_pref.txt");
+            _customLogsPrefPath = Path.Combine(_appDataDir, "custom_logs.txt");
+            _lastBinaryDirPrefPath = Path.Combine(_appDataDir, "last_binary_dir.txt");
+            _tcpRuleFlagPath = Path.Combine(_appDataDir, "tcp_rule_v1.flag");
 
             IniciarListenerSobrescrita();
             CarregarPreferenciasAppData();
@@ -258,6 +264,7 @@ namespace TOTVSHub
         {
             return new List<ConflictRule>
             {
+                new ConflictRule("TCP", "Port"),
                 new ConflictRule("HTTPREST", "Port"),
                 new ConflictRule("WEBAPP", "Port"),
                 new ConflictRule("<ambiente>", "SpecialKey"),
@@ -518,6 +525,19 @@ namespace TOTVSHub
             {
                 _conflictRules = ObterRegrasPadrao();
                 SalvarRegrasAppData();
+            }
+
+            if (!File.Exists(_tcpRuleFlagPath))
+            {
+                bool hasTcpRule = _conflictRules.Any(r =>
+                    string.Equals(r.SectionPattern, "TCP", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.KeyName, "Port", StringComparison.OrdinalIgnoreCase));
+                if (!hasTcpRule)
+                {
+                    _conflictRules.Insert(0, new ConflictRule("TCP", "Port"));
+                    SalvarRegrasAppData();
+                }
+                try { File.WriteAllText(_tcpRuleFlagPath, "1", Encoding.UTF8); } catch { }
             }
 
             _customLinks.Clear();
