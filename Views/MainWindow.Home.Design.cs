@@ -977,7 +977,7 @@ namespace TOTVSHub
                     
                     StackPanel accessButtonsStack = new StackPanel();
                     accessButtonsStack.Orientation = Orientation.Vertical;
-                    accessButtonsStack.VerticalAlignment = VerticalAlignment.Center;
+                    accessButtonsStack.VerticalAlignment = VerticalAlignment.Top;
                     accessButtonsStack.Margin = new Thickness(0, 0, 10, 0);
         
                     
@@ -1053,7 +1053,7 @@ namespace TOTVSHub
                     
                     StackPanel powerDotsStack = new StackPanel();
                     powerDotsStack.Orientation = Orientation.Vertical;
-                    powerDotsStack.VerticalAlignment = VerticalAlignment.Center;
+                    powerDotsStack.VerticalAlignment = VerticalAlignment.Top;
                     powerDotsStack.HorizontalAlignment = HorizontalAlignment.Right;
         
                     Button btnDots = UiTheme.CreateFramelessIconButton(

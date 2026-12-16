@@ -43,9 +43,11 @@ namespace TOTVSHub
         private readonly string _rulesPrefPath;
         private readonly string _customLinksPrefPath;
         private readonly string _driveUrlPrefPath;
+        private readonly string _protheusModePrefPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _cardNotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, string> _protheusModePrefs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private List<ConflictRule> _conflictRules = new List<ConflictRule>();
         private List<CustomLinkButton> _customLinks = new List<CustomLinkButton>();
 
@@ -128,6 +130,7 @@ namespace TOTVSHub
             _rulesPrefPath = Path.Combine(_appDataDir, "alert_rules.txt");
             _customLinksPrefPath = Path.Combine(_appDataDir, "custom_links.txt");
             _driveUrlPrefPath = Path.Combine(_appDataDir, "drive_url.txt");
+            _protheusModePrefPath = Path.Combine(_appDataDir, "protheus_mode_pref.txt");
 
             IniciarListenerSobrescrita();
             CarregarPreferenciasAppData();
@@ -460,6 +463,21 @@ namespace TOTVSHub
             }
 
             _cardNotes.Clear();
+            _protheusModePrefs.Clear();
+            if (File.Exists(_protheusModePrefPath))
+            {
+                foreach (string line in File.ReadAllLines(_protheusModePrefPath, Encoding.UTF8))
+                {
+                    int sep = line.IndexOf('|');
+                    if (sep > 0)
+                    {
+                        string dir = line.Substring(0, sep).Trim();
+                        string mode = line.Substring(sep + 1).Trim().ToLowerInvariant();
+                        if (!string.IsNullOrEmpty(dir) && (mode == "tcp" || mode == "webapp"))
+                            _protheusModePrefs[dir] = mode;
+                    }
+                }
+            }
             if (File.Exists(_notesFilePath))
             {
                 foreach (string line in File.ReadAllLines(_notesFilePath, Encoding.UTF8))
@@ -538,6 +556,39 @@ namespace TOTVSHub
                     }
                 }
                 File.WriteAllLines(_notesFilePath, lines.ToArray(), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private string ObterPreferenciaModoProtheus(AmbienteInfo amb)
+        {
+            if (amb != null && !string.IsNullOrEmpty(amb.AppDir))
+            {
+                string saved;
+                if (_protheusModePrefs.TryGetValue(amb.AppDir, out saved) &&
+                    (string.Equals(saved, "webapp", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(saved, "tcp", StringComparison.OrdinalIgnoreCase)))
+                {
+                    return saved.ToLowerInvariant();
+                }
+            }
+            return "tcp";
+        }
+
+        private void SalvarPreferenciaModoProtheus(AmbienteInfo amb, string mode)
+        {
+            if (amb == null || string.IsNullOrEmpty(amb.AppDir)) return;
+            string cleanMode = string.Equals(mode, "webapp", StringComparison.OrdinalIgnoreCase) ? "webapp" : "tcp";
+            _protheusModePrefs[amb.AppDir] = cleanMode;
+            try
+            {
+                List<string> outLines = new List<string>();
+                foreach (KeyValuePair<string, string> kv in _protheusModePrefs)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+                        outLines.Add(kv.Key + "|" + kv.Value.Trim().ToLowerInvariant());
+                }
+                File.WriteAllLines(_protheusModePrefPath, outLines.ToArray(), Encoding.UTF8);
             }
             catch { }
         }

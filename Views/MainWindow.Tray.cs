@@ -219,23 +219,77 @@ namespace TOTVSHub
             catch { }
         }
 
-        private void IniciarProtheusAmbiente(AmbienteInfo amb)
+        private void IniciarProtheusComModo(AmbienteInfo amb, string mode)
         {
             if (amb == null) return;
-            if (amb.State == EnvRunState.Active || amb.State == EnvRunState.Initializing)
+
+            bool useWebApp = string.Equals(mode, "webapp", StringComparison.OrdinalIgnoreCase);
+            SalvarPreferenciaModoProtheus(amb, useWebApp ? "webapp" : "tcp");
+
+            string targetPort = useWebApp ? amb.WebAppPort : amb.TcpPort;
+            if (string.IsNullOrEmpty(targetPort))
             {
-                if (!string.IsNullOrEmpty(amb.WebAppPort))
-                    AbrirNavegador(amb);
+                if (amb.State != EnvRunState.Active && amb.State != EnvRunState.Initializing)
+                    IniciarAmbienteAsync(amb, null);
                 return;
             }
 
-            if (!string.IsNullOrEmpty(amb.WebAppPort))
+            string url = string.Format("http://localhost:{0}", targetPort);
+            if (amb.State == EnvRunState.Active)
             {
-                string url = string.Format("http://localhost:{0}", amb.WebAppPort);
+                AbrirUrlNoNavegador(url, 0);
+            }
+            else if (amb.State == EnvRunState.Initializing)
+            {
+                AbrirUrlNoNavegador(url, _browserDelaySeconds);
+            }
+            else
+            {
                 int delay = _browserDelaySeconds;
                 IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
             }
+        }
+
+        private void IniciarProtheusAmbiente(AmbienteInfo amb)
+        {
+            if (amb == null) return;
+
+            string prefMode = ObterPreferenciaModoProtheus(amb);
+            if (string.Equals(prefMode, "webapp", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrEmpty(amb.WebAppPort))
+                {
+                    IniciarProtheusComModo(amb, "webapp");
+                    return;
+                }
+                if (!string.IsNullOrEmpty(amb.TcpPort))
+                {
+                    IniciarProtheusComModo(amb, "tcp");
+                    return;
+                }
+            }
             else
+            {
+                if (!string.IsNullOrEmpty(amb.TcpPort))
+                {
+                    IniciarProtheusComModo(amb, "tcp");
+                    return;
+                }
+                if (!string.IsNullOrEmpty(amb.WebAppPort))
+                {
+                    IniciarProtheusComModo(amb, "webapp");
+                    return;
+                }
+            }
+
+            if (amb.State == EnvRunState.Active)
+            {
+                if (!string.IsNullOrEmpty(amb.RestPort))
+                    AbrirRestNavegador(amb);
+                else
+                    RestaurarJanelaPrincipal();
+            }
+            else if (amb.State != EnvRunState.Initializing)
             {
                 IniciarAmbienteAsync(amb, null);
             }
@@ -279,29 +333,32 @@ namespace TOTVSHub
                     }
 
                     AmbienteInfo captured = listaAmbientes[i];
+                    string prefMode = ObterPreferenciaModoProtheus(captured);
 
                     if (captured.State == EnvRunState.Active)
                     {
-                        string portDisplay = !string.IsNullOrEmpty(captured.WebAppPort)
-                            ? " (:" + captured.WebAppPort + ")"
+                        string preferredPort = string.Equals(prefMode, "webapp", StringComparison.OrdinalIgnoreCase)
+                            ? (!string.IsNullOrEmpty(captured.WebAppPort) ? captured.WebAppPort : captured.TcpPort)
+                            : (!string.IsNullOrEmpty(captured.TcpPort) ? captured.TcpPort : captured.WebAppPort);
+
+                        string portDisplay = !string.IsNullOrEmpty(preferredPort)
+                            ? " (:" + preferredPort + ")"
                             : (!string.IsNullOrEmpty(captured.RestPort) ? " (:" + captured.RestPort + ")" : "");
 
                         var envItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("🟢 {0}{1}", captured.NomeIni, portDisplay));
                         envItem.Font = new System.Drawing.Font(_trayMenu.Font, System.Drawing.FontStyle.Bold);
                         envItem.ForeColor = Color.FromArgb(74, 222, 128);
-                        envItem.ToolTipText = "Clique para abrir o Protheus";
-                        envItem.Click += delegate
-                        {
-                            if (!string.IsNullOrEmpty(captured.WebAppPort))
-                                AbrirNavegador(captured);
-                            else if (!string.IsNullOrEmpty(captured.TcpPort))
-                                AbrirTcpNavegador(captured);
-                            else if (!string.IsNullOrEmpty(captured.RestPort))
-                                AbrirRestNavegador(captured);
-                            else
-                                RestaurarJanelaPrincipal();
-                        };
+                        envItem.ToolTipText = string.Format("Clique para abrir o Protheus ({0})", prefMode);
+                        envItem.Click += delegate { IniciarProtheusAmbiente(captured); };
                         _trayMenu.Items.Add(envItem);
+
+                        if (!string.IsNullOrEmpty(captured.WebAppPort))
+                        {
+                            var webappItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (webapp) (:{0})", captured.WebAppPort));
+                            webappItem.ForeColor = Color.FromArgb(56, 189, 248);
+                            webappItem.Click += delegate { AbrirNavegador(captured); };
+                            _trayMenu.Items.Add(webappItem);
+                        }
 
                         if (!string.IsNullOrEmpty(captured.TcpPort))
                         {
@@ -311,7 +368,7 @@ namespace TOTVSHub
                             _trayMenu.Items.Add(tcpItem);
                         }
 
-                        if (!string.IsNullOrEmpty(captured.RestPort) && !string.IsNullOrEmpty(captured.WebAppPort))
+                        if (!string.IsNullOrEmpty(captured.RestPort))
                         {
                             var restItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    REST (:{0}/rest)", captured.RestPort));
                             restItem.ForeColor = Color.FromArgb(56, 189, 248);
@@ -345,23 +402,38 @@ namespace TOTVSHub
                         var envItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("⚪ {0}", captured.NomeIni));
                         envItem.Font = new System.Drawing.Font(_trayMenu.Font, System.Drawing.FontStyle.Regular);
                         envItem.ForeColor = Color.FromArgb(148, 163, 184);
-                        envItem.ToolTipText = "Clique para iniciar o Protheus";
-                        envItem.Click += delegate
-                        {
-                            IniciarProtheusAmbiente(captured);
-                        };
+                        envItem.ToolTipText = string.Format("Clique para iniciar o Protheus ({0})", prefMode);
+                        envItem.Click += delegate { IniciarProtheusAmbiente(captured); };
                         _trayMenu.Items.Add(envItem);
 
-                        string startLabel = !string.IsNullOrEmpty(captured.WebAppPort)
-                            ? "    Iniciar Protheus"
-                            : string.Format("    Iniciar {0}", captured.NomeIni);
-                        var startItem = new System.Windows.Forms.ToolStripMenuItem(startLabel);
-                        startItem.ForeColor = Color.FromArgb(74, 222, 128);
-                        startItem.Click += delegate
+                        bool hasWebApp = !string.IsNullOrEmpty(captured.WebAppPort);
+                        bool hasTcp = !string.IsNullOrEmpty(captured.TcpPort);
+
+                        var startWebItem = new System.Windows.Forms.ToolStripMenuItem("    Iniciar Protheus (webapp)");
+                        startWebItem.ForeColor = Color.FromArgb(74, 222, 128);
+                        startWebItem.Enabled = hasWebApp;
+                        startWebItem.ToolTipText = hasWebApp
+                            ? string.Format("Iniciar e abrir http://localhost:{0}", captured.WebAppPort)
+                            : "Porta WEBAPP não configurada no appserver.ini";
+                        startWebItem.Click += delegate { IniciarProtheusComModo(captured, "webapp"); };
+                        _trayMenu.Items.Add(startWebItem);
+
+                        var startTcpItem = new System.Windows.Forms.ToolStripMenuItem("    Iniciar Protheus (tcp)");
+                        startTcpItem.ForeColor = Color.FromArgb(74, 222, 128);
+                        startTcpItem.Enabled = hasTcp;
+                        startTcpItem.ToolTipText = hasTcp
+                            ? string.Format("Iniciar e abrir http://localhost:{0}", captured.TcpPort)
+                            : "Porta TCP não configurada no appserver.ini";
+                        startTcpItem.Click += delegate { IniciarProtheusComModo(captured, "tcp"); };
+                        _trayMenu.Items.Add(startTcpItem);
+
+                        if (!hasWebApp && !hasTcp)
                         {
-                            IniciarProtheusAmbiente(captured);
-                        };
-                        _trayMenu.Items.Add(startItem);
+                            var startRawItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Iniciar {0}", captured.NomeIni));
+                            startRawItem.ForeColor = Color.FromArgb(74, 222, 128);
+                            startRawItem.Click += delegate { IniciarAmbienteAsync(captured, null); };
+                            _trayMenu.Items.Add(startRawItem);
+                        }
                     }
                 }
             }
