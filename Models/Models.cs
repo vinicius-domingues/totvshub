@@ -88,6 +88,7 @@ namespace TOTVSHub
         public Button BtnRestart { get; set; }
         public Button BtnStop { get; set; }
         public Button BtnWeb { get; set; }
+        public Button BtnTcp { get; set; }
         public Button BtnRest { get; set; }
         public Button BtnWebServices { get; set; }
         public List<Button> CustomButtons { get; set; }

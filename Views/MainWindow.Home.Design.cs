@@ -981,7 +981,7 @@ namespace TOTVSHub
                     accessButtonsStack.Margin = new Thickness(0, 0, 10, 0);
         
                     
-                    Button btnWeb = UiTheme.CreateWebLinkButton("Protheus", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    Button btnWeb = UiTheme.CreateWebLinkButton("Protheus (webapp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnWeb.ToolTip = !string.IsNullOrEmpty(amb.WebAppPort)
                         ? string.Format("Abrir http://localhost:{0}", amb.WebAppPort)
                         : "Porta WEBAPP não configurada no appserver.ini";
@@ -990,6 +990,16 @@ namespace TOTVSHub
                     btnWeb.Click += delegate { AbrirNavegador(amb); };
                     amb.BtnWeb = btnWeb;
                     accessButtonsStack.Children.Add(btnWeb);
+
+                    Button btnTcp = UiTheme.CreateWebLinkButton("Protheus (tcp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnTcp.ToolTip = !string.IsNullOrEmpty(amb.TcpPort)
+                        ? string.Format("Abrir http://localhost:{0}", amb.TcpPort)
+                        : "Porta TCP não configurada no appserver.ini";
+                    if (string.IsNullOrEmpty(amb.TcpPort))
+                        btnTcp.Opacity = 0.50;
+                    btnTcp.Click += delegate { AbrirTcpNavegador(amb); };
+                    amb.BtnTcp = btnTcp;
+                    accessButtonsStack.Children.Add(btnTcp);
         
                     
                     if (!string.IsNullOrEmpty(amb.RestPort))

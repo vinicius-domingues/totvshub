@@ -261,7 +261,7 @@ namespace TOTVSHub
             exColName.Children.Add(lblExNameTitle);
 
             TextBox txtExLabel = CreateTextSettingBox("Nome");
-            txtExLabel.Text = "Protheus";
+            txtExLabel.Text = "Protheus (webapp)";
             txtExLabel.IsReadOnly = true;
             txtExLabel.Opacity = 0.75;
             exColName.Children.Add(txtExLabel);
@@ -323,7 +323,7 @@ namespace TOTVSHub
             lblExCardHint.Margin = new Thickness(0, 0, 10, 0);
             exBtnPreviewRow.Children.Add(lblExCardHint);
 
-            Button exBtnPreview = UiTheme.CreateWebLinkButton("Protheus", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            Button exBtnPreview = UiTheme.CreateWebLinkButton("Protheus (webapp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
             exBtnPreview.ToolTip = "Prévia visual de como o botão do Protheus aparece no card";
             exBtnPreviewRow.Children.Add(exBtnPreview);
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.ServiceProcess;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -79,6 +80,10 @@ namespace TOTVSHub
                                 else if (string.Equals(secName, "WEBAPP", StringComparison.OrdinalIgnoreCase))
                                 {
                                     val = amb.WebAppPort;
+                                }
+                                else if (string.Equals(secName, "TCP", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    val = amb.TcpPort;
                                 }
                             }
                         }
@@ -160,6 +165,26 @@ namespace TOTVSHub
                     }
                 }
 
+        private void AbrirTcpNavegador(AmbienteInfo amb)
+                {
+                    if (string.IsNullOrEmpty(amb.TcpPort))
+                    {
+                        StyledDialog.Info(this, "Porta TCP Ausente", "Este ambiente não possui porta configurada na seção [TCP].", amb.IniPath);
+                        return;
+                    }
+        
+                    string url = string.Format("http://localhost:{0}", amb.TcpPort);
+                    if (amb.State != EnvRunState.Active)
+                    {
+                        int delay = _browserDelaySeconds;
+                        IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(url, delay); });
+                    }
+                    else
+                    {
+                        AbrirUrlNoNavegador(url, 0);
+                    }
+                }
+
         private void AbrirRestNavegador(AmbienteInfo amb)
                 {
                     if (string.IsNullOrEmpty(amb.RestPort))
@@ -224,10 +249,199 @@ namespace TOTVSHub
                     }
                 }
 
-        private void IniciarPorLinhaDeComandoOuServico(AmbienteInfo amb)
+        private static void ExecutarComandoSilencioso(string fileName, string args, int timeoutMs = 4000)
+                {
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = fileName;
+                        psi.Arguments = args;
+                        psi.CreateNoWindow = true;
+                        psi.UseShellExecute = false;
+                        psi.WindowStyle = ProcessWindowStyle.Hidden;
+                        using (Process p = Process.Start(psi))
+                        {
+                            if (p != null)
+                                p.WaitForExit(timeoutMs);
+                        }
+                    }
+                    catch { }
+                }
+
+        private static bool LnkExigeElevacao(string lnkPath)
+                {
+                    try
+                    {
+                        using (FileStream fs = new FileStream(lnkPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        {
+                            byte[] header = new byte[24];
+                            if (fs.Read(header, 0, 24) == 24)
+                            {
+                                uint headerSize = BitConverter.ToUInt32(header, 0);
+                                uint linkFlags = BitConverter.ToUInt32(header, 20);
+                                if (headerSize == 0x4C && (linkFlags & 0x2000) != 0)
+                                    return true;
+                            }
+                        }
+                    }
+                    catch { }
+                    return false;
+                }
+
+        private static void EncerrarPidComForca(int pid)
+                {
+                    if (pid <= 0) return;
+
+                    bool killed = false;
+                    try
+                    {
+                        using (Process p = Process.GetProcessById(pid))
+                        {
+                            if (p.HasExited)
+                            {
+                                killed = true;
+                            }
+                            else
+                            {
+                                p.Kill();
+                                killed = p.WaitForExit(3000);
+                            }
+                        }
+                    }
+                    catch (ArgumentException)
+                    {
+                        killed = true;
+                    }
+                    catch { }
+
+                    if (!killed)
+                    {
+                        ExecutarComandoSilencioso("taskkill.exe", string.Format("/F /T /PID {0}", pid), 4000);
+                    }
+                }
+
+        private HashSet<int> ColetarPidsAmbiente(AmbienteInfo amb)
+                {
+                    HashSet<int> pids = new HashSet<int>();
+                    if (amb == null) return pids;
+
+                    if (amb.Pid > 0)
+                        pids.Add(amb.Pid);
+
+                    string targetExeNorm = !string.IsNullOrEmpty(amb.ExePath) ? NormalizePath(amb.ExePath) : "";
+
+                    if (!string.IsNullOrEmpty(amb.ServiceName))
+                    {
+                        try
+                        {
+                            string safeSvc = amb.ServiceName.Replace("\\", "\\\\").Replace("'", "\\'");
+                            using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                                string.Format("SELECT ProcessId FROM Win32_Service WHERE Name = '{0}'", safeSvc)))
+                            {
+                                foreach (ManagementObject o in s.Get())
+                                {
+                                    if (o["ProcessId"] != null)
+                                    {
+                                        int svcPid = Convert.ToInt32(o["ProcessId"]);
+                                        if (svcPid > 0) pids.Add(svcPid);
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (!string.IsNullOrEmpty(targetExeNorm))
+                    {
+                        try
+                        {
+                            foreach (Process p in Process.GetProcesses())
+                            {
+                                try
+                                {
+                                    if (p.ProcessName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
+                                    {
+                                        string pPath = NativeWin32.GetProcessImagePathSafe(p.Id);
+                                        if (string.IsNullOrEmpty(pPath))
+                                        {
+                                            try { pPath = p.MainModule.FileName; } catch { }
+                                        }
+                                        if (!string.IsNullOrEmpty(pPath) &&
+                                            string.Equals(NormalizePath(pPath), targetExeNorm, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            pids.Add(p.Id);
+                                        }
+                                    }
+                                }
+                                catch { }
+                                finally
+                                {
+                                    p.Dispose();
+                                }
+                            }
+                        }
+                        catch { }
+
+                        try
+                        {
+                            using (ManagementObjectSearcher procSearcher = new ManagementObjectSearcher(
+                                "SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name LIKE 'appserver%.exe'"))
+                            {
+                                foreach (ManagementObject obj in procSearcher.Get())
+                                {
+                                    object pathObj = obj["ExecutablePath"];
+                                    object pidObj = obj["ProcessId"];
+                                    if (pathObj != null && pidObj != null)
+                                    {
+                                        string exeNorm = NormalizePath(pathObj.ToString());
+                                        if (string.Equals(exeNorm, targetExeNorm, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            int wmiPid = Convert.ToInt32(pidObj);
+                                            if (wmiPid > 0) pids.Add(wmiPid);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    string[] portsToCheck = new string[] { amb.TcpPort, amb.WebAppPort, amb.RestPort };
+                    foreach (string portStr in portsToCheck)
+                    {
+                        int portNum;
+                        if (int.TryParse(portStr, out portNum) && portNum > 0)
+                        {
+                            int portPid = NativeWin32.GetProcessIdByTcpPort(portNum);
+                            if (portPid > 0 && !pids.Contains(portPid))
+                            {
+                                try
+                                {
+                                    using (Process pp = Process.GetProcessById(portPid))
+                                    {
+                                        if (pp.ProcessName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
+                                        {
+                                            string pPath = NativeWin32.GetProcessImagePathSafe(portPid);
+                                            if (string.IsNullOrEmpty(pPath) || string.IsNullOrEmpty(targetExeNorm) ||
+                                                string.Equals(NormalizePath(pPath), targetExeNorm, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                pids.Add(portPid);
+                                            }
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+
+                    return pids;
+                }
+
+        private void IniciarPorLinhaDeComandoOuServico(AmbienteInfo amb, bool preferService = true)
                 {
                     bool startedService = false;
-                    if (amb.IsServiceRegistered && !string.IsNullOrEmpty(amb.ServiceName))
+                    if (preferService && amb.IsServiceRegistered && !string.IsNullOrEmpty(amb.ServiceName))
                     {
                         try
                         {
@@ -239,7 +453,7 @@ namespace TOTVSHub
                                     sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8));
                                     startedService = true;
                                 }
-                                else if (sc.Status == ServiceControllerStatus.Running)
+                                else if (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending)
                                 {
                                     startedService = true;
                                 }
@@ -247,8 +461,7 @@ namespace TOTVSHub
                         }
                         catch { }
                     }
-        
-                    
+
                     string shortcutPath = null;
                     if (!startedService && Directory.Exists(amb.AppDir))
                     {
@@ -257,10 +470,12 @@ namespace TOTVSHub
                             string[] lnkFiles = Directory.GetFiles(amb.AppDir, "*.lnk", SearchOption.TopDirectoryOnly);
                             shortcutPath = lnkFiles.FirstOrDefault(f => Path.GetFileName(f).IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
                                         ?? lnkFiles.FirstOrDefault();
+                            if (!string.IsNullOrEmpty(shortcutPath) && LnkExigeElevacao(shortcutPath))
+                                shortcutPath = null;
                         }
                         catch { }
                     }
-        
+
                     if (!startedService && !string.IsNullOrEmpty(shortcutPath) && File.Exists(shortcutPath))
                     {
                         try
@@ -269,13 +484,16 @@ namespace TOTVSHub
                             psiLnk.FileName = shortcutPath;
                             psiLnk.WorkingDirectory = amb.AppDir;
                             psiLnk.UseShellExecute = true;
-                            Process.Start(psiLnk);
+                            Process startedLnk = Process.Start(psiLnk);
+                            if (startedLnk != null)
+                            {
+                                try { amb.Pid = startedLnk.Id; } catch { }
+                            }
                             return;
                         }
                         catch { }
                     }
-        
-                    
+
                     if (!startedService && File.Exists(amb.ExePath))
                     {
                         try
@@ -285,22 +503,11 @@ namespace TOTVSHub
                             psi.Arguments = "-console";
                             psi.WorkingDirectory = amb.AppDir;
                             psi.UseShellExecute = true;
-                            psi.Verb = "runas";
-                            Process.Start(psi);
-                        }
-                        catch (System.ComponentModel.Win32Exception)
-                        {
-                            
-                            try
+                            Process started = Process.Start(psi);
+                            if (started != null)
                             {
-                                ProcessStartInfo fallback = new ProcessStartInfo();
-                                fallback.FileName = amb.ExePath;
-                                fallback.Arguments = "-console";
-                                fallback.WorkingDirectory = amb.AppDir;
-                                fallback.UseShellExecute = true;
-                                Process.Start(fallback);
+                                try { amb.Pid = started.Id; } catch { }
                             }
-                            catch { }
                         }
                         catch { }
                     }
@@ -308,36 +515,85 @@ namespace TOTVSHub
 
         private void PararPorPidOuServico(AmbienteInfo amb)
                 {
-                    if (amb.RunningAsService && !string.IsNullOrEmpty(amb.ServiceName))
+                    HashSet<int> pidsToKill = ColetarPidsAmbiente(amb);
+
+                    if (!string.IsNullOrEmpty(amb.ServiceName))
                     {
+                        bool serviceStopped = false;
                         try
                         {
                             using (ServiceController sc = new ServiceController(amb.ServiceName))
                             {
-                                if (sc.Status != ServiceControllerStatus.Stopped && sc.Status != ServiceControllerStatus.StopPending)
+                                if (sc.Status == ServiceControllerStatus.Stopped)
                                 {
-                                    sc.Stop();
-                                    sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(8));
+                                    serviceStopped = true;
+                                }
+                                else
+                                {
+                                    if (sc.Status != ServiceControllerStatus.StopPending)
+                                    {
+                                        sc.Stop();
+                                    }
+                                    sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(6));
+                                    serviceStopped = true;
                                 }
                             }
                         }
                         catch { }
-                    }
-        
-                    if (amb.Pid > 0)
-                    {
-                        try
+
+                        if (!serviceStopped)
                         {
-                            using (Process p = Process.GetProcessById(amb.Pid))
+                            ExecutarComandoSilencioso("net.exe", string.Format("stop \"{0}\" /y", amb.ServiceName), 5000);
+                            ExecutarComandoSilencioso("sc.exe", string.Format("stop \"{0}\"", amb.ServiceName), 4000);
+                        }
+                    }
+
+                    foreach (int pid in ColetarPidsAmbiente(amb))
+                        pidsToKill.Add(pid);
+
+                    foreach (int pid in pidsToKill)
+                    {
+                        EncerrarPidComForca(pid);
+                    }
+
+                    int waited = 0;
+                    while (waited < 5000)
+                    {
+                        bool anyAlive = false;
+                        foreach (int pid in pidsToKill)
+                        {
+                            try
                             {
-                                if (!p.HasExited)
+                                using (Process p = Process.GetProcessById(pid))
                                 {
-                                    p.Kill();
-                                    p.WaitForExit(4000);
+                                    if (!p.HasExited)
+                                    {
+                                        anyAlive = true;
+                                        break;
+                                    }
                                 }
                             }
+                            catch { }
                         }
-                        catch { }
+
+                        if (!anyAlive && !string.IsNullOrEmpty(amb.ServiceName))
+                        {
+                            try
+                            {
+                                using (ServiceController sc = new ServiceController(amb.ServiceName))
+                                {
+                                    if (sc.Status != ServiceControllerStatus.Stopped)
+                                        anyAlive = true;
+                                }
+                            }
+                            catch { }
+                        }
+
+                        if (!anyAlive)
+                            break;
+
+                        Thread.Sleep(250);
+                        waited += 250;
                     }
                 }
 
@@ -345,24 +601,24 @@ namespace TOTVSHub
                 {
                     if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
                         return;
-        
+
                     if (amb.State == EnvRunState.Active)
                     {
                         if (onStartedCallback != null)
                             onStartedCallback();
                         return;
                     }
-        
+
                     amb.State = EnvRunState.Initializing;
                     AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
-        
+
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         try
                         {
-                            IniciarPorLinhaDeComandoOuServico(amb);
-                            Thread.Sleep(1200);
+                            IniciarPorLinhaDeComandoOuServico(amb, amb.IsServiceRegistered);
+                            Thread.Sleep(1500);
                             SincronizarEstadoProcessosEServicos(_ambientes.ToList(), fetchUser);
                         }
                         finally
@@ -384,17 +640,17 @@ namespace TOTVSHub
                 {
                     if (amb.State == EnvRunState.Stopped || amb.State == EnvRunState.Stopping)
                         return;
-        
+
                     amb.State = EnvRunState.Stopping;
                     AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
-        
+
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         try
                         {
                             PararPorPidOuServico(amb);
-                            Thread.Sleep(900);
+                            Thread.Sleep(600);
                         }
                         finally
                         {
@@ -414,25 +670,28 @@ namespace TOTVSHub
                 {
                     if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
                         return;
-        
+
+                    bool wasService = amb.RunningAsService && !string.IsNullOrEmpty(amb.ServiceName);
                     amb.State = EnvRunState.Initializing;
                     AtualizarResumoEVisualCards();
                     bool fetchUser = _showProcessUser;
-        
+
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         try
                         {
                             PararPorPidOuServico(amb);
                             Thread.Sleep(1000);
-                            IniciarPorLinhaDeComandoOuServico(amb);
-                            Thread.Sleep(1200);
+                            IniciarPorLinhaDeComandoOuServico(amb, wasService);
+                            Thread.Sleep(1500);
+                            SincronizarEstadoProcessosEServicos(_ambientes.ToList(), fetchUser);
                         }
                         finally
                         {
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
-                                amb.State = EnvRunState.Stopped;
+                                if (amb.State == EnvRunState.Initializing)
+                                    amb.State = EnvRunState.Stopped;
                                 SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser);
                                 AtualizarResumoEVisualCards();
                             }));

@@ -16,7 +16,7 @@ namespace TOTVSHub
 {
     public static class UiTheme
     {
-        public const string AppVersion = "2.7.0";
+        public const string AppVersion = "2.7.1";
         public const string DefaultUpdateDriveUrl = "https://drive.google.com";
 
         // Tom azul unico padronizado para todos os botoes azuis e toggles
@@ -621,7 +621,7 @@ namespace TOTVSHub
             return arrow;
         }
 
-        public const double WebButtonWidth = 128;
+        public const double WebButtonWidth = 144;
 
         // Conteudo visual para botoes de links web: [Globo] [Label] ........ [↗]
         // Seta diagonal sempre alinhada a direita do botao; Globo e Label alinhados a esquerda

@@ -7,7 +7,7 @@ Write-Host '========================================================' -Foregroun
 $rootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $issPath = Join-Path $rootDir 'scripts\installer.iss'
-$version = '2.7.0'
+$version = '2.7.1'
 if (Test-Path $issPath) {
     $match = Select-String -Path $issPath -Pattern '#define MyAppVersion "([^"]+)"'
     if ($match -and $match.Matches.Groups.Count -gt 1) {
@@ -69,6 +69,16 @@ $lines += @(
 '---',
 '',
 "## 🚀 Novidades desta Versão (v$version)",
+'- **Inicialização de AppServer sem solicitação de usuário e senha (UAC)**:',
+'  - Removido o disparo forçado de elevação (`runas`) ao iniciar o `appserver.exe -console`, eliminando a exigência de credenciais de administrador especialmente na edição corporativa (`TOTVSHub_Corp.exe`).',
+'  - Verificação de atalhos `.lnk` com flag de elevação (`RunAsUser`) para evitar prompts inesperados de UAC.',
+'- **Dois botões de acesso rápido ao Protheus nos cards**:',
+'  - **`Protheus (webapp)`**: abre `http://localhost:<WEBAPP:PORT>`.',
+'  - **`Protheus (tcp)`**: abre `http://localhost:<TCP:PORT>` (também disponível no menu da bandeja do sistema).',
+'  - Largura dos botões de link ajustada para exibir ambos os rótulos por completo sem truncamento.',
+'- **Encerramento robusto de serviços e processos (AppServer e DBAccess)**:',
+'  - Restaurada e reforçada a estratégia de encerramento em camadas: `ServiceController.Stop`, fallback silencioso via `net stop` / `sc stop`, coleta completa de PIDs (por serviço, executável e portas TCP/WebApp/REST com suporte a `LISTENING`/`ESCUTANDO`), `Process.Kill()` e fallback `taskkill /F /T /PID`.',
+'  - Adicionada detecção automática do serviço Windows do DBAccess via WMI para parada e reinício confiáveis.',
 '- **Central de Monitoramento (Home) como Tela Inicial Padrão**:',
 '  - Novo layout 25-25-50: serviços ativos à esquerda, **Consumo Total consolidado** no centro (com gráficos donut/pizza de CPU e RAM, barras consolidadas e resumo de serviços) e **Visualizador de Logs em tempo real** à direita.',
 '  - Campo de busca nos logs com ícone de lupa e placeholder informativo (`Digite aqui o trecho do log para procurar...`).',

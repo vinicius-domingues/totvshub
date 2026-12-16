@@ -254,7 +254,7 @@ namespace TOTVSHub
                     {
                         string output = p.StandardOutput.ReadToEnd();
                         p.WaitForExit(1000);
-                        string pattern = @":(?<p>" + port + @")\s+.*?LISTENING\s+(?<pid>\d+)";
+                        string pattern = @":(?<p>" + port + @")\s+.*?(?:LISTENING|ESCUTANDO)\s+(?<pid>\d+)";
                         var m = System.Text.RegularExpressions.Regex.Match(output, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                         if (m.Success)
                         {

@@ -294,12 +294,22 @@ namespace TOTVSHub
                         {
                             if (!string.IsNullOrEmpty(captured.WebAppPort))
                                 AbrirNavegador(captured);
+                            else if (!string.IsNullOrEmpty(captured.TcpPort))
+                                AbrirTcpNavegador(captured);
                             else if (!string.IsNullOrEmpty(captured.RestPort))
                                 AbrirRestNavegador(captured);
                             else
                                 RestaurarJanelaPrincipal();
                         };
                         _trayMenu.Items.Add(envItem);
+
+                        if (!string.IsNullOrEmpty(captured.TcpPort))
+                        {
+                            var tcpItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (tcp) (:{0})", captured.TcpPort));
+                            tcpItem.ForeColor = Color.FromArgb(56, 189, 248);
+                            tcpItem.Click += delegate { AbrirTcpNavegador(captured); };
+                            _trayMenu.Items.Add(tcpItem);
+                        }
 
                         if (!string.IsNullOrEmpty(captured.RestPort) && !string.IsNullOrEmpty(captured.WebAppPort))
                         {

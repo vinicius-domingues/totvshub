@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Net.Sockets;
 using System.ServiceProcess;
 using System.Text;
@@ -355,15 +356,65 @@ namespace TOTVSHub
                     }
                 }
 
+        private void DetectarServicoDbAccess()
+                {
+                    try
+                    {
+                        string folderNorm = !string.IsNullOrEmpty(_dbAccessConfig.FolderPath)
+                            ? NormalizePath(_dbAccessConfig.FolderPath)
+                            : "";
+
+                        string foundName = null;
+                        using (ManagementObjectSearcher svcSearcher = new ManagementObjectSearcher(
+                            "SELECT Name, PathName, State, ProcessId FROM Win32_Service WHERE PathName LIKE '%dbaccess%'"))
+                        {
+                            foreach (ManagementObject obj in svcSearcher.Get())
+                            {
+                                string rawPath = obj["PathName"] != null ? obj["PathName"].ToString() : "";
+                                string svcName = obj["Name"] != null ? obj["Name"].ToString() : "";
+                                if (string.IsNullOrEmpty(svcName)) continue;
+
+                                string exeNorm = ExtractExeFromServicePathName(rawPath);
+                                if (!string.IsNullOrEmpty(folderNorm) && !string.IsNullOrEmpty(exeNorm))
+                                {
+                                    string svcDir = Path.GetDirectoryName(exeNorm);
+                                    if (!string.IsNullOrEmpty(svcDir) &&
+                                        string.Equals(NormalizePath(svcDir), folderNorm, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        foundName = svcName;
+                                        break;
+                                    }
+                                }
+
+                                if (string.IsNullOrEmpty(foundName))
+                                    foundName = svcName;
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(foundName))
+                        {
+                            _dbAccessConfig.IsService = true;
+                            _dbAccessConfig.ServiceName = foundName;
+                        }
+                        else
+                        {
+                            _dbAccessConfig.IsService = false;
+                            _dbAccessConfig.ServiceName = null;
+                        }
+                    }
+                    catch { }
+                }
+
         private void TestarStatusDbAccess()
                 {
-                    
+                    DetectarServicoDbAccess();
+
                     try
                     {
                         Process[] procs = Process.GetProcessesByName("dbaccess");
                         if (procs.Length == 0)
                             procs = Process.GetProcessesByName("dbaccess64");
-        
+
                         int dbPid = 0;
                         if (procs.Length > 0)
                         {
@@ -376,7 +427,7 @@ namespace TOTVSHub
                             dbPid = NativeWin32.GetProcessIdByTcpPort(mPort);
                             if (dbPid > 0) _dbAccessConfig.ProcessName = "dbaccess";
                         }
-        
+
                         if (dbPid > 0)
                         {
                             _dbAccessConfig.IsRunning = true;
@@ -385,7 +436,7 @@ namespace TOTVSHub
                             if (string.IsNullOrWhiteSpace(owner) || string.Equals(owner, "N/A", StringComparison.OrdinalIgnoreCase) || owner.IndexOf("SYSTEM", StringComparison.OrdinalIgnoreCase) >= 0)
                                 owner = "system";
                             _dbAccessConfig.ProcessUser = owner;
-        
+
                             TimeSpan lastCpu = _dbAccessConfig.LastCpuTime;
                             DateTime lastSample = _dbAccessConfig.LastCpuSampleTime;
                             double cpu;
@@ -412,13 +463,12 @@ namespace TOTVSHub
                         _dbAccessConfig.CpuPercent = 0;
                         _dbAccessConfig.RamMb = 0;
                     }
-        
-                    
+
                     int targetPort = _dbAccessConfig.MonitorPort > 0 ? _dbAccessConfig.MonitorPort : 7890;
                     string targetHost = !string.IsNullOrEmpty(_dbAccessConfig.MonitorServer) ? _dbAccessConfig.MonitorServer : "127.0.0.1";
                     if (string.Equals(targetHost, "localhost", StringComparison.OrdinalIgnoreCase))
                         targetHost = "127.0.0.1";
-        
+
                     Stopwatch sw = Stopwatch.StartNew();
                     bool portOpen = false;
                     try
@@ -439,10 +489,10 @@ namespace TOTVSHub
                         portOpen = false;
                     }
                     sw.Stop();
-        
+
                     _dbAccessConfig.IsPortOpen = portOpen;
                     _dbAccessConfig.LatencyMs = portOpen ? sw.ElapsedMilliseconds : -1;
-        
+
                     if (_dbAccessConfig.IsPortOpen && _dbAccessConfig.IsRunning)
                     {
                         _dbAccessConfig.StatusSummary = string.Format("Ativo (PID {0}, Porta {1} respondendo em {2}ms)",
@@ -464,39 +514,147 @@ namespace TOTVSHub
                     }
                 }
 
+        private void IniciarDbAccessSync()
+                {
+                    DetectarServicoDbAccess();
+                    bool startedService = false;
+
+                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
+                            {
+                                if (sc.Status != ServiceControllerStatus.Running && sc.Status != ServiceControllerStatus.StartPending)
+                                {
+                                    sc.Start();
+                                    sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8));
+                                    startedService = true;
+                                }
+                                else
+                                {
+                                    startedService = true;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (!startedService && !string.IsNullOrEmpty(_dbAccessConfig.FolderPath))
+                    {
+                        try
+                        {
+                            string exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess64.exe");
+                            if (!File.Exists(exe)) exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess.exe");
+                            if (File.Exists(exe))
+                            {
+                                ProcessStartInfo psi = new ProcessStartInfo(exe);
+                                psi.WorkingDirectory = _dbAccessConfig.FolderPath;
+                                psi.UseShellExecute = true;
+                                Process.Start(psi);
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+        private void PararDbAccessSync()
+                {
+                    DetectarServicoDbAccess();
+
+                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        bool serviceStopped = false;
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
+                            {
+                                if (sc.Status == ServiceControllerStatus.Stopped)
+                                {
+                                    serviceStopped = true;
+                                }
+                                else
+                                {
+                                    if (sc.Status != ServiceControllerStatus.StopPending)
+                                    {
+                                        sc.Stop();
+                                    }
+                                    sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(6));
+                                    serviceStopped = true;
+                                }
+                            }
+                        }
+                        catch { }
+
+                        if (!serviceStopped)
+                        {
+                            ExecutarComandoSilencioso("net.exe", string.Format("stop \"{0}\" /y", _dbAccessConfig.ServiceName), 5000);
+                            ExecutarComandoSilencioso("sc.exe", string.Format("stop \"{0}\"", _dbAccessConfig.ServiceName), 4000);
+                        }
+                    }
+
+                    HashSet<int> pids = new HashSet<int>();
+                    if (_dbAccessConfig.ProcessId > 0)
+                        pids.Add(_dbAccessConfig.ProcessId);
+
+                    try
+                    {
+                        foreach (Process p in Process.GetProcessesByName("dbaccess"))
+                        {
+                            pids.Add(p.Id);
+                            p.Dispose();
+                        }
+                        foreach (Process p in Process.GetProcessesByName("dbaccess64"))
+                        {
+                            pids.Add(p.Id);
+                            p.Dispose();
+                        }
+                    }
+                    catch { }
+
+                    int mPort = _dbAccessConfig.MonitorPort > 0 ? _dbAccessConfig.MonitorPort : 7890;
+                    int portPid = NativeWin32.GetProcessIdByTcpPort(mPort);
+                    if (portPid > 0) pids.Add(portPid);
+
+                    foreach (int pid in pids)
+                    {
+                        EncerrarPidComForca(pid);
+                    }
+
+                    int waited = 0;
+                    while (waited < 4000)
+                    {
+                        bool anyAlive = false;
+                        foreach (int pid in pids)
+                        {
+                            try
+                            {
+                                using (Process p = Process.GetProcessById(pid))
+                                {
+                                    if (!p.HasExited) { anyAlive = true; break; }
+                                }
+                            }
+                            catch { }
+                        }
+                        if (!anyAlive) break;
+                        Thread.Sleep(250);
+                        waited += 250;
+                    }
+                }
+
         private void IniciarDbAccessAsync()
                 {
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         try
                         {
-                            if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
-                            {
-                                using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
-                                {
-                                    if (sc.Status != ServiceControllerStatus.Running && sc.Status != ServiceControllerStatus.StartPending)
-                                    {
-                                        sc.Start();
-                                        sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8));
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                string exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess64.exe");
-                                if (!File.Exists(exe)) exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess.exe");
-                                if (File.Exists(exe))
-                                {
-                                    ProcessStartInfo psi = new ProcessStartInfo(exe);
-                                    psi.WorkingDirectory = _dbAccessConfig.FolderPath;
-                                    psi.UseShellExecute = true;
-                                    Process.Start(psi);
-                                }
-                            }
+                            IniciarDbAccessSync();
                             Thread.Sleep(1200);
+                        }
+                        finally
+                        {
                             CarregarDadosDbAccessAsync();
                         }
-                        catch { }
                     });
                 }
 
@@ -506,33 +664,13 @@ namespace TOTVSHub
                     {
                         try
                         {
-                            if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
-                            {
-                                using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
-                                {
-                                    if (sc.Status != ServiceControllerStatus.Stopped && sc.Status != ServiceControllerStatus.StopPending)
-                                    {
-                                        sc.Stop();
-                                        sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(8));
-                                    }
-                                }
-                            }
-        
-                            if (_dbAccessConfig.ProcessId > 0)
-                            {
-                                using (Process p = Process.GetProcessById(_dbAccessConfig.ProcessId))
-                                {
-                                    if (!p.HasExited)
-                                    {
-                                        p.Kill();
-                                        p.WaitForExit(3000);
-                                    }
-                                }
-                            }
-                            Thread.Sleep(800);
+                            PararDbAccessSync();
+                            Thread.Sleep(600);
+                        }
+                        finally
+                        {
                             CarregarDadosDbAccessAsync();
                         }
-                        catch { }
                     });
                 }
 
@@ -542,11 +680,15 @@ namespace TOTVSHub
                     {
                         try
                         {
-                            PararDbAccessAsync();
-                            Thread.Sleep(1500);
-                            IniciarDbAccessAsync();
+                            PararDbAccessSync();
+                            Thread.Sleep(1000);
+                            IniciarDbAccessSync();
+                            Thread.Sleep(1200);
                         }
-                        catch { }
+                        finally
+                        {
+                            CarregarDadosDbAccessAsync();
+                        }
                     });
                 }
 
