@@ -7,7 +7,7 @@ Write-Host '========================================================' -Foregroun
 $rootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $issPath = Join-Path $rootDir 'scripts\installer.iss'
-$version = '3.2.1'
+$version = '3.2.2'
 if (Test-Path $issPath) {
     $match = Select-String -Path $issPath -Pattern '#define MyAppVersion "([^"]+)"'
     if ($match -and $match.Matches.Groups.Count -gt 1) {
