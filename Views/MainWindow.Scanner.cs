@@ -82,6 +82,7 @@ namespace TOTVSHub
                             amb.AppDir = NormalizePath(appDir);
                             amb.IniPath = iniPath;
                             AtualizarDadosIniAmbiente(amb);
+                            PreencherMetadadosBinarioERpo(amb);
                             novosAmbientes.Add(amb);
                         }
                     }
@@ -92,6 +93,7 @@ namespace TOTVSHub
                     try
                     {
                         ParseDbAccessIni();
+                        PreencherVersaoBinarioDbAccess();
                         ParseDbMonitorIni();
                         TestarStatusDbAccess();
                     }
@@ -574,6 +576,7 @@ namespace TOTVSHub
                 try
                 {
                     SincronizarEstadoProcessosEServicos(snapshot, fetchUser);
+                    VerificarThreadErrorsEmExecucao(snapshot);
                     TestarStatusDbAccess();
                 }
                 finally
@@ -771,6 +774,7 @@ namespace TOTVSHub
                                     rule.SectionPattern,
                                     rule.KeyName);
                                 al.Envolvidos = envGroups.Select(g => g.First()).ToList();
+                                PreencherMetadadosRealocacaoPorta(al, rule.SectionPattern, rule.KeyName, kv.Key);
                                 _alertasAtivos.Add(al);
                             }
                             else
@@ -783,12 +787,15 @@ namespace TOTVSHub
                                     rule.SectionPattern,
                                     rule.KeyName);
                                 al.Envolvidos = kv.Value;
+                                PreencherMetadadosRealocacaoPorta(al, rule.SectionPattern, rule.KeyName, kv.Key);
                                 _alertasAtivos.Add(al);
                             }
                         }
                     }
                 }
             }
+
+            AdicionarAlertasValidacaoCruzadaECaminhos(ativos);
 
             if (_alertBadge != null && _alertCountText != null)
             {
@@ -800,6 +807,298 @@ namespace TOTVSHub
             }
         }
 
+        private static void PreencherMetadadosRealocacaoPorta(AlertaConflito al, string section, string key, string portVal)
+        {
+            if (al == null) return;
+            al.Categoria = "Conflito";
+            if (!string.Equals(key, "Port", StringComparison.OrdinalIgnoreCase)) return;
+
+            string secUp = (section ?? "").Trim().ToUpperInvariant();
+            if (secUp == "TCP" || secUp == "WEBAPP" || secUp == "HTTPREST" || secUp == "REST" || secUp == "WEBSERVICES" || secUp == "HTTP")
+            {
+                int parsed;
+                if (int.TryParse((portVal ?? "").Trim(), out parsed) && parsed > 0)
+                {
+                    al.PortSection = section.Trim();
+                    al.PortKey = key.Trim();
+                    al.ConflictingPortValue = portVal.Trim();
+                    al.CanAutoReallocatePort = true;
+                }
+            }
+        }
+
+        private void AdicionarAlertasValidacaoCruzadaECaminhos(List<AmbienteInfo> ativos)
+        {
+            if (ativos == null || ativos.Count == 0) return;
+
+            // 1. Validacao cruzada AppServer <-> DBAccess
+            bool hasDbConfig = _dbAccessConfig != null &&
+                               !string.IsNullOrEmpty(_dbAccessConfig.IniPath) &&
+                               File.Exists(_dbAccessConfig.IniPath) &&
+                               _dbAccessConfig.Environments != null;
+
+            if (hasDbConfig)
+            {
+                foreach (AmbienteInfo amb in ativos)
+                {
+                    if (!string.IsNullOrWhiteSpace(amb.DBAlias))
+                    {
+                        DbAccessEnvironment match = _dbAccessConfig.Environments.FirstOrDefault(e =>
+                            string.Equals(e.Alias, amb.DBAlias.Trim(), StringComparison.OrdinalIgnoreCase) || string.Equals(e.Name, amb.DBAlias.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                        if (match == null)
+                        {
+                            AlertaConflito al = new AlertaConflito();
+                            al.Categoria = "DBAccess";
+                            al.Titulo = string.Format("DBAlias \"{0}\" ausente no DBAccess", amb.DBAlias.Trim());
+                            al.Descricao = string.Format("O ambiente '{0}' aponta para DBAlias \"{1}\", mas essa seção não existe no dbaccess.ini.",
+                                amb.NomeIni, amb.DBAlias.Trim());
+                            al.Envolvidos.Add(amb);
+                            _alertasAtivos.Add(al);
+                        }
+                        else if (match.IsDisabled)
+                        {
+                            AlertaConflito al = new AlertaConflito();
+                            al.Categoria = "DBAccess";
+                            al.Titulo = string.Format("DBAlias \"{0}\" comentado no DBAccess", amb.DBAlias.Trim());
+                            al.Descricao = string.Format("O ambiente '{0}' usa DBAlias \"{1}\", que está comentado/desativado no dbaccess.ini.",
+                                amb.NomeIni, amb.DBAlias.Trim());
+                            al.Envolvidos.Add(amb);
+                            _alertasAtivos.Add(al);
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(amb.DBPort) && _dbAccessConfig.MonitorPort > 0)
+                    {
+                        int dbPortNum;
+                        if (int.TryParse(amb.DBPort.Trim(), out dbPortNum) && dbPortNum > 0 && dbPortNum != _dbAccessConfig.MonitorPort)
+                        {
+                            AlertaConflito al = new AlertaConflito();
+                            al.Categoria = "DBAccess";
+                            al.Titulo = string.Format("DBPort divergente ({0} ≠ {1})", dbPortNum, _dbAccessConfig.MonitorPort);
+                            al.Descricao = string.Format("O ambiente '{0}' configura DBPort={1}, mas o DBAccess local escuta na porta {2}.",
+                                amb.NomeIni, dbPortNum, _dbAccessConfig.MonitorPort);
+                            al.Envolvidos.Add(amb);
+                            _alertasAtivos.Add(al);
+                        }
+                    }
+                }
+            }
+
+            // 2. Validacao de caminhos (RootPath, StartPath, SourcePath, RPOCustom)
+            foreach (AmbienteInfo amb in ativos)
+            {
+                string rootPathVal = ObterValorChaveIni(amb, amb.NomeIni, "RootPath");
+                string resolvedRoot = !string.IsNullOrWhiteSpace(rootPathVal) ? rootPathVal.Trim().Trim('"') : null;
+
+                if (!string.IsNullOrWhiteSpace(resolvedRoot) && !Directory.Exists(resolvedRoot))
+                {
+                    AlertaConflito al = new AlertaConflito();
+                    al.Categoria = "Caminho";
+                    al.Titulo = string.Format("RootPath inexistente em {0}", amb.NomeIni);
+                    al.Descricao = string.Format("A pasta RootPath configurada não existe: {0}", resolvedRoot);
+                    al.Envolvidos.Add(amb);
+                    _alertasAtivos.Add(al);
+                }
+
+                string sourcePathVal = ObterValorChaveIni(amb, amb.NomeIni, "SourcePath");
+                if (!string.IsNullOrWhiteSpace(sourcePathVal))
+                {
+                    string sp = ResolverCaminhoProtheusParaValidacao(sourcePathVal, resolvedRoot, amb.AppDir);
+                    if (!string.IsNullOrEmpty(sp) && !Directory.Exists(sp))
+                    {
+                        AlertaConflito al = new AlertaConflito();
+                        al.Categoria = "Caminho";
+                        al.Titulo = string.Format("SourcePath inexistente em {0}", amb.NomeIni);
+                        al.Descricao = string.Format("A pasta SourcePath configurada não existe: {0}", sp);
+                        al.Envolvidos.Add(amb);
+                        _alertasAtivos.Add(al);
+                    }
+                }
+
+                string startPathVal = ObterValorChaveIni(amb, amb.NomeIni, "StartPath");
+                if (!string.IsNullOrWhiteSpace(startPathVal) && !string.IsNullOrWhiteSpace(resolvedRoot) && Directory.Exists(resolvedRoot))
+                {
+                    string stp = ResolverCaminhoProtheusParaValidacao(startPathVal, resolvedRoot, amb.AppDir);
+                    if (!string.IsNullOrEmpty(stp) && !Directory.Exists(stp))
+                    {
+                        AlertaConflito al = new AlertaConflito();
+                        al.Categoria = "Caminho";
+                        al.Titulo = string.Format("StartPath inexistente em {0}", amb.NomeIni);
+                        al.Descricao = string.Format("A pasta StartPath configurada não existe: {0}", stp);
+                        al.Envolvidos.Add(amb);
+                        _alertasAtivos.Add(al);
+                    }
+                }
+
+                string rpoCustomVal = ObterValorChaveIni(amb, amb.NomeIni, "RPOCustom");
+                if (!string.IsNullOrWhiteSpace(rpoCustomVal))
+                {
+                    string rc = ResolverCaminhoProtheusParaValidacao(rpoCustomVal, resolvedRoot, amb.AppDir);
+                    if (!string.IsNullOrEmpty(rc) && !File.Exists(rc))
+                    {
+                        AlertaConflito al = new AlertaConflito();
+                        al.Categoria = "Caminho";
+                        al.Titulo = string.Format("RPOCustom inexistente em {0}", amb.NomeIni);
+                        al.Descricao = string.Format("O arquivo RPOCustom configurado não foi encontrado: {0}", rc);
+                        al.Envolvidos.Add(amb);
+                        _alertasAtivos.Add(al);
+                    }
+                }
+            }
+
+            // 3. Validacao de portas ocupadas por processos externos do Windows
+            try
+            {
+                Dictionary<int, int> listeningMap = NativeWin32.GetListeningTcpPortsMap();
+                if (listeningMap != null && listeningMap.Count > 0)
+                {
+                    HashSet<int> knownHubPids = new HashSet<int>();
+                    foreach (AmbienteInfo a in _ambientes)
+                    {
+                        if (a.State == EnvRunState.Active && a.Pid > 0) knownHubPids.Add(a.Pid);
+                    }
+
+                    foreach (AmbienteInfo amb in ativos)
+                    {
+                        if (amb.State == EnvRunState.Active) continue;
+
+                        string[][] portChecks = new string[][]
+                        {
+                            new string[] { "TCP", amb.TcpPort },
+                            new string[] { "WEBAPP", amb.WebAppPort },
+                            new string[] { "HTTPREST", amb.RestPort },
+                            new string[] { "WEBSERVICES", amb.WebServicesPort }
+                        };
+
+                        foreach (string[] pc in portChecks)
+                        {
+                            int portNum;
+                            if (string.IsNullOrWhiteSpace(pc[1]) || !int.TryParse(pc[1].Trim(), out portNum) || portNum <= 0)
+                                continue;
+
+                            int ownerPid;
+                            if (listeningMap.TryGetValue(portNum, out ownerPid) && ownerPid > 0 && !knownHubPids.Contains(ownerPid))
+                            {
+                                string procName = NativeWin32.GetProcessNameSafe(ownerPid);
+                                AlertaConflito al = new AlertaConflito();
+                                al.Categoria = "PortaExterna";
+                                al.Titulo = string.Format("Porta {0} ({1}) ocupada por {2}", portNum, pc[0], procName);
+                                al.Descricao = string.Format("O ambiente '{0}' (parado) usa a porta {1} em [{2}], mas ela está em uso pelo processo externo '{3}' (PID {4}).",
+                                    amb.NomeIni, portNum, pc[0], procName, ownerPid);
+                                al.Envolvidos.Add(amb);
+                                al.PortSection = pc[0];
+                                al.PortKey = "Port";
+                                al.ConflictingPortValue = portNum.ToString();
+                                al.CanAutoReallocatePort = true;
+                                _alertasAtivos.Add(al);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static string ResolverCaminhoProtheusParaValidacao(string rawVal, string rootPath, string appDir)
+        {
+            if (string.IsNullOrWhiteSpace(rawVal)) return null;
+            string clean = rawVal.Trim().Trim('"');
+            if (string.IsNullOrEmpty(clean)) return null;
+
+            if ((clean.Length >= 2 && clean[1] == ':') || clean.StartsWith("\\\\"))
+                return clean;
+
+            string trimmed = clean.TrimStart('\\', '/').Replace('/', '\\');
+            if (!string.IsNullOrWhiteSpace(rootPath))
+                return Path.Combine(rootPath, trimmed);
+            if (!string.IsNullOrWhiteSpace(appDir))
+                return Path.Combine(appDir, trimmed);
+            return clean;
+        }
+
+        private void VerificarThreadErrorsEmExecucao(List<AmbienteInfo> ambientes)
+        {
+            if (ambientes == null) return;
+            foreach (AmbienteInfo amb in ambientes)
+            {
+                if (amb.State != EnvRunState.Active)
+                {
+                    amb.LastLogOffset = 0;
+                    amb.LastLogFilePath = null;
+                    continue;
+                }
+
+                try
+                {
+                    string logPath = ObterCaminhoConsoleLogAmbiente(amb);
+                    if (string.IsNullOrEmpty(logPath) || !File.Exists(logPath))
+                        continue;
+
+                    FileInfo fi = new FileInfo(logPath);
+                    long len = fi.Length;
+
+                    if (!string.Equals(amb.LastLogFilePath, logPath, StringComparison.OrdinalIgnoreCase) || amb.LastLogOffset <= 0 || len < amb.LastLogOffset)
+                    {
+                        amb.LastLogFilePath = logPath;
+                        amb.LastLogOffset = len;
+                        continue;
+                    }
+
+                    if (len == amb.LastLogOffset)
+                        continue;
+
+                    long bytesToRead = Math.Min(len - amb.LastLogOffset, 512 * 1024);
+                    long startPos = len - bytesToRead;
+                    string chunk = "";
+                    using (FileStream fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    {
+                        fs.Seek(startPos, SeekOrigin.Begin);
+                        byte[] buf = new byte[bytesToRead];
+                        int read = fs.Read(buf, 0, buf.Length);
+                        chunk = Encoding.Default.GetString(buf, 0, read);
+                    }
+                    amb.LastLogOffset = len;
+
+                    int newErrors = 0;
+                    string[] lines = chunk.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string line in lines)
+                    {
+                        if (line.IndexOf("THREAD ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
+                            newErrors++;
+                    }
+
+                    if (newErrors > 0)
+                    {
+                        amb.ThreadErrorCount += newErrors;
+                        NotificarWindows(
+                            "THREAD ERROR Detectado",
+                            string.Format("O ambiente '{0}' registrou {1} novo(s) THREAD ERROR no console.log.", amb.NomeIni, newErrors),
+                            System.Windows.Forms.ToolTipIcon.Error);
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private string ObterCaminhoConsoleLogAmbiente(AmbienteInfo amb)
+        {
+            if (amb == null || string.IsNullOrEmpty(amb.AppDir)) return null;
+            string consoleFile = ObterValorChaveIni(amb, "GENERAL", "ConsoleFile");
+            if (!string.IsNullOrWhiteSpace(consoleFile))
+            {
+                string clean = consoleFile.Trim().Trim('"');
+                if (File.Exists(clean)) return clean;
+                string rel = Path.Combine(amb.AppDir, clean.TrimStart('\\', '/'));
+                if (File.Exists(rel)) return rel;
+            }
+            string def1 = Path.Combine(amb.AppDir, "console.log");
+            if (File.Exists(def1)) return def1;
+            string def2 = Path.Combine(amb.AppDir, "appserver.log");
+            if (File.Exists(def2)) return def2;
+            return null;
+        }
+
         private void AbrirCentralAlertas()
         {
             AlertCenterWindow win = new AlertCenterWindow(_alertasAtivos);
@@ -807,6 +1106,10 @@ namespace TOTVSHub
             win.OnOpenIniRequested = delegate(AmbienteInfo amb)
             {
                 ShowIniEditorView(amb);
+            };
+            win.OnReallocatePortRequested = delegate(AmbienteInfo amb, AlertaConflito alerta)
+            {
+                return RealocarPortaLivreParaAmbiente(amb, alerta);
             };
             win.ShowDialog();
         }

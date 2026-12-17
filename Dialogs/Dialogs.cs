@@ -22,11 +22,7 @@ namespace TOTVSHub
             ResultChoice = DialogChoice.Cancel;
             bool toggleState = initialToggleState;
 
-#if CORP
-            Title = title ?? "TOTVSHub Corp";
-#else
             Title = title ?? "TOTVSHub";
-#endif
             Icon = TotvsLogo.CreateTotvsWindowImageSource(null);
             Width = 460;
             SizeToContent = SizeToContent.Height;
@@ -87,11 +83,7 @@ namespace TOTVSHub
             badgeStack.Children.Add(miniLogo);
 
             TextBlock iconTxt = new TextBlock();
-#if CORP
-            iconTxt.Text = "TOTVSHub Corp";
-#else
             iconTxt.Text = "TOTVSHub";
-#endif
             iconTxt.Foreground = Brushes.White;
             iconTxt.FontWeight = FontWeights.Bold;
             iconTxt.FontSize = 11;

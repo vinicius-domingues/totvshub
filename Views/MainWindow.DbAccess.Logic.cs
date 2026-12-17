@@ -211,6 +211,7 @@ namespace TOTVSHub
             ThreadPool.QueueUserWorkItem(delegate
             {
                 ParseDbAccessIni();
+                PreencherVersaoBinarioDbAccess();
                 ParseDbMonitorIni();
                 TestarStatusDbAccess();
 

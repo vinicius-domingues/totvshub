@@ -920,6 +920,8 @@ namespace TOTVSHub
                     HashSet<string> dbmsSet = new HashSet<string>(_dbAccessConfig.Environments.Select(e => e.Dbms).Where(d => !string.IsNullOrEmpty(d)), StringComparer.OrdinalIgnoreCase);
                     if (dbmsSet.Count > 0)
                         metaWrap.Children.Add(CreateMetaPill("DBMS", string.Join(", ", dbmsSet.ToArray())));
+                    if (!string.IsNullOrEmpty(_dbAccessConfig.BinaryVersion))
+                        metaWrap.Children.Add(CreateMetaPill("Binário", _dbAccessConfig.BinaryVersion));
 
                     Grid.SetColumn(metaWrap, 0);
                     metaContainer.Children.Add(metaWrap);

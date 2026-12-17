@@ -115,6 +115,15 @@ namespace TOTVSHub
                     rightTools.Orientation = Orientation.Horizontal;
                     rightTools.VerticalAlignment = VerticalAlignment.Center;
         
+                    Button btnCmdPalette = UiTheme.CreateActionButton("⌘ Ctrl+K", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnCmdPalette.Height = 34;
+                    btnCmdPalette.Padding = new Thickness(10, 0, 10, 0);
+                    btnCmdPalette.Margin = new Thickness(0, 0, 10, 0);
+                    btnCmdPalette.FontSize = 11.5;
+                    btnCmdPalette.ToolTip = "Command Palette (Ctrl+K) — buscar qualquer ambiente ou ação";
+                    btnCmdPalette.Click += delegate { AbrirCommandPalette(); };
+                    rightTools.Children.Add(btnCmdPalette);
+
                     Border toggleSegmented = UiTheme.CreateViewModeSegmentedToggle(_isCardsViewMode, delegate(bool isCards)
                     {
                         _isCardsViewMode = isCards;
@@ -186,6 +195,68 @@ namespace TOTVSHub
                     infoBar.Children.Add(rightStatsStack);
                     infoBar.Children.Add(_rootPathLabel);
                     toolbarWrapper.Children.Add(infoBar);
+
+                    List<string> allTags = ObterTodasTagsUnicas();
+                    if (allTags.Count > 0)
+                    {
+                        WrapPanel tagBar = new WrapPanel();
+                        tagBar.Orientation = Orientation.Horizontal;
+                        tagBar.Margin = new Thickness(0, 8, 0, 0);
+
+                        TextBlock tagLbl = new TextBlock();
+                        tagLbl.Text = "Tags:";
+                        tagLbl.Foreground = UiTheme.TextMuted;
+                        tagLbl.FontSize = 11;
+                        tagLbl.VerticalAlignment = VerticalAlignment.Center;
+                        tagLbl.Margin = new Thickness(0, 0, 6, 4);
+                        tagBar.Children.Add(tagLbl);
+
+                        Button btnAllTags = UiTheme.CreateActionButton("Todas",
+                            string.IsNullOrEmpty(_activeTagFilter) ? UiTheme.PrimaryBlueHex : UiTheme.NeutralBtnHex,
+                            string.IsNullOrEmpty(_activeTagFilter) ? UiTheme.PrimaryBlueHoverHex : UiTheme.NeutralBtnHoverHex);
+                        btnAllTags.Height = 22;
+                        btnAllTags.FontSize = 10.5;
+                        btnAllTags.Padding = new Thickness(8, 0, 8, 0);
+                        btnAllTags.Margin = new Thickness(0, 0, 5, 4);
+                        btnAllTags.Click += delegate
+                        {
+                            _activeTagFilter = null;
+                            ShowDashboardView();
+                        };
+                        tagBar.Children.Add(btnAllTags);
+
+                        foreach (string tagName in allTags)
+                        {
+                            string capTag = tagName;
+                            bool isSelected = string.Equals(_activeTagFilter, capTag, StringComparison.OrdinalIgnoreCase);
+                            string hex = ObterCorHexTag(capTag);
+
+                            Border chip = new Border();
+                            chip.Background = isSelected ? UiTheme.BrushFromHex(hex) : UiTheme.TagBg;
+                            chip.BorderBrush = UiTheme.BrushFromHex(hex);
+                            chip.BorderThickness = new Thickness(1);
+                            chip.CornerRadius = new CornerRadius(10);
+                            chip.Padding = new Thickness(8, 2, 8, 2);
+                            chip.Margin = new Thickness(0, 0, 5, 4);
+                            chip.Cursor = Cursors.Hand;
+
+                            TextBlock ct = new TextBlock();
+                            ct.Text = capTag;
+                            ct.Foreground = isSelected ? Brushes.White : UiTheme.TextPrimary;
+                            ct.FontSize = 10.5;
+                            ct.FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold;
+                            chip.Child = ct;
+
+                            chip.MouseLeftButtonUp += delegate
+                            {
+                                _activeTagFilter = isSelected ? null : capTag;
+                                ShowDashboardView();
+                            };
+                            tagBar.Children.Add(chip);
+                        }
+
+                        toolbarWrapper.Children.Add(tagBar);
+                    }
         
                     toolbar.Child = toolbarWrapper;
                     Grid.SetRow(toolbar, 1);
@@ -490,7 +561,8 @@ namespace TOTVSHub
                     int visiveis = 0;
         
                     List<AmbienteInfo> ambientesOrdenados = _ambientes
-                        .OrderBy(a => a.State == EnvRunState.Active ? 0 : 1)
+                        .OrderBy(a => EhAmbienteFavorito(a) ? 0 : 1)
+                        .ThenBy(a => a.State == EnvRunState.Active ? 0 : 1)
                         .ToList();
 
                     _lastRenderedOrderKey = CalcularChaveOrdemCards();
@@ -505,6 +577,13 @@ namespace TOTVSHub
                         if (_showingHidden != isHidden)
                             continue;
         
+                        List<string> ambTags = ObterTagsAmbiente(amb);
+                        if (!string.IsNullOrEmpty(_activeTagFilter))
+                        {
+                            if (!ambTags.Any(t => string.Equals(t, _activeTagFilter, StringComparison.OrdinalIgnoreCase)))
+                                continue;
+                        }
+
                         string notaCard = null;
                         _cardNotes.TryGetValue(amb.AppDir, out notaCard);
         
@@ -522,7 +601,9 @@ namespace TOTVSHub
                                       || (amb.DBPort != null && amb.DBPort.Contains(filtro))
                                       || (amb.ProcessUser != null && amb.ProcessUser.ToLowerInvariant().Contains(filtro))
                                       || (amb.ServiceName != null && amb.ServiceName.ToLowerInvariant().Contains(filtro))
-                                      || (!string.IsNullOrEmpty(notaCard) && notaCard.ToLowerInvariant().Contains(filtro));
+                                      || (!string.IsNullOrEmpty(notaCard) && notaCard.ToLowerInvariant().Contains(filtro))
+                                      || (!string.IsNullOrEmpty(amb.BinaryVersion) && amb.BinaryVersion.ToLowerInvariant().Contains(filtro))
+                                      || ambTags.Any(t => t.ToLowerInvariant().Contains(filtro));
                             if (!match) continue;
                         }
         
@@ -825,6 +906,58 @@ namespace TOTVSHub
                     btnCopyName.VerticalAlignment = VerticalAlignment.Center;
                     btnCopyName.Click += delegate { CopiarDadosCardParaClipboard(amb); };
                     titleWrap.Children.Add(btnCopyName);
+
+                    if (EhAmbienteFavorito(amb))
+                    {
+                        Border pinBadge = new Border();
+                        pinBadge.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#422006" : "#FEF3C7");
+                        pinBadge.BorderBrush = UiTheme.AccentAmber;
+                        pinBadge.BorderThickness = new Thickness(1);
+                        pinBadge.CornerRadius = new CornerRadius(8);
+                        pinBadge.Padding = new Thickness(6, 1, 6, 1);
+                        pinBadge.Margin = new Thickness(0, 0, 6, 0);
+                        pinBadge.VerticalAlignment = VerticalAlignment.Center;
+                        pinBadge.Cursor = Cursors.Hand;
+                        pinBadge.ToolTip = "Ambiente fixado no topo — clique para desafixar";
+
+                        TextBlock pinTxt = new TextBlock();
+                        pinTxt.Text = "★ Fixado";
+                        pinTxt.Foreground = UiTheme.AccentAmber;
+                        pinTxt.FontSize = 9.5;
+                        pinTxt.FontWeight = FontWeights.Bold;
+                        pinBadge.Child = pinTxt;
+                        pinBadge.MouseLeftButtonUp += delegate { AlternarFavoritoAmbiente(amb); };
+                        titleWrap.Children.Add(pinBadge);
+                    }
+
+                    foreach (string envTag in ObterTagsAmbiente(amb))
+                    {
+                        string capTag = envTag;
+                        string hex = ObterCorHexTag(capTag);
+                        Border tPill = new Border();
+                        tPill.Background = UiTheme.TagBg;
+                        tPill.BorderBrush = UiTheme.BrushFromHex(hex);
+                        tPill.BorderThickness = new Thickness(1);
+                        tPill.CornerRadius = new CornerRadius(8);
+                        tPill.Padding = new Thickness(6, 1, 6, 1);
+                        tPill.Margin = new Thickness(0, 0, 5, 0);
+                        tPill.VerticalAlignment = VerticalAlignment.Center;
+                        tPill.Cursor = Cursors.Hand;
+                        tPill.ToolTip = "Filtrar pela tag: " + capTag;
+
+                        TextBlock tt = new TextBlock();
+                        tt.Text = capTag;
+                        tt.Foreground = UiTheme.BrushFromHex(hex);
+                        tt.FontSize = 9.5;
+                        tt.FontWeight = FontWeights.Bold;
+                        tPill.Child = tt;
+                        tPill.MouseLeftButtonUp += delegate
+                        {
+                            _activeTagFilter = string.Equals(_activeTagFilter, capTag, StringComparison.OrdinalIgnoreCase) ? null : capTag;
+                            ShowDashboardView();
+                        };
+                        titleWrap.Children.Add(tPill);
+                    }
         
                     infoColumn.Children.Add(titleWrap);
         
@@ -896,6 +1029,14 @@ namespace TOTVSHub
                     metaWrap.Children.Add(CreateMetaPill("SpecialKey", !string.IsNullOrEmpty(amb.SpecialKey) ? amb.SpecialKey : "-"));
                     metaWrap.Children.Add(CreateMetaPill("DBAlias", !string.IsNullOrEmpty(amb.DBAlias) ? amb.DBAlias : "-"));
                     metaWrap.Children.Add(CreateMetaPill("DBPort", !string.IsNullOrEmpty(amb.DBPort) ? amb.DBPort : "-"));
+                    if (!string.IsNullOrEmpty(amb.BinaryVersion))
+                    {
+                        metaWrap.Children.Add(CreateMetaPill("Binário", amb.BinaryVersion));
+                    }
+                    if (!string.IsNullOrEmpty(amb.RpoSummary))
+                    {
+                        metaWrap.Children.Add(CreateMetaPill("RPO", amb.RpoSummary));
+                    }
 
                     Grid.SetColumn(metaWrap, 0);
                     metaContainer.Children.Add(metaWrap);
@@ -937,6 +1078,33 @@ namespace TOTVSHub
                     ramBadge.Child = ramTxt;
                     amb.RamUsageText = ramTxt;
                     metricsStack.Children.Add(ramBadge);
+
+                    Border teBadge = new Border();
+                    teBadge.Background = UiTheme.BrushFromHex("#7F1D1D");
+                    teBadge.BorderBrush = UiTheme.AccentRed;
+                    teBadge.BorderThickness = new Thickness(1);
+                    teBadge.CornerRadius = new CornerRadius(5);
+                    teBadge.Padding = new Thickness(7, 2, 7, 2);
+                    teBadge.Margin = new Thickness(6, 0, 0, 0);
+                    teBadge.Cursor = Cursors.Hand;
+                    teBadge.ToolTip = "THREAD ERROR detectado no console.log! Clique para abrir os logs filtrados.";
+                    teBadge.Visibility = amb.ThreadErrorCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                    TextBlock teTxt = new TextBlock();
+                    teTxt.Text = string.Format("⚠ THREAD ERROR ({0})", amb.ThreadErrorCount);
+                    teTxt.FontSize = 10;
+                    teTxt.FontWeight = FontWeights.Bold;
+                    teTxt.Foreground = Brushes.White;
+                    teBadge.Child = teTxt;
+                    teBadge.MouseLeftButtonUp += delegate
+                    {
+                        amb.ThreadErrorCount = 0;
+                        teBadge.Visibility = Visibility.Collapsed;
+                        AbrirTelaCompletaLogs(amb.NomeIni, amb.AppDir, amb.Pid, "appserver", "THREAD ERROR");
+                    };
+                    amb.ThreadErrorBadge = teBadge;
+                    amb.ThreadErrorText = teTxt;
+                    metricsStack.Children.Add(teBadge);
         
                     amb.MetricsPanel = metricsStack;
                     infoColumn.Children.Add(metricsStack);
@@ -1108,6 +1276,33 @@ namespace TOTVSHub
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Trocar / Atualizar Binário", UiTheme.CreateBinaryChipIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         TrocarAtualizarBinario(amb);
+                    }));
+
+                    menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem(
+                        EhAmbienteFavorito(amb) ? "Desafixar do topo" : "Fixar no topo",
+                        UiTheme.CreatePinIcon(EhAmbienteFavorito(amb) ? UiTheme.AccentAmber : UiTheme.TextSecondary, 14),
+                        delegate { AlternarFavoritoAmbiente(amb); }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Tags do ambiente", UiTheme.CreateTagIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        AbrirModalEditarTags(amb);
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Sincronizar TDS-VSCode", UiTheme.CreateVsCodeSyncIcon(UiTheme.AccentLightBlue, 14), delegate
+                    {
+                        SincronizarTdsVsCode(amb);
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Comparar INI (Diff)", UiTheme.CreateDiffIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        AbrirModalDiffIni(amb);
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Clonar Ambiente", UiTheme.CreateCloneIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        AbrirWizardClonarAmbiente(amb);
                     }));
         
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar ambiente" : "Ocultar ambiente", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
@@ -1490,6 +1685,12 @@ namespace TOTVSHub
                         amb.RamUsageText.Text = amb.State == EnvRunState.Active ? string.Format("RAM: {0} MB", amb.RamMb) : "RAM: -";
                         amb.RamUsageText.Foreground = amb.State == EnvRunState.Active ? UiTheme.AccentGreen : UiTheme.TextMuted;
                     }
+                    if (amb.ThreadErrorBadge != null && amb.ThreadErrorText != null)
+                    {
+                        amb.ThreadErrorBadge.Visibility = amb.ThreadErrorCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+                        if (amb.ThreadErrorCount > 0)
+                            amb.ThreadErrorText.Text = string.Format("⚠ THREAD ERROR ({0})", amb.ThreadErrorCount);
+                    }
                 }
 
         private string CalcularChaveOrdemCards()
@@ -1500,6 +1701,7 @@ namespace TOTVSHub
                     {
                         sb.Append(amb.AppDir ?? "");
                         sb.Append(':');
+                        sb.Append(EhAmbienteFavorito(amb) ? 'P' : '_');
                         sb.Append(amb.State == EnvRunState.Active ? '1' : '0');
                         sb.Append('|');
                     }

@@ -97,6 +97,9 @@ namespace TOTVSHub
                         AtualizarVisualPortasPadrao();
                         AtualizarEstadoSmartViewLeveAsync();
                         break;
+                    case HubActiveTab.License:
+                        AtualizarEstadoLicenseAsync();
+                        break;
                 }
                 return;
             }
@@ -117,6 +120,9 @@ namespace TOTVSHub
                     break;
                 case HubActiveTab.SmartView:
                     ShowSmartView(false);
+                    break;
+                case HubActiveTab.License:
+                    ShowLicenseView();
                     break;
             }
         }
@@ -190,6 +196,16 @@ namespace TOTVSHub
                 null,
                 delegate { SwitchToTab(HubActiveTab.SmartView); });
             tabContainer.Children.Add(tabSmartView);
+
+            // Tab 4: License
+            UIElement tabLicense = CreateBrowserTabItem(
+                "License",
+                UiTheme.CreateKeyIcon(activeTab == HubActiveTab.License ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.License,
+                null,
+                null,
+                delegate { SwitchToTab(HubActiveTab.License); });
+            tabContainer.Children.Add(tabLicense);
 
             return tabContainer;
         }

@@ -13,7 +13,7 @@ namespace TOTVSHub
 {
     public partial class MainWindow : Window
     {
-        public void AbrirTelaCompletaLogs(string serviceOrigin, string folderPath, int pid, string logTypeHint)
+        public void AbrirTelaCompletaLogs(string serviceOrigin, string folderPath, int pid, string logTypeHint, string initialFilter = null)
         {
             _isInDashboardView = false;
             _previousTabBeforeLogs = _currentTab;
@@ -23,6 +23,8 @@ namespace TOTVSHub
             _activeLogTypeHint = logTypeHint;
             _activeLogPid = pid;
             _activeLogAutoScroll = true;
+            _logUseRegex = false;
+            _logQuickChipFilter = !string.IsNullOrWhiteSpace(initialFilter) ? initialFilter.Trim() : "";
             _activeLogLastFileLength = 0;
             _activeLogLastCpuTime = TimeSpan.Zero;
             _activeLogLastCpuSample = DateTime.MinValue;
@@ -199,6 +201,21 @@ namespace TOTVSHub
             };
             actionsStack.Children.Add(btnOpenNotepad);
 
+            Button btnTruncate = UiTheme.CreateActionButton(
+                UiTheme.CreateBroomIcon(Brushes.White, 14),
+                "#B45309",
+                "#D97706");
+            btnTruncate.Width = 32;
+            btnTruncate.Height = 28;
+            btnTruncate.Padding = new Thickness(0);
+            btnTruncate.Margin = new Thickness(0, 0, 6, 0);
+            btnTruncate.ToolTip = "Truncar / Arquivar log atual (1 clique)";
+            btnTruncate.Click += delegate
+            {
+                TruncarOuArquivarLogAtual();
+            };
+            actionsStack.Children.Add(btnTruncate);
+
             Button btnAddLog = UiTheme.CreateActionButton(
                 "+",
                 UiTheme.PrimaryBlueHex,
@@ -268,7 +285,116 @@ namespace TOTVSHub
             searchInner.Children.Add(_logSearchBox);
             searchDock.Children.Add(searchInner);
             searchContainer.Child = searchDock;
-            searchBar.Child = searchContainer;
+
+            StackPanel searchStack = new StackPanel();
+            searchStack.Children.Add(searchContainer);
+
+            WrapPanel chipsRow = new WrapPanel();
+            chipsRow.Orientation = Orientation.Horizontal;
+            chipsRow.Margin = new Thickness(0, 7, 0, 0);
+
+            string[] quickFilters = new string[] { "", "THREAD ERROR", "ERROR", "WARN", "DBError", "REST" };
+            List<Border> chipBorders = new List<Border>();
+
+            Action updateChipStyles = delegate
+            {
+                foreach (Border cb in chipBorders)
+                {
+                    string val = cb.Tag as string ?? "";
+                    bool active = string.Equals(_logQuickChipFilter ?? "", val, StringComparison.OrdinalIgnoreCase);
+                    string accentHex = val == "THREAD ERROR" ? "#EF4444" : (val == "ERROR" || val == "DBError" ? "#F97316" : (val == "WARN" ? "#F59E0B" : UiTheme.PrimaryBlueHex));
+                    cb.Background = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.TagBg;
+                    cb.BorderBrush = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.BorderSubtle;
+                    TextBlock tb = cb.Child as TextBlock;
+                    if (tb != null)
+                        tb.Foreground = active ? Brushes.White : UiTheme.TextSecondary;
+                }
+            };
+
+            foreach (string qf in quickFilters)
+            {
+                string capVal = qf;
+                Border chip = new Border();
+                chip.Tag = capVal;
+                chip.BorderThickness = new Thickness(1);
+                chip.CornerRadius = new CornerRadius(10);
+                chip.Padding = new Thickness(9, 2, 9, 2);
+                chip.Margin = new Thickness(0, 0, 6, 4);
+                chip.Cursor = Cursors.Hand;
+
+                TextBlock ct = new TextBlock();
+                ct.Text = string.IsNullOrEmpty(capVal) ? "Todos" : capVal;
+                ct.FontSize = 10.5;
+                ct.FontWeight = FontWeights.SemiBold;
+                chip.Child = ct;
+
+                chip.MouseLeftButtonUp += delegate
+                {
+                    _logQuickChipFilter = capVal;
+                    updateChipStyles();
+                    FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
+                };
+
+                chipBorders.Add(chip);
+                chipsRow.Children.Add(chip);
+            }
+            updateChipStyles();
+
+            CheckBox chkRegex = new CheckBox();
+            chkRegex.Content = "Regex";
+            chkRegex.Foreground = UiTheme.TextSecondary;
+            chkRegex.FontSize = 11;
+            chkRegex.VerticalAlignment = VerticalAlignment.Center;
+            chkRegex.Margin = new Thickness(8, 0, 10, 4);
+            chkRegex.ToolTip = "Habilitar busca por Expressão Regular (Regex) na caixa de filtro";
+            chkRegex.Checked += delegate
+            {
+                _logUseRegex = true;
+                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
+            };
+            chkRegex.Unchecked += delegate
+            {
+                _logUseRegex = false;
+                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
+            };
+            chipsRow.Children.Add(chkRegex);
+
+            _logErrorCountBadge = new Border();
+            _logErrorCountBadge.Background = UiTheme.TagBg;
+            _logErrorCountBadge.BorderBrush = UiTheme.BorderSubtle;
+            _logErrorCountBadge.BorderThickness = new Thickness(1);
+            _logErrorCountBadge.CornerRadius = new CornerRadius(10);
+            _logErrorCountBadge.Padding = new Thickness(8, 2, 8, 2);
+            _logErrorCountBadge.Margin = new Thickness(0, 0, 6, 4);
+            _logErrorCountBadgeText = new TextBlock();
+            _logErrorCountBadgeText.Text = "0 erros";
+            _logErrorCountBadgeText.Foreground = UiTheme.TextMuted;
+            _logErrorCountBadgeText.FontSize = 10.5;
+            _logErrorCountBadgeText.FontWeight = FontWeights.SemiBold;
+            _logErrorCountBadge.Child = _logErrorCountBadgeText;
+            chipsRow.Children.Add(_logErrorCountBadge);
+
+            _logLargeSizeBadge = new Border();
+            _logLargeSizeBadge.Background = UiTheme.BrushFromHex("#7F1D1D");
+            _logLargeSizeBadge.BorderBrush = UiTheme.AccentRed;
+            _logLargeSizeBadge.BorderThickness = new Thickness(1);
+            _logLargeSizeBadge.CornerRadius = new CornerRadius(10);
+            _logLargeSizeBadge.Padding = new Thickness(8, 2, 8, 2);
+            _logLargeSizeBadge.Margin = new Thickness(0, 0, 0, 4);
+            _logLargeSizeBadge.Cursor = Cursors.Hand;
+            _logLargeSizeBadge.Visibility = Visibility.Collapsed;
+            _logLargeSizeBadge.ToolTip = "Este log ultrapassou 100 MB. Clique para arquivar/truncar agora.";
+            TextBlock bigTxt = new TextBlock();
+            bigTxt.Text = "⚠ Log > 100 MB (Clique para limpar)";
+            bigTxt.Foreground = Brushes.White;
+            bigTxt.FontSize = 10.5;
+            bigTxt.FontWeight = FontWeights.Bold;
+            _logLargeSizeBadge.Child = bigTxt;
+            _logLargeSizeBadge.MouseLeftButtonUp += delegate { TruncarOuArquivarLogAtual(); };
+            chipsRow.Children.Add(_logLargeSizeBadge);
+
+            searchStack.Children.Add(chipsRow);
+            searchBar.Child = searchStack;
 
             Grid.SetRow(searchBar, 3);
             rootGrid.Children.Add(searchBar);

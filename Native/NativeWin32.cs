@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
@@ -267,6 +268,77 @@ namespace TOTVSHub
             }
             catch { }
             return 0;
+        }
+
+        public static Dictionary<int, int> GetListeningTcpPortsMap()
+        {
+            Dictionary<int, int> map = new Dictionary<int, int>();
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "netstat.exe";
+                psi.Arguments = "-ano -p tcp";
+                psi.RedirectStandardOutput = true;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null)
+                    {
+                        string output = p.StandardOutput.ReadToEnd();
+                        p.WaitForExit(2000);
+                        if (!string.IsNullOrEmpty(output))
+                        {
+                            string[] lines = output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                            foreach (string line in lines)
+                            {
+                                string upper = line.ToUpperInvariant();
+                                if (!upper.Contains("LISTENING") && !upper.Contains("ESCUTANDO"))
+                                    continue;
+
+                                var m = System.Text.RegularExpressions.Regex.Match(
+                                    line,
+                                    @":(?<p>\d+)\s+\S+\s+(?:LISTENING|ESCUTANDO)\s+(?<pid>\d+)",
+                                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                                if (m.Success)
+                                {
+                                    int port, pid;
+                                    if (int.TryParse(m.Groups["p"].Value, out port) &&
+                                        int.TryParse(m.Groups["pid"].Value, out pid) &&
+                                        port > 0 && pid > 0)
+                                    {
+                                        if (!map.ContainsKey(port))
+                                            map[port] = pid;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return map;
+        }
+
+        public static string GetProcessNameSafe(int pid)
+        {
+            if (pid <= 0) return "";
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    return p.ProcessName;
+                }
+            }
+            catch { }
+            try
+            {
+                string path = GetProcessImagePathSafe(pid);
+                if (!string.IsNullOrEmpty(path))
+                    return System.IO.Path.GetFileNameWithoutExtension(path);
+            }
+            catch { }
+            return "PID " + pid;
         }
 
         public static void GetProcessCpuAndRam(int pid, ref TimeSpan lastCpuTime, ref DateTime lastSampleTime, out double cpuPercent, out long ramMb)

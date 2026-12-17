@@ -1279,6 +1279,150 @@ namespace TOTVSHub
             return path;
         }
 
+        // Icone de Sincronizar TDS-VSCode (Codigo < /> )
+        public static UIElement CreateVsCodeSyncIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 7,6 L 2,10 L 7,14 M 13,6 L 18,10 L 13,14 M 11.5,4 L 8.5,16");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.6;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Diff Visual de INI (Colunas lado a lado)
+        public static UIElement CreateDiffIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 3,3 L 9,3 L 9,17 L 3,17 Z M 11,3 L 17,3 L 17,17 L 11,17 Z M 5,7 L 7,7 M 5,10 L 7,10 M 13,7 L 15,7 M 13,13 L 15,13");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.4;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Clonar Ambiente (Duas camadas / duplicar com +)
+        public static UIElement CreateCloneIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 6,6 L 16,6 L 16,16 L 6,16 Z M 3,13 L 3,3 L 13,3 M 11,9 L 11,13 M 9,11 L 13,11");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Fixar / Favorito (Pin / Estrela)
+        public static UIElement CreatePinIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 10,2 L 12.4,7 L 18,7.7 L 13.9,11.6 L 14.9,17.2 L 10,14.5 L 5.1,17.2 L 6.1,11.6 L 2,7.7 L 7.6,7 Z");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Tags / Etiqueta
+        public static UIElement CreateTagIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 3,10 L 3,3 L 10,3 L 17,10 L 10,17 Z M 6.5,6.5 A 1,1 0 1,0 6.51,6.5");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Chave / License Server
+        public static UIElement CreateKeyIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 7,11 A 4,4 0 1,1 11,7 L 17,13 L 17,16 L 14,16 L 14,14 L 12,14 L 10,12");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Restaurar Historico (Relogio com seta para tras)
+        public static UIElement CreateHistoryRestoreIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 4,10 A 6,6 0 1,0 6,5.5 M 4,5 L 4,9 L 8,9 M 10,7 L 10,10.5 L 12.5,12");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.5;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        // Icone de Truncar / Limpar Log (Lixeira / limpeza)
+        public static UIElement CreateBroomIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 4,6 L 16,6 M 7,6 L 7,4 L 13,4 L 13,6 M 6,6 L 6.8,16.5 L 13.2,16.5 L 14,6 M 9,9 L 9,14 M 11,9 L 11,14");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.4;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
         public static ContextMenu CreateDarkContextMenu()
         {
             ContextMenu cm = new ContextMenu();

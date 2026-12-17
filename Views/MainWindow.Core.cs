@@ -49,6 +49,14 @@ namespace TOTVSHub
         private readonly string _customLogsPrefPath;
         private readonly string _lastBinaryDirPrefPath;
         private readonly string _lastDbAccessBinaryDirPrefPath;
+        private readonly string _licensePathPrefPath;
+        private readonly string _favoritesPrefPath;
+        private readonly string _envTagsPrefPath;
+        private readonly string _updateManifestUrlPrefPath;
+        private string _updateManifestUrl = "";
+        private HashSet<string> _favoriteDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, List<string>> _envTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        private string _activeTagFilter = null;
         private readonly string _tcpRuleFlagPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -143,11 +151,17 @@ namespace TOTVSHub
             _customLogsPrefPath = Path.Combine(_appDataDir, "custom_logs.txt");
             _lastBinaryDirPrefPath = Path.Combine(_appDataDir, "last_binary_dir.txt");
             _lastDbAccessBinaryDirPrefPath = Path.Combine(_appDataDir, "last_dbaccess_binary_dir.txt");
+            _licensePathPrefPath = Path.Combine(_appDataDir, "license_path.txt");
+            _favoritesPrefPath = Path.Combine(_appDataDir, "favorites.txt");
+            _envTagsPrefPath = Path.Combine(_appDataDir, "env_tags.txt");
+            _updateManifestUrlPrefPath = Path.Combine(_appDataDir, "update_manifest_url.txt");
             _tcpRuleFlagPath = Path.Combine(_appDataDir, "tcp_rule_v1.flag");
 
             IniciarListenerSobrescrita();
             CarregarPreferenciasAppData();
             InicializarDbAccessConfig();
+            InicializarLicenseConfig();
+            CarregarFavoritosETagsAppData();
             CarregarSmartViewPrefFolder();
             ConfigurarInicializacaoWindowsAutomatica();
 
@@ -214,6 +228,15 @@ namespace TOTVSHub
                 {
                     e.Cancel = true;
                     Hide();
+                }
+            };
+
+            PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.K && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                    AbrirCommandPalette();
                 }
             };
         }

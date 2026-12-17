@@ -42,6 +42,11 @@ namespace TOTVSHub
         private TimeSpan _activeLogLastCpuTime = TimeSpan.Zero;
         private DateTime _activeLogLastCpuSample = DateTime.MinValue;
         private string _cachedFullLogContent = "";
+        private bool _logUseRegex = false;
+        private string _logQuickChipFilter = "";
+        private Border _logErrorCountBadge;
+        private TextBlock _logErrorCountBadgeText;
+        private Border _logLargeSizeBadge;
 
         private void ExportarArquivoLogAtual()
         {
@@ -320,9 +325,9 @@ namespace TOTVSHub
                     _activeLogLastFileLength = fileLength;
                     _cachedFullLogContent = content;
 
-                    if (_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text))
+                    if ((_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text)) || !string.IsNullOrEmpty(_logQuickChipFilter))
                     {
-                        FiltrarLinhasLogVisiveis(_logSearchBox.Text);
+                        FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
                     }
                     else if (_logsConsoleTextBox != null)
                     {
@@ -333,18 +338,148 @@ namespace TOTVSHub
                         }
                     }
 
-                    if (_logCardSizeValue != null)
-                    {
-                        _logCardSizeValue.Text = FormatarTamanhoArquivo(fileLength);
-                    }
+                    AtualizarIndicadoresLog(fileLength);
                 }));
             });
+        }
+
+        private void AtualizarIndicadoresLog(long fileLength)
+        {
+            if (_logCardSizeValue != null)
+            {
+                _logCardSizeValue.Text = FormatarTamanhoArquivo(fileLength);
+                bool isLarge = fileLength >= (100L * 1024L * 1024L);
+                _logCardSizeValue.Foreground = isLarge ? UiTheme.AccentRed : UiTheme.TextPrimary;
+                if (_logLargeSizeBadge != null)
+                    _logLargeSizeBadge.Visibility = isLarge ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (_logErrorCountBadge != null && _logErrorCountBadgeText != null)
+            {
+                int errCount = 0;
+                int teCount = 0;
+                if (!string.IsNullOrEmpty(_cachedFullLogContent))
+                {
+                    string[] allLines = _cachedFullLogContent.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string ln in allLines)
+                    {
+                        if (ln.IndexOf("THREAD ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            teCount++;
+                            errCount++;
+                        }
+                        else if (ln.IndexOf("DBError", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 ln.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            errCount++;
+                        }
+                    }
+                }
+
+                if (teCount > 0)
+                {
+                    _logErrorCountBadge.Background = UiTheme.BrushFromHex("#7F1D1D");
+                    _logErrorCountBadge.BorderBrush = UiTheme.AccentRed;
+                    _logErrorCountBadgeText.Foreground = System.Windows.Media.Brushes.White;
+                    _logErrorCountBadgeText.Text = string.Format("⚠ {0} erro(s) • {1} THREAD ERROR", errCount, teCount);
+                }
+                else if (errCount > 0)
+                {
+                    _logErrorCountBadge.Background = UiTheme.BrushFromHex("#451A03");
+                    _logErrorCountBadge.BorderBrush = UiTheme.AccentAmber;
+                    _logErrorCountBadgeText.Foreground = UiTheme.AccentAmber;
+                    _logErrorCountBadgeText.Text = string.Format("{0} erro(s)", errCount);
+                }
+                else
+                {
+                    _logErrorCountBadge.Background = UiTheme.TagBg;
+                    _logErrorCountBadge.BorderBrush = UiTheme.BorderSubtle;
+                    _logErrorCountBadgeText.Foreground = UiTheme.TextMuted;
+                    _logErrorCountBadgeText.Text = "0 erros";
+                }
+            }
+        }
+
+        private void TruncarOuArquivarLogAtual()
+        {
+            if (string.IsNullOrEmpty(_activeLogFilePath) || !File.Exists(_activeLogFilePath))
+            {
+                StyledDialog.Info(this, "TOTVSHub", "Nenhum arquivo de log selecionado para limpar/arquivar.");
+                return;
+            }
+
+            string fileName = Path.GetFileName(_activeLogFilePath);
+            long sizeBytes = 0;
+            try { sizeBytes = new FileInfo(_activeLogFilePath).Length; } catch { }
+
+            StyledDialog.DialogChoice choice = StyledDialog.AskWithToggle(
+                this,
+                "Rotação / Limpeza de Log",
+                string.Format("Deseja limpar o arquivo '{0}' ({1})?", fileName, FormatarTamanhoArquivo(sizeBytes)),
+                "Evita lentidão no AppServer e consumo excessivo de disco. Quando a opção abaixo está marcada, uma cópia arquivada (.old) é salva antes de zerar o arquivo.",
+                "Arquivar cópia (.old com data/hora) antes de truncar",
+                true,
+                "Limpar Log Agora",
+                "#D97706",
+                "#F59E0B");
+
+            if (choice == StyledDialog.DialogChoice.Cancel)
+                return;
+
+            bool archiveFirst = (choice == StyledDialog.DialogChoice.Yes);
+            try
+            {
+                string archivedPath = null;
+                if (archiveFirst)
+                {
+                    string dir = Path.GetDirectoryName(_activeLogFilePath);
+                    string baseName = Path.GetFileNameWithoutExtension(_activeLogFilePath);
+                    string ext = Path.GetExtension(_activeLogFilePath);
+                    archivedPath = Path.Combine(dir, string.Format("{0}_{1}{2}.old", baseName, DateTime.Now.ToString("yyyyMMdd_HHmmss"), ext));
+                    using (FileStream src = new FileStream(_activeLogFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (FileStream dst = new FileStream(archivedPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        byte[] buf = new byte[81920];
+                        int r;
+                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
+                            dst.Write(buf, 0, r);
+                    }
+                }
+
+                using (FileStream fs = new FileStream(_activeLogFilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    fs.SetLength(0);
+                    fs.Flush();
+                }
+
+                _activeLogLastFileLength = 0;
+                _cachedFullLogContent = "";
+                if (_logsConsoleTextBox != null) _logsConsoleTextBox.Text = "";
+                AtualizarIndicadoresLog(0);
+
+                NotificarWindows("Log Limpo", archiveFirst
+                    ? string.Format("{0} arquivado e truncado com sucesso.", fileName)
+                    : string.Format("{0} truncado com sucesso.", fileName));
+
+                StyledDialog.Info(this, "Log Limpo",
+                    string.Format("O arquivo '{0}' foi truncado com sucesso!", fileName),
+                    archiveFirst && !string.IsNullOrEmpty(archivedPath)
+                        ? "Cópia arquivada salva em:\n" + archivedPath
+                        : "O arquivo foi zerado sem criar cópia.");
+            }
+            catch (Exception ex)
+            {
+                StyledDialog.Info(this, "Erro ao Truncar Log", "Não foi possível truncar o arquivo de log.", ex.Message);
+            }
         }
 
         private void FiltrarLinhasLogVisiveis(string query)
         {
             if (_logsConsoleTextBox == null) return;
-            if (string.IsNullOrEmpty(query))
+            string chip = (_logQuickChipFilter ?? "").Trim();
+            string q = (query ?? "").Trim();
+
+            if (string.IsNullOrEmpty(chip) && string.IsNullOrEmpty(q))
             {
                 _logsConsoleTextBox.Text = _cachedFullLogContent;
                 if (_activeLogAutoScroll) _logsConsoleTextBox.ScrollToEnd();
@@ -352,7 +487,40 @@ namespace TOTVSHub
             }
 
             string[] lines = _cachedFullLogContent.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
-            var filtered = lines.Where(l => l.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+            List<string> filtered = new List<string>();
+
+            System.Text.RegularExpressions.Regex rx = null;
+            if (_logUseRegex && !string.IsNullOrEmpty(q))
+            {
+                try
+                {
+                    rx = new System.Text.RegularExpressions.Regex(q, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                }
+                catch
+                {
+                    rx = null;
+                }
+            }
+
+            foreach (string line in lines)
+            {
+                if (!string.IsNullOrEmpty(chip) && line.IndexOf(chip, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
+                if (!string.IsNullOrEmpty(q))
+                {
+                    if (_logUseRegex && rx != null)
+                    {
+                        if (!rx.IsMatch(line)) continue;
+                    }
+                    else
+                    {
+                        if (line.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    }
+                }
+                filtered.Add(line);
+            }
+
             _logsConsoleTextBox.Text = string.Join(Environment.NewLine, filtered.ToArray());
         }
 
@@ -468,9 +636,9 @@ namespace TOTVSHub
 
                             _activeLogLastFileLength = newLen;
                             _cachedFullLogContent = fresh;
-                            if (_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text))
+                            if ((_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text)) || !string.IsNullOrEmpty(_logQuickChipFilter))
                             {
-                                FiltrarLinhasLogVisiveis(_logSearchBox.Text);
+                                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
                             }
                             else if (_logsConsoleTextBox != null)
                             {
@@ -482,7 +650,7 @@ namespace TOTVSHub
                             }
                             if (_logCardSizeValue != null)
                             {
-                                _logCardSizeValue.Text = FormatarTamanhoArquivo(newLen);
+                                AtualizarIndicadoresLog(newLen);
                             }
                         }));
                     }

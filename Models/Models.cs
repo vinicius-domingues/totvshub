@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows.Controls;
 
@@ -57,6 +57,13 @@ namespace TOTVSHub
         public string SpecialKey { get; set; }
         public string DBAlias { get; set; }
         public string DBPort { get; set; }
+        public string BinaryVersion { get; set; }
+        public string RpoSummary { get; set; }
+        public int ThreadErrorCount { get; set; }
+        public long LastLogOffset { get; set; }
+        public string LastLogFilePath { get; set; }
+        public Border ThreadErrorBadge { get; set; }
+        public TextBlock ThreadErrorText { get; set; }
 
         public Dictionary<string, Dictionary<string, string>> IniSectionsMap { get; set; }
 
@@ -105,10 +112,16 @@ namespace TOTVSHub
     {
         public string Titulo { get; set; }
         public string Descricao { get; set; }
+        public string Categoria { get; set; }
+        public string PortSection { get; set; }
+        public string PortKey { get; set; }
+        public string ConflictingPortValue { get; set; }
+        public bool CanAutoReallocatePort { get; set; }
         public List<AmbienteInfo> Envolvidos { get; set; }
 
         public AlertaConflito()
         {
+            Categoria = "Conflito";
             Envolvidos = new List<AmbienteInfo>();
         }
     }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +10,16 @@ namespace TOTVSHub
     public class AlertCenterWindow : Window
     {
         public Action<AmbienteInfo> OnOpenIniRequested { get; set; }
+        public Func<AmbienteInfo, AlertaConflito, bool> OnReallocatePortRequested { get; set; }
 
         public AlertCenterWindow(List<AlertaConflito> alertas)
         {
             Title = string.Format("Alertas ({0})", alertas.Count);
             Icon = TotvsLogo.CreateTotvsWindowImageSource(null);
-            Width = 680;
-            Height = 520;
-            MinWidth = 540;
-            MinHeight = 380;
+            Width = 740;
+            Height = 560;
+            MinWidth = 580;
+            MinHeight = 400;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             WindowStyle = WindowStyle.None;
             Background = UiTheme.BgWindow;
@@ -64,7 +65,7 @@ namespace TOTVSHub
             titleStack.Children.Add(UiTheme.CreateThinBellIcon(UiTheme.TextPrimary));
 
             TextBlock lblTitle = new TextBlock();
-            lblTitle.Text = string.Format("Alertas ({0})", alertas.Count);
+            lblTitle.Text = string.Format("Central de Alertas ({0})", alertas.Count);
             lblTitle.Foreground = UiTheme.TextPrimary;
             lblTitle.FontSize = 15;
             lblTitle.FontWeight = FontWeights.Bold;
@@ -96,14 +97,14 @@ namespace TOTVSHub
                 okStack.HorizontalAlignment = HorizontalAlignment.Center;
 
                 TextBlock okTitle = new TextBlock();
-                okTitle.Text = "✓ Nenhum conflito detectado";
+                okTitle.Text = "✓ Nenhum alerta ou conflito detectado";
                 okTitle.Foreground = UiTheme.TextPrimary;
                 okTitle.FontSize = 14;
                 okTitle.FontWeight = FontWeights.Bold;
                 okTitle.HorizontalAlignment = HorizontalAlignment.Center;
 
                 TextBlock okSub = new TextBlock();
-                okSub.Text = "Nenhuma duplicidade encontrada para as regras configuradas.";
+                okSub.Text = "Portas, DBAccess, caminhos e regras dos ambientes estão consistentes.";
                 okSub.Foreground = UiTheme.TextSecondary;
                 okSub.FontSize = 12;
                 okSub.Margin = new Thickness(0, 6, 0, 0);
@@ -118,6 +119,8 @@ namespace TOTVSHub
             {
                 foreach (AlertaConflito alerta in alertas)
                 {
+                    AlertaConflito capturedAlerta = alerta;
+
                     Border card = new Border();
                     card.Background = UiTheme.BgCard;
                     card.BorderBrush = UiTheme.BorderSubtle;
@@ -128,12 +131,52 @@ namespace TOTVSHub
 
                     StackPanel cardStack = new StackPanel();
 
+                    DockPanel titleDock = new DockPanel();
+                    string cat = string.IsNullOrWhiteSpace(alerta.Categoria) ? "Conflito" : alerta.Categoria;
+                    string catHex = "#EF4444";
+                    string catLabel = "Conflito";
+                    if (string.Equals(cat, "DBAccess", StringComparison.OrdinalIgnoreCase))
+                    {
+                        catHex = "#F59E0B";
+                        catLabel = "DBAccess";
+                    }
+                    else if (string.Equals(cat, "Caminho", StringComparison.OrdinalIgnoreCase))
+                    {
+                        catHex = "#FB923C";
+                        catLabel = "Caminho";
+                    }
+                    else if (string.Equals(cat, "PortaExterna", StringComparison.OrdinalIgnoreCase))
+                    {
+                        catHex = "#8B5CF6";
+                        catLabel = "Porta Externa";
+                    }
+
+                    Border catPill = new Border();
+                    catPill.Background = UiTheme.TagBg;
+                    catPill.BorderBrush = UiTheme.BrushFromHex(catHex);
+                    catPill.BorderThickness = new Thickness(1);
+                    catPill.CornerRadius = new CornerRadius(6);
+                    catPill.Padding = new Thickness(7, 2, 7, 2);
+                    catPill.VerticalAlignment = VerticalAlignment.Center;
+                    DockPanel.SetDock(catPill, Dock.Right);
+
+                    TextBlock catTxt = new TextBlock();
+                    catTxt.Text = catLabel;
+                    catTxt.Foreground = UiTheme.BrushFromHex(catHex);
+                    catTxt.FontSize = 10;
+                    catTxt.FontWeight = FontWeights.Bold;
+                    catPill.Child = catTxt;
+                    titleDock.Children.Add(catPill);
+
                     TextBlock tTitle = new TextBlock();
                     tTitle.Text = alerta.Titulo;
                     tTitle.Foreground = UiTheme.TextPrimary;
                     tTitle.FontSize = 13;
                     tTitle.FontWeight = FontWeights.Bold;
-                    cardStack.Children.Add(tTitle);
+                    tTitle.TextWrapping = TextWrapping.Wrap;
+                    titleDock.Children.Add(tTitle);
+
+                    cardStack.Children.Add(titleDock);
 
                     TextBlock tDesc = new TextBlock();
                     tDesc.Text = alerta.Descricao;
@@ -156,10 +199,33 @@ namespace TOTVSHub
 
                         DockPanel envDock = new DockPanel();
 
+                        StackPanel actionsPanel = new StackPanel();
+                        actionsPanel.Orientation = Orientation.Horizontal;
+                        actionsPanel.VerticalAlignment = VerticalAlignment.Center;
+                        DockPanel.SetDock(actionsPanel, Dock.Right);
+
+                        if (capturedAlerta.CanAutoReallocatePort)
+                        {
+                            Button btnRealloc = UiTheme.CreateActionButton("Realocar porta livre", "#059669", "#10B981");
+                            btnRealloc.Padding = new Thickness(9, 4, 9, 4);
+                            btnRealloc.FontSize = 11;
+                            btnRealloc.Margin = new Thickness(0, 0, 6, 0);
+                            btnRealloc.ToolTip = "Calcula automaticamente a próxima porta TCP livre e atualiza o appserver.ini com backup";
+                            btnRealloc.Click += delegate
+                            {
+                                if (OnReallocatePortRequested != null)
+                                {
+                                    bool ok = OnReallocatePortRequested(capturedEnv, capturedAlerta);
+                                    if (ok)
+                                        Close();
+                                }
+                            };
+                            actionsPanel.Children.Add(btnRealloc);
+                        }
+
                         Button btnFix = UiTheme.CreateActionButton("Configurar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
                         btnFix.Padding = new Thickness(9, 4, 9, 4);
                         btnFix.FontSize = 11;
-                        DockPanel.SetDock(btnFix, Dock.Right);
                         btnFix.Click += delegate
                         {
                             if (OnOpenIniRequested != null)
@@ -168,6 +234,7 @@ namespace TOTVSHub
                                 OnOpenIniRequested(capturedEnv);
                             }
                         };
+                        actionsPanel.Children.Add(btnFix);
 
                         StackPanel envInfo = new StackPanel();
                         envInfo.VerticalAlignment = VerticalAlignment.Center;
@@ -186,7 +253,7 @@ namespace TOTVSHub
                         envInfo.Children.Add(eName);
                         envInfo.Children.Add(ePath);
 
-                        envDock.Children.Add(btnFix);
+                        envDock.Children.Add(actionsPanel);
                         envDock.Children.Add(envInfo);
                         envRow.Child = envDock;
                         cardStack.Children.Add(envRow);

@@ -249,6 +249,7 @@ namespace TOTVSHub
                             return;
         
                         bool criarCopia = (choice == StyledDialog.DialogChoice.Yes);
+                        SalvarSnapshotIni(amb);
                         if (GravarArquivoIni(amb.IniPath, sections, criarCopia))
                         {
                             AtualizarDadosIniAmbiente(amb);
@@ -257,7 +258,30 @@ namespace TOTVSHub
                         }
                     };
         
+                    StackPanel histContent = new StackPanel();
+                    histContent.Orientation = Orientation.Horizontal;
+                    histContent.Children.Add(UiTheme.CreateHistoryRestoreIcon(UiTheme.AccentLightBlue, 14));
+                    TextBlock histTxt = new TextBlock();
+                    histTxt.Text = "Restaurar versão anterior";
+                    histTxt.Margin = new Thickness(7, 0, 0, 0);
+                    histTxt.VerticalAlignment = VerticalAlignment.Center;
+                    histContent.Children.Add(histTxt);
+
+                    Button btnHistory = UiTheme.CreateActionButton(histContent, UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnHistory.Padding = new Thickness(12, 8, 12, 8);
+                    btnHistory.Margin = new Thickness(10, 0, 0, 0);
+                    btnHistory.ToolTip = "Visualizar e restaurar os últimos 5 snapshots automáticos deste appserver.ini";
+                    DockPanel.SetDock(btnHistory, Dock.Left);
+                    btnHistory.Click += delegate
+                    {
+                        AbrirModalHistoricoIni(amb, delegate
+                        {
+                            ShowIniEditorView(amb);
+                        });
+                    };
+
                     bottomDock.Children.Add(btnAddSection);
+                    bottomDock.Children.Add(btnHistory);
                     bottomDock.Children.Add(btnSaveIni);
                     bottomDock.Children.Add(new Grid());
         

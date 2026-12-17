@@ -148,6 +148,7 @@ namespace TOTVSHub
             }
 
             AtualizarBordasSelecaoOverview();
+            AtualizarBordasSelecaoOverview();
             AtualizarGraficosTotais(ativos, sumCpu, sumRam);
         }
 
@@ -156,9 +157,11 @@ namespace TOTVSHub
             foreach (KeyValuePair<string, Border> kvp in _overviewCardBorders)
             {
                 bool isSelected = string.Equals(kvp.Key, _selectedOverviewServiceId, StringComparison.OrdinalIgnoreCase);
-                kvp.Value.BorderBrush = isSelected ? UiTheme.AccentLightBlue : UiTheme.BorderSubtle;
+                bool hasCrash = _ambientes != null && _ambientes.Any(a => string.Equals("appserver_" + a.NomeIni, kvp.Key, StringComparison.OrdinalIgnoreCase) && a.ThreadErrorCount > 0);
+                kvp.Value.BorderBrush = hasCrash ? UiTheme.AccentRed : (isSelected ? UiTheme.AccentLightBlue : UiTheme.BorderSubtle);
                 kvp.Value.BorderThickness = isSelected ? new Thickness(2) : new Thickness(1);
-                kvp.Value.Background = isSelected ? UiTheme.BrushFromHex("#111827") : UiTheme.BgCard;
+                bool hasCrashBg = _ambientes != null && _ambientes.Any(a => string.Equals("appserver_" + a.NomeIni, kvp.Key, StringComparison.OrdinalIgnoreCase) && a.ThreadErrorCount > 0);
+                kvp.Value.Background = hasCrashBg ? UiTheme.BrushFromHex(UiTheme.IsDark ? "#2A1215" : "#FEF2F2") : (isSelected ? UiTheme.BrushFromHex("#111827") : UiTheme.BgCard);
             }
         }
 
@@ -235,6 +238,7 @@ namespace TOTVSHub
                     ramBar.Width = Math.Max(2, Math.Min(180, (item.RamMb / 2048.0) * 180));
             }
 
+            AtualizarBordasSelecaoOverview();
             AtualizarGraficosTotais(ativos, sumCpu, sumRam);
         }
 

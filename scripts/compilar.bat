@@ -27,9 +27,9 @@ if not defined ICO_ARG if exist "totvs_white.ico" set "ICO_ARG=/win32icon:totvs_
 set "MANIFEST_ARG="
 if exist "assets\app.manifest" set "MANIFEST_ARG=/win32manifest:assets\app.manifest"
 
-set "SOURCES=Program.cs Models\Models.cs Models\DbAccessModels.cs Native\NativeWin32.cs Theme\UiTheme.cs Theme\TotvsLogo.cs Dialogs\Dialogs.cs Views\AlertCenterWindow.cs Views\MainWindow.Core.cs Views\MainWindow.Onboarding.Design.cs Views\MainWindow.Onboarding.Logic.cs Views\MainWindow.Tray.cs Views\MainWindow.Home.Design.cs Views\MainWindow.Home.Logic.cs Views\MainWindow.Scanner.cs Views\MainWindow.Settings.Design.cs Views\MainWindow.Settings.Logic.cs Views\MainWindow.IniEditor.Design.cs Views\MainWindow.IniEditor.Logic.cs Views\MainWindow.DbAccess.Design.cs Views\MainWindow.DbAccess.Logic.cs Views\MainWindow.SmartView.Design.cs Views\MainWindow.SmartView.Logic.cs Views\MainWindow.Tabs.cs Views\MainWindow.Logs.Design.cs Views\MainWindow.Logs.Logic.cs Views\MainWindow.Overview.Design.cs Views\MainWindow.Overview.Logic.cs"
+set "SOURCES=Program.cs Models\Models.cs Models\DbAccessModels.cs Native\NativeWin32.cs Theme\UiTheme.cs Theme\TotvsLogo.cs Dialogs\Dialogs.cs Views\AlertCenterWindow.cs Views\MainWindow.Core.cs Views\MainWindow.Onboarding.Design.cs Views\MainWindow.Onboarding.Logic.cs Views\MainWindow.Tray.cs Views\MainWindow.Home.Design.cs Views\MainWindow.Home.Logic.cs Views\MainWindow.Scanner.cs Views\MainWindow.Settings.Design.cs Views\MainWindow.Settings.Logic.cs Views\MainWindow.IniEditor.Design.cs Views\MainWindow.IniEditor.Logic.cs Views\MainWindow.DbAccess.Design.cs Views\MainWindow.DbAccess.Logic.cs Views\MainWindow.SmartView.Design.cs Views\MainWindow.SmartView.Logic.cs Views\MainWindow.Tabs.cs Views\MainWindow.Logs.Design.cs Views\MainWindow.Logs.Logic.cs Views\MainWindow.Overview.Design.cs Views\MainWindow.Overview.Logic.cs Views\MainWindow.License.cs Views\MainWindow.Advanced.Tools.cs Views\MainWindow.Advanced.Productivity.cs"
 
-set "REFS=/reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.ServiceProcess.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:"%WPF%\PresentationCore.dll" /reference:"%WPF%\PresentationFramework.dll" /reference:"%WPF%\WindowsBase.dll""
+set "REFS=/reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:"%WPF%\PresentationCore.dll" /reference:"%WPF%\PresentationFramework.dll" /reference:"%WPF%\WindowsBase.dll""
 
 echo [1/2] Compilando TOTVSHub.exe (Padrao)...
 "%FW%\csc.exe" /nologo /target:winexe /out:TOTVSHub.exe %ICO_ARG% %MANIFEST_ARG% %REFS% %SOURCES%
@@ -52,7 +52,6 @@ echo [2/2] Compilando TOTVSHub_Corp.exe (Corp)...
 "%FW%\csc.exe" /nologo /target:winexe /define:CORP /out:TOTVSHub_Corp.exe %ICO_ARG% %MANIFEST_CORP_ARG% %REFS% %SOURCES%
 set "CSC_CORP_ERR=!errorlevel!"
 
-popd
 
 if !CSC_CORP_ERR!==0 (
     echo [SUCESSO] TOTVSHub_Corp.exe gerado com sucesso!
@@ -61,8 +60,13 @@ if !CSC_CORP_ERR!==0 (
     copy /y "TOTVSHub.exe" "Release_All\TOTVSHub.exe" >nul 2>&1
     copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub.exe" >nul 2>&1
     copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub_Corp.exe" >nul 2>&1
+    if not exist "advanced" mkdir "advanced"
+    copy /y "TOTVSHub.exe" "advanced\TOTVSHub.exe" >nul 2>&1
+    copy /y "TOTVSHub_Corp.exe" "advanced\TOTVSHub_Corp.exe" >nul 2>&1
+    popd
 ) else (
     echo [ERRO] Falha na compilacao de TOTVSHub_Corp.exe.
+    popd
     if "%NOPAUSE%"=="" pause
     exit /b !CSC_CORP_ERR!
 )

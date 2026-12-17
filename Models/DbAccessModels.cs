@@ -9,7 +9,8 @@ namespace TOTVSHub
         HomeOverview = 0,
         Ambientes = 1,
         DbAccess = 2,
-        SmartView = 3
+        SmartView = 3,
+        License = 4
     }
 
     public class DbAccessConfig
@@ -31,6 +32,7 @@ namespace TOTVSHub
         public TimeSpan LastCpuTime { get; set; }
         public DateTime LastCpuSampleTime { get; set; }
         public string ServiceName { get; set; }
+        public string BinaryVersion { get; set; }
         public bool IsService { get; set; }
         public long LatencyMs { get; set; }
         public string StatusSummary { get; set; }

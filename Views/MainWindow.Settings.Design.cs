@@ -702,6 +702,80 @@ namespace TOTVSHub
             cardRules.Child = rulesCardStack;
             contentStack.Children.Add(cardRules);
 
+            contentStack.Children.Add(CreateSettingsSectionHeader("Perfil, Equipe & Atualizações (SHA-256)"));
+
+            Border cardProfile = CreateSettingsCard();
+            StackPanel profileStack = new StackPanel();
+
+            TextBlock profTitle = new TextBlock();
+            profTitle.Text = "Exportar / Importar Perfil do TOTVSHub (.json)";
+            profTitle.Foreground = UiTheme.TextPrimary;
+            profTitle.FontSize = 13;
+            profTitle.FontWeight = FontWeights.Bold;
+            profileStack.Children.Add(profTitle);
+
+            TextBlock profDesc = new TextBlock();
+            profDesc.Text = "Salve ou compartilhe regras de alerta, links customizados, notas, favoritos, tags, caminhos e preferências com sua equipe.";
+            profDesc.Foreground = UiTheme.TextSecondary;
+            profDesc.FontSize = 11.5;
+            profDesc.TextWrapping = TextWrapping.Wrap;
+            profDesc.Margin = new Thickness(0, 3, 0, 10);
+            profileStack.Children.Add(profDesc);
+
+            StackPanel profBtns = new StackPanel();
+            profBtns.Orientation = Orientation.Horizontal;
+            profBtns.Margin = new Thickness(0, 0, 0, 14);
+
+            Button btnExportProf = UiTheme.CreateActionButton("Exportar Perfil (.json)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnExportProf.Margin = new Thickness(0, 0, 8, 0);
+            btnExportProf.Click += delegate { ExportarPerfilJson(); };
+
+            Button btnImportProf = UiTheme.CreateActionButton("Importar Perfil (.json)", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnImportProf.Margin = new Thickness(0, 0, 8, 0);
+            btnImportProf.Click += delegate { ImportarPerfilJson(); };
+
+            Button btnVerifySha = UiTheme.CreateActionButton("Validar SHA-256 de arquivo", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnVerifySha.Click += delegate { AbrirDialogoValidarSha256(""); };
+
+            profBtns.Children.Add(btnExportProf);
+            profBtns.Children.Add(btnImportProf);
+            profBtns.Children.Add(btnVerifySha);
+            profileStack.Children.Add(profBtns);
+
+            TextBlock updTitle = new TextBlock();
+            updTitle.Text = "URL do Manifesto JSON de Atualizações (Opcional)";
+            updTitle.Foreground = UiTheme.TextPrimary;
+            updTitle.FontSize = 12;
+            updTitle.FontWeight = FontWeights.SemiBold;
+            profileStack.Children.Add(updTitle);
+
+            TextBlock updSub = new TextBlock();
+            updSub.Text = "Deixe vazio para consultar automaticamente as releases oficiais no GitHub (com verificação SHA-256).";
+            updSub.Foreground = UiTheme.TextMuted;
+            updSub.FontSize = 11;
+            updSub.Margin = new Thickness(0, 2, 0, 6);
+            profileStack.Children.Add(updSub);
+
+            DockPanel manifestDock = new DockPanel();
+            TextBox txtManifestUrl = CreateTextSettingBox("https://servidor/totvshub-manifest.json (opcional)");
+            txtManifestUrl.Text = _updateManifestUrl ?? "";
+
+            Button btnSaveManifest = UiTheme.CreateActionButton("Salvar URL", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnSaveManifest.Height = 32;
+            btnSaveManifest.Margin = new Thickness(8, 0, 0, 0);
+            btnSaveManifest.Click += delegate
+            {
+                SalvarUpdateManifestUrl(txtManifestUrl.Text);
+                StyledDialog.Info(this, "Manifesto Salvo", "URL do manifesto de atualização salva com sucesso!");
+            };
+            DockPanel.SetDock(btnSaveManifest, Dock.Right);
+            manifestDock.Children.Add(btnSaveManifest);
+            manifestDock.Children.Add(txtManifestUrl);
+            profileStack.Children.Add(manifestDock);
+
+            cardProfile.Child = profileStack;
+            contentStack.Children.Add(cardProfile);
+
             contentStack.Children.Add(CreateSettingsSectionHeader("Sobre"));
 
             Border cardAbout = CreateSettingsCard();
@@ -725,7 +799,7 @@ namespace TOTVSHub
 
             Button btnCheckUpdates = UiTheme.CreateActionButton("Verificar atualizações", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
             btnCheckUpdates.ToolTip = "Abrir pasta de atualizações no Google Drive";
-            btnCheckUpdates.Click += delegate { AbrirDriveAtualizacoes(); };
+            btnCheckUpdates.Click += delegate { SalvarUpdateManifestUrl(txtManifestUrl.Text); VerificarAtualizacaoComManifestoAsync(false); };
 
             aboutRightBtns.Children.Add(btnRestoreDefault);
             aboutRightBtns.Children.Add(btnCheckUpdates);
@@ -740,11 +814,7 @@ namespace TOTVSHub
             aboutTitles.VerticalAlignment = VerticalAlignment.Center;
 
             TextBlock aboutName = new TextBlock();
-#if CORP
-            aboutName.Text = "TOTVSHub Corp  •  " + UiTheme.AppVersion;
-#else
             aboutName.Text = "TOTVSHub  •  " + UiTheme.AppVersion;
-#endif
             aboutName.Foreground = UiTheme.TextPrimary;
             aboutName.FontSize = 14;
             aboutName.FontWeight = FontWeights.Bold;

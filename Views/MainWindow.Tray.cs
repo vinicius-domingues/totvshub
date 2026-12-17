@@ -94,11 +94,7 @@ namespace TOTVSHub
 
             _trayIcon = new System.Windows.Forms.NotifyIcon();
             _trayIcon.Icon = TotvsLogo.CreateTotvsTrayIcon(_cachedSvgPath);
-#if CORP
-            _trayIcon.Text = "TOTVSHub Corp";
-#else
             _trayIcon.Text = "TOTVSHub";
-#endif
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += delegate { RestaurarJanelaPrincipal(); };
 
@@ -300,11 +296,7 @@ namespace TOTVSHub
             if (_trayMenu == null) return;
             _trayMenu.Items.Clear();
 
-#if CORP
-            var openItem = new System.Windows.Forms.ToolStripMenuItem("Abrir TOTVSHub Corp");
-#else
             var openItem = new System.Windows.Forms.ToolStripMenuItem("Abrir TOTVSHub");
-#endif
             openItem.Font = new System.Drawing.Font(_trayMenu.Font, System.Drawing.FontStyle.Bold);
             openItem.ForeColor = Color.White;
             openItem.Click += delegate { RestaurarJanelaPrincipal(); };
@@ -449,7 +441,7 @@ namespace TOTVSHub
 
             var checkUpdateItem = new System.Windows.Forms.ToolStripMenuItem("Verificar atualizações");
             checkUpdateItem.ForeColor = Color.FromArgb(56, 189, 248);
-            checkUpdateItem.Click += delegate { AbrirDriveAtualizacoes(); };
+            checkUpdateItem.Click += delegate { Dispatcher.BeginInvoke(new Action(delegate { RestaurarJanelaPrincipal(); VerificarAtualizacaoComManifestoAsync(false); })); };
             _trayMenu.Items.Add(checkUpdateItem);
 
             _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
