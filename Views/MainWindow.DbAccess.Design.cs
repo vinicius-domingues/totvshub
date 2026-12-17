@@ -88,6 +88,7 @@ namespace TOTVSHub
 
                 _dbAccessScrollViewer = new ScrollViewer();
                 _dbAccessScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                _dbAccessScrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 _dbAccessScrollViewer.Padding = new Thickness(20, 4, 20, 18);
 
                 StackPanel sp = new StackPanel();
@@ -131,7 +132,7 @@ namespace TOTVSHub
             if (_isCardsViewMode)
             {
                 System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
-                ug.Columns = 2;
+                ug.Columns = (ActualWidth >= 1080) ? 2 : 1;
                 ug.VerticalAlignment = VerticalAlignment.Top;
                 _dbAccessCardsContainer = ug;
                 if (_dbAccessScrollViewer != null) _dbAccessScrollViewer.Content = _dbAccessCardsContainer;
@@ -644,7 +645,7 @@ namespace TOTVSHub
                         if (!(_dbAccessCardsContainer is System.Windows.Controls.Primitives.UniformGrid))
                         {
                             System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
-                            ug.Columns = 2;
+                            ug.Columns = (ActualWidth >= 1080) ? 2 : 1;
                             ug.VerticalAlignment = VerticalAlignment.Top;
                             _dbAccessCardsContainer = ug;
                             if (_dbAccessScrollViewer != null) _dbAccessScrollViewer.Content = _dbAccessCardsContainer;
@@ -878,8 +879,8 @@ namespace TOTVSHub
                     titleWrap.Children.Add(btnCopyName);
                     infoStack.Children.Add(titleWrap);
 
-                    StackPanel pathStack = new StackPanel();
-                    pathStack.Orientation = Orientation.Horizontal;
+                    DockPanel pathStack = new DockPanel();
+                    pathStack.LastChildFill = true;
                     pathStack.Margin = new Thickness(0, 3, 0, 6);
 
                     TextBlock lblFolder = new TextBlock();
@@ -891,8 +892,8 @@ namespace TOTVSHub
                     lblFolder.VerticalAlignment = VerticalAlignment.Center;
                     lblFolder.MouseEnter += delegate { lblFolder.Foreground = UiTheme.AccentLightBlue; lblFolder.TextDecorations = TextDecorations.Underline; };
                     lblFolder.MouseLeave += delegate { lblFolder.Foreground = UiTheme.TextMuted; lblFolder.TextDecorations = null; };
+                    lblFolder.TextTrimming = TextTrimming.CharacterEllipsis;
                     lblFolder.MouseLeftButtonUp += delegate { AbrirNoExplorer(_dbAccessConfig.FolderPath); };
-                    pathStack.Children.Add(lblFolder);
 
                     Button btnCopyPath = UiTheme.CreateFramelessIconButton(
                         UiTheme.CreateCopyIcon(UiTheme.TextMuted, 11),
@@ -901,12 +902,13 @@ namespace TOTVSHub
                     btnCopyPath.Margin = new Thickness(6, 0, 0, 0);
                     btnCopyPath.VerticalAlignment = VerticalAlignment.Center;
                     btnCopyPath.Click += delegate { try { Clipboard.SetText(_dbAccessConfig.FolderPath ?? ""); } catch { } };
+                    DockPanel.SetDock(btnCopyPath, Dock.Right);
                     pathStack.Children.Add(btnCopyPath);
+                    pathStack.Children.Add(lblFolder);
                     infoStack.Children.Add(pathStack);
 
                     Grid metaContainer = new Grid();
                     metaContainer.Margin = new Thickness(0, 2, 0, 4);
-                    metaContainer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     metaContainer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                     WrapPanel metaWrap = new WrapPanel();

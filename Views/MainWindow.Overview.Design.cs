@@ -653,6 +653,7 @@ namespace TOTVSHub
             cpuBarTrack.Background = UiTheme.BrushFromHex("#0F172A");
             cpuBarTrack.CornerRadius = new CornerRadius(3);
             cpuBarTrack.Margin = new Thickness(0, 4, 0, 0);
+            cpuBarTrack.ClipToBounds = true;
 
             Border cpuBarFill = new Border();
             cpuBarFill.Height = 6;
@@ -695,6 +696,7 @@ namespace TOTVSHub
             ramBarTrack.Background = UiTheme.BrushFromHex("#0F172A");
             ramBarTrack.CornerRadius = new CornerRadius(3);
             ramBarTrack.Margin = new Thickness(0, 4, 0, 0);
+            ramBarTrack.ClipToBounds = true;
 
             Border ramBarFill = new Border();
             ramBarFill.Height = 6;

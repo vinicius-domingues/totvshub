@@ -38,6 +38,8 @@ namespace TOTVSHub
         private TextBlock _licenseStatsLabel;
         private DateTime _licenseLastUpdatedTime = DateTime.Now;
         private string _licenseFilterText = "";
+        private bool _licenseIsChecking = false;
+        private bool _licenseHasCheckedOnce = false;
 
         private void InicializarLicenseConfig()
         {
@@ -244,15 +246,28 @@ namespace TOTVSHub
 
         private void AtualizarEstadoLicenseAsync()
         {
+            if (_licenseIsChecking) return;
+            _licenseIsChecking = true;
+            if (_currentTab == HubActiveTab.License && _licenseContentPanel != null && !_licenseHasCheckedOnce)
+                RenderizarConteudoLicense();
+
             ThreadPool.QueueUserWorkItem(delegate
             {
-                TestarStatusLicenseSync();
-                Dispatcher.BeginInvoke(new Action(delegate
+                try
                 {
-                    _licenseLastUpdatedTime = DateTime.Now;
-                    if (_currentTab == HubActiveTab.License && _licenseContentPanel != null)
-                        RenderizarConteudoLicense();
-                }));
+                    TestarStatusLicenseSync();
+                }
+                finally
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        _licenseIsChecking = false;
+                        _licenseHasCheckedOnce = true;
+                        _licenseLastUpdatedTime = DateTime.Now;
+                        if (_currentTab == HubActiveTab.License && _licenseContentPanel != null)
+                            RenderizarConteudoLicense();
+                    }));
+                }
             });
         }
 
@@ -285,6 +300,7 @@ namespace TOTVSHub
 
             ScrollViewer sv = new ScrollViewer();
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             sv.Padding = new Thickness(20, 4, 20, 18);
 
             _licenseContentPanel = new StackPanel();
@@ -443,9 +459,13 @@ namespace TOTVSHub
 
         private void AtualizarTextoBarraInfoLicense()
         {
+            bool avaliando = (!_licenseHasCheckedOnce || _licenseIsChecking);
+
             if (_licenseFolderLabel != null)
             {
-                if (!string.IsNullOrEmpty(_licenseLocalFolder))
+                if (avaliando && !_licenseHasCheckedOnce)
+                    _licenseFolderLabel.Text = "Diretório: Avaliando arquivos .ini e verificando se o License Server é remoto ou local...";
+                else if (!string.IsNullOrEmpty(_licenseLocalFolder))
                     _licenseFolderLabel.Text = "Diretório: " + _licenseLocalFolder;
                 else if (!_licenseIsLocal)
                     _licenseFolderLabel.Text = string.Format("Diretório: Remoto ({0}:{1})", _licenseDetectedHost, _licenseDetectedPort);
@@ -455,15 +475,25 @@ namespace TOTVSHub
 
             if (_licenseLastUpdateLabel != null)
             {
-                _licenseLastUpdateLabel.Text = string.Format("Atualizado em {0:dd/MM/yyyy HH:mm:ss}  •", _licenseLastUpdatedTime);
+                _licenseLastUpdateLabel.Text = avaliando && !_licenseHasCheckedOnce
+                    ? "Avaliando configurações...  •"
+                    : string.Format("Atualizado em {0:dd/MM/yyyy HH:mm:ss}  •", _licenseLastUpdatedTime);
             }
 
             if (_licenseStatsLabel != null)
             {
-                _licenseStatsLabel.Text = _licensePortOpen
-                    ? string.Format("Online ({0}ms)", _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
-                    : "Offline";
-                _licenseStatsLabel.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.TextSecondary;
+                if (avaliando && !_licenseHasCheckedOnce)
+                {
+                    _licenseStatsLabel.Text = "Verificando...";
+                    _licenseStatsLabel.Foreground = UiTheme.AccentLightBlue;
+                }
+                else
+                {
+                    _licenseStatsLabel.Text = _licensePortOpen
+                        ? string.Format("Online ({0}ms)", _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
+                        : "Offline";
+                    _licenseStatsLabel.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.TextSecondary;
+                }
             }
         }
 
@@ -473,10 +503,12 @@ namespace TOTVSHub
             _licenseContentPanel.Children.Clear();
             AtualizarTextoBarraInfoLicense();
 
+            bool avaliandoInicial = (!_licenseHasCheckedOnce || (_licenseIsChecking && !_licensePortOpen));
+
             // Card Principal do License Server
             Border mainCard = new Border();
             mainCard.Background = UiTheme.BgCard;
-            mainCard.BorderBrush = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.BorderSubtle;
+            mainCard.BorderBrush = avaliandoInicial ? UiTheme.AccentLightBlue : (_licensePortOpen ? UiTheme.AccentGreen : UiTheme.BorderSubtle);
             mainCard.BorderThickness = new Thickness(1);
             mainCard.CornerRadius = new CornerRadius(12);
             mainCard.Padding = new Thickness(18, 16, 18, 16);
@@ -490,7 +522,9 @@ namespace TOTVSHub
 
             StackPanel titleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             TextBlock lblName = new TextBlock();
-            lblName.Text = _licenseIsLocal ? "License Server Local" : "License Server Remoto";
+            lblName.Text = avaliandoInicial
+                ? "License Server"
+                : (_licenseIsLocal ? "License Server Local" : "License Server Remoto");
             lblName.Foreground = UiTheme.TextPrimary;
             lblName.FontSize = 16;
             lblName.FontWeight = FontWeights.Bold;
@@ -499,11 +533,13 @@ namespace TOTVSHub
             infoStack.Children.Add(titleRow);
 
             TextBlock lblFolder = new TextBlock();
-            lblFolder.Text = !string.IsNullOrEmpty(_licenseLocalFolder)
-                ? "Pasta local monitorada: " + _licenseLocalFolder
-                : (_licenseIsLocal
-                    ? "License Server local detectado — clique no ícone de pasta acima para monitorar versão do binário, logs e controle do serviço."
-                    : string.Format("Monitoramento de porta TCP ativo em {0}:{1}.", _licenseDetectedHost, _licenseDetectedPort));
+            lblFolder.Text = avaliandoInicial
+                ? "Avaliando todos os arquivos .ini (DBAccess e AppServers) e verificando se o License Server é remoto ou local..."
+                : (!string.IsNullOrEmpty(_licenseLocalFolder)
+                    ? "Pasta local monitorada: " + _licenseLocalFolder
+                    : (_licenseIsLocal
+                        ? "License Server local detectado — clique no ícone de pasta acima para monitorar versão do binário, logs e controle do serviço."
+                        : string.Format("Monitoramento de porta TCP ativo em {0}:{1}.", _licenseDetectedHost, _licenseDetectedPort)));
             lblFolder.Foreground = UiTheme.TextSecondary;
             lblFolder.FontSize = 12;
             lblFolder.TextWrapping = TextWrapping.Wrap;
@@ -540,16 +576,22 @@ namespace TOTVSHub
             };
 
             Border statusPill = new Border();
-            statusPill.Background = _licensePortOpen ? UiTheme.BrushFromHex("#052E16") : UiTheme.BrushFromHex("#450A0A");
-            statusPill.BorderBrush = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
+            statusPill.Background = avaliandoInicial
+                ? UiTheme.BrushFromHex("#0C4A6E")
+                : (_licensePortOpen ? UiTheme.BrushFromHex("#052E16") : UiTheme.BrushFromHex("#450A0A"));
+            statusPill.BorderBrush = avaliandoInicial
+                ? UiTheme.AccentLightBlue
+                : (_licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed);
             statusPill.BorderThickness = new Thickness(1);
             statusPill.CornerRadius = new CornerRadius(6);
             statusPill.Padding = new Thickness(10, 3, 10, 3);
             statusPill.HorizontalAlignment = HorizontalAlignment.Right;
             statusPill.Margin = new Thickness(0, 0, 0, 10);
-            statusPill.ToolTip = _licensePortOpen
-                ? string.Format("Respondendo em {0}:{1} ({2}ms)", _licenseDetectedHost, _licenseDetectedPort, _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
-                : string.Format("Porta {0}:{1} inacessível", _licenseDetectedHost, _licenseDetectedPort);
+            statusPill.ToolTip = avaliandoInicial
+                ? "Avaliando configurações dos .ini e testando conexão com o License Server..."
+                : (_licensePortOpen
+                    ? string.Format("Respondendo em {0}:{1} ({2}ms)", _licenseDetectedHost, _licenseDetectedPort, _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
+                    : string.Format("Porta {0}:{1} inacessível", _licenseDetectedHost, _licenseDetectedPort));
 
             StackPanel statusSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Border statusDot = new Border
@@ -557,13 +599,17 @@ namespace TOTVSHub
                 Width = 7,
                 Height = 7,
                 CornerRadius = new CornerRadius(4),
-                Background = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed,
+                Background = avaliandoInicial
+                    ? UiTheme.AccentLightBlue
+                    : (_licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0)
             };
             TextBlock statusTxt = new TextBlock();
-            statusTxt.Text = _licensePortOpen ? "ONLINE" : "OFFLINE";
-            statusTxt.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
+            statusTxt.Text = avaliandoInicial ? "AVALIANDO..." : (_licensePortOpen ? "ONLINE" : "OFFLINE");
+            statusTxt.Foreground = avaliandoInicial
+                ? UiTheme.AccentLightBlue
+                : (_licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed);
             statusTxt.FontSize = 10.5;
             statusTxt.FontWeight = FontWeights.Bold;
             statusTxt.VerticalAlignment = VerticalAlignment.Center;
@@ -572,7 +618,7 @@ namespace TOTVSHub
             statusPill.Child = statusSp;
             rightCol.Children.Add(statusPill);
 
-            if (_licenseIsLocal)
+            if (!avaliandoInicial && _licenseIsLocal)
             {
                 StackPanel powerRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 6) };
 

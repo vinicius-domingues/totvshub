@@ -116,6 +116,7 @@ namespace TOTVSHub
 
         private DispatcherTimer _monitorTimer;
         private DispatcherTimer _basesRefreshTimer;
+        private DispatcherTimer _layoutDebounceTimer;
 
         private System.Windows.Forms.NotifyIcon _trayIcon;
         private System.Windows.Forms.ContextMenuStrip _trayMenu;
@@ -175,6 +176,8 @@ namespace TOTVSHub
             WindowStyle = WindowStyle.None;
             Background = UiTheme.BgWindow;
             FontFamily = new FontFamily("Segoe UI");
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
 
             UiTheme.ApplyWindowChromeState(this, false);
 
@@ -187,18 +190,17 @@ namespace TOTVSHub
                     _mainShellBorder.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(12);
                     _mainShellBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1);
                 }
-                if (_isInDashboardView && !_needsOnboarding)
-                {
-                    RenderizarCards();
-                }
+                AgendarAtualizacaoLayoutResponsivo();
             };
 
             SizeChanged += delegate
             {
-                if (_isInDashboardView && !_needsOnboarding && WindowState == WindowState.Maximized)
-                {
-                    AtualizarColunasGridMaximizado();
-                }
+                AgendarAtualizacaoLayoutResponsivo();
+            };
+
+            LocationChanged += delegate
+            {
+                AgendarAtualizacaoLayoutResponsivo();
             };
 
             InicializarBandejaWindows();
@@ -249,7 +251,72 @@ namespace TOTVSHub
             if (source != null)
             {
                 source.AddHook(NativeWin32.MultiMonitorWndProc);
+                source.AddHook(ResponsiveMonitorWndProc);
             }
+        }
+
+        private IntPtr ResponsiveMonitorWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            // WM_DPICHANGED (0x02E0) ou WM_EXITSIZEMOVE (0x0232) ou WM_DISPLAYCHANGE (0x007E)
+            if (msg == 0x02E0 || msg == 0x0232 || msg == 0x007E)
+            {
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(delegate
+                {
+                    AtualizarLayoutResponsivoAtual();
+                }));
+            }
+            return IntPtr.Zero;
+        }
+
+        private void AgendarAtualizacaoLayoutResponsivo()
+        {
+            if (_layoutDebounceTimer == null)
+            {
+                _layoutDebounceTimer = new DispatcherTimer();
+                _layoutDebounceTimer.Interval = TimeSpan.FromMilliseconds(90);
+                _layoutDebounceTimer.Tick += delegate
+                {
+                    _layoutDebounceTimer.Stop();
+                    AtualizarLayoutResponsivoAtual();
+                };
+            }
+            _layoutDebounceTimer.Stop();
+            _layoutDebounceTimer.Start();
+        }
+
+        private void AtualizarLayoutResponsivoAtual()
+        {
+            try
+            {
+                int targetCols = (ActualWidth >= 1080) ? 2 : 1;
+
+                System.Windows.Controls.Primitives.UniformGrid ambGrid = _cardsContainer as System.Windows.Controls.Primitives.UniformGrid;
+                if (ambGrid != null && ambGrid.Columns != targetCols)
+                {
+                    ambGrid.Columns = targetCols;
+                }
+
+                System.Windows.Controls.Primitives.UniformGrid dbGrid = _dbAccessCardsContainer as System.Windows.Controls.Primitives.UniformGrid;
+                if (dbGrid != null && dbGrid.Columns != targetCols)
+                {
+                    dbGrid.Columns = targetCols;
+                }
+
+                if (_mainShellBorder != null)
+                {
+                    _mainShellBorder.InvalidateMeasure();
+                    _mainShellBorder.InvalidateArrange();
+                }
+
+                FrameworkElement currentFe = _pageHost != null ? (_pageHost.Content as FrameworkElement) : null;
+                if (currentFe != null)
+                {
+                    currentFe.InvalidateMeasure();
+                    currentFe.InvalidateArrange();
+                    currentFe.UpdateLayout();
+                }
+            }
+            catch { }
         }
 
         public string ObterCaminhoSubpastaBase(AmbienteInfo amb)

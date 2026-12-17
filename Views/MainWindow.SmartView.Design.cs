@@ -47,6 +47,7 @@ namespace TOTVSHub
 
             _svScrollViewer = new ScrollViewer();
             _svScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            _svScrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             _svScrollViewer.Padding = new Thickness(20, 4, 20, 18);
 
             _svCardsContainer = new StackPanel();

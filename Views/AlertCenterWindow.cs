@@ -79,6 +79,7 @@ namespace TOTVSHub
 
             ScrollViewer scroll = new ScrollViewer();
             scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             scroll.Padding = new Thickness(18, 14, 18, 18);
 
             StackPanel listPanel = new StackPanel();

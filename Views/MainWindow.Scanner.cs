@@ -120,6 +120,7 @@ namespace TOTVSHub
 
                         RecalcularAlertas();
                         RenderizarCards();
+                        AtualizarEstadoLicenseAsync();
                         if (isFirstScan)
                         {
                             if (!_needsOnboarding && _currentTab == HubActiveTab.HomeOverview)

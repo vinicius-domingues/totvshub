@@ -295,6 +295,7 @@ namespace TOTVSHub
                     
                     ScrollViewer scroll = new ScrollViewer();
                     scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                    scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
                     scroll.Padding = new Thickness(20, 4, 20, 18);
                     _cardsScrollViewer = scroll;
         
@@ -337,7 +338,7 @@ namespace TOTVSHub
             if (_isCardsViewMode)
             {
                 System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
-                ug.Columns = 2;
+                ug.Columns = (ActualWidth >= 1080) ? 2 : 1;
                 ug.VerticalAlignment = VerticalAlignment.Top;
                 _cardsContainer = ug;
                 if (_cardsScrollViewer != null) _cardsScrollViewer.Content = _cardsContainer;
@@ -518,7 +519,7 @@ namespace TOTVSHub
                         if (!(_cardsContainer is System.Windows.Controls.Primitives.UniformGrid))
                         {
                             System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
-                            ug.Columns = 2;
+                            ug.Columns = (ActualWidth >= 1080) ? 2 : 1;
                             ug.VerticalAlignment = VerticalAlignment.Top;
                             _cardsContainer = ug;
                             if (_cardsScrollViewer != null) _cardsScrollViewer.Content = _cardsContainer;
@@ -962,8 +963,8 @@ namespace TOTVSHub
                     infoColumn.Children.Add(titleWrap);
         
                     
-                    StackPanel pathStack = new StackPanel();
-                    pathStack.Orientation = Orientation.Horizontal;
+                    DockPanel pathStack = new DockPanel();
+                    pathStack.LastChildFill = true;
                     pathStack.Margin = new Thickness(0, 3, 0, 6);
         
                     TextBlock lblPath = new TextBlock();
@@ -988,8 +989,6 @@ namespace TOTVSHub
                     {
                         AbrirNoExplorer(amb.AppDir);
                     };
-                    pathStack.Children.Add(lblPath);
-        
                     Button btnCopyPath = UiTheme.CreateFramelessIconButton(
                         UiTheme.CreateCopyIcon(UiTheme.TextMuted, 11),
                         "Copiar caminho da pasta");
@@ -1004,13 +1003,14 @@ namespace TOTVSHub
                         }
                         catch { }
                     };
+                    DockPanel.SetDock(btnCopyPath, Dock.Right);
                     pathStack.Children.Add(btnCopyPath);
+                    pathStack.Children.Add(lblPath);
         
                     infoColumn.Children.Add(pathStack);
         
                     Grid metaContainer = new Grid();
                     metaContainer.Margin = new Thickness(0, 2, 0, 4);
-                    metaContainer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     metaContainer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                     WrapPanel metaWrap = new WrapPanel();

@@ -72,6 +72,7 @@ namespace TOTVSHub
             {
                 _isInDashboardView = (tab == HubActiveTab.Ambientes);
                 _pageHost.Content = cachedView;
+                AtualizarLayoutResponsivoAtual();
 
                 Border bdg;
                 if (_cachedAlertBadges.TryGetValue(tab, out bdg) && bdg != null) _alertBadge = bdg;

@@ -227,7 +227,11 @@ namespace TOTVSHub
 
                 Border cpuBar;
                 if (_overviewCpuBars.TryGetValue(item.Id, out cpuBar))
-                    cpuBar.Width = Math.Max(2, Math.Min(180, (item.CpuPercent / 100.0) * 180));
+                {
+                    FrameworkElement cpuParent = cpuBar.Parent as FrameworkElement;
+                    double maxCpuW = (cpuParent != null && cpuParent.ActualWidth > 4) ? cpuParent.ActualWidth : 100.0;
+                    cpuBar.Width = Math.Max(2, Math.Min(maxCpuW, (item.CpuPercent / 100.0) * maxCpuW));
+                }
 
                 TextBlock ramTxt;
                 if (_overviewRamTexts.TryGetValue(item.Id, out ramTxt))
@@ -235,7 +239,11 @@ namespace TOTVSHub
 
                 Border ramBar;
                 if (_overviewRamBars.TryGetValue(item.Id, out ramBar))
-                    ramBar.Width = Math.Max(2, Math.Min(180, (item.RamMb / 2048.0) * 180));
+                {
+                    FrameworkElement ramParent = ramBar.Parent as FrameworkElement;
+                    double maxRamW = (ramParent != null && ramParent.ActualWidth > 4) ? ramParent.ActualWidth : 100.0;
+                    ramBar.Width = Math.Max(2, Math.Min(maxRamW, (item.RamMb / 2048.0) * maxRamW));
+                }
             }
 
             AtualizarBordasSelecaoOverview();
