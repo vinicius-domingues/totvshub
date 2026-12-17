@@ -56,6 +56,7 @@ namespace TOTVSHub
                 {
                     Dictionary<string, object> payload = new Dictionary<string, object>();
                     payload["usuario"] = user;
+                    payload["versao"] = UiTheme.AppVersion;
                     payload["acao"] = cleanAction;
 
                     JavaScriptSerializer js = new JavaScriptSerializer();

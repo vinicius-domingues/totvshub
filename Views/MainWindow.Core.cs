@@ -210,7 +210,7 @@ namespace TOTVSHub
 
             InicializarBandejaWindows();
             BuildShellAndDashboard();
-            RegistrarUsoFuncionalidade("abriu TOTVSHub (v" + UiTheme.AppVersion + ")");
+            RegistrarUsoFuncionalidade("abriu TOTVSHub");
 
             _monitorTimer = new DispatcherTimer();
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
