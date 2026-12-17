@@ -8,3 +8,5 @@ graphify-out/
 tools/
 Dist_Protected/
 Output/
+telemetry-service/*.db*
+telemetry-service/logs/
