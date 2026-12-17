@@ -11,7 +11,7 @@ namespace TOTVSHub
 {
     public partial class MainWindow : Window
     {
-        private const string DefaultTelemetryPingUrl = "http://10.171.83.139:5000/api/ping";
+        private const string DefaultTelemetryPingUrl = "http://10.171.83.139:5050/api/ping";
         private string _telemetryUrlOverride = null;
 
         private string ObterUrlTelemetria()

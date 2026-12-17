@@ -30,7 +30,7 @@ services:
       DATABASE_URL: postgresql://totvshub:totvshub_pass_2026@db:5432/totvshub_telemetry
       TXT_LOG_PATH: /app/data/totvshub_uso.txt
     ports:
-      - "5000:5000"
+      - "5050:5000"
     volumes:
       - ./data:/app/data
 
