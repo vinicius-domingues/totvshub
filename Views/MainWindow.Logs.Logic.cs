@@ -42,7 +42,6 @@ namespace TOTVSHub
         private TimeSpan _activeLogLastCpuTime = TimeSpan.Zero;
         private DateTime _activeLogLastCpuSample = DateTime.MinValue;
         private string _cachedFullLogContent = "";
-        private bool _logUseRegex = false;
         private string _logQuickChipFilter = "";
         private Border _logErrorCountBadge;
         private TextBlock _logErrorCountBadgeText;
@@ -489,35 +488,14 @@ namespace TOTVSHub
             string[] lines = _cachedFullLogContent.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
             List<string> filtered = new List<string>();
 
-            System.Text.RegularExpressions.Regex rx = null;
-            if (_logUseRegex && !string.IsNullOrEmpty(q))
-            {
-                try
-                {
-                    rx = new System.Text.RegularExpressions.Regex(q, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                }
-                catch
-                {
-                    rx = null;
-                }
-            }
-
             foreach (string line in lines)
             {
                 if (!string.IsNullOrEmpty(chip) && line.IndexOf(chip, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
 
-                if (!string.IsNullOrEmpty(q))
-                {
-                    if (_logUseRegex && rx != null)
-                    {
-                        if (!rx.IsMatch(line)) continue;
-                    }
-                    else
-                    {
-                        if (line.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    }
-                }
+                if (!string.IsNullOrEmpty(q) && line.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
                 filtered.Add(line);
             }
 

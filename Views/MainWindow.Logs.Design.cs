@@ -23,7 +23,6 @@ namespace TOTVSHub
             _activeLogTypeHint = logTypeHint;
             _activeLogPid = pid;
             _activeLogAutoScroll = true;
-            _logUseRegex = false;
             _logQuickChipFilter = !string.IsNullOrWhiteSpace(initialFilter) ? initialFilter.Trim() : "";
             _activeLogLastFileLength = 0;
             _activeLogLastCpuTime = TimeSpan.Zero;
@@ -339,25 +338,6 @@ namespace TOTVSHub
                 chipsRow.Children.Add(chip);
             }
             updateChipStyles();
-
-            CheckBox chkRegex = new CheckBox();
-            chkRegex.Content = "Regex";
-            chkRegex.Foreground = UiTheme.TextSecondary;
-            chkRegex.FontSize = 11;
-            chkRegex.VerticalAlignment = VerticalAlignment.Center;
-            chkRegex.Margin = new Thickness(8, 0, 10, 4);
-            chkRegex.ToolTip = "Habilitar busca por Expressão Regular (Regex) na caixa de filtro";
-            chkRegex.Checked += delegate
-            {
-                _logUseRegex = true;
-                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
-            };
-            chkRegex.Unchecked += delegate
-            {
-                _logUseRegex = false;
-                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
-            };
-            chipsRow.Children.Add(chkRegex);
 
             _logErrorCountBadge = new Border();
             _logErrorCountBadge.Background = UiTheme.TagBg;
