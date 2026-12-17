@@ -365,7 +365,7 @@ namespace TOTVSHub
 
             Grid searchInner = new Grid();
             TextBlock searchPlaceholder = new TextBlock();
-            searchPlaceholder.Text = "Filtrar host, porta, serviço ou ambientes usando License Server...";
+            searchPlaceholder.Text = "Filtrar host, porta, serviço, SpecialKey ou ambientes...";
             searchPlaceholder.Foreground = UiTheme.TextMuted;
             searchPlaceholder.FontSize = 13;
             searchPlaceholder.VerticalAlignment = VerticalAlignment.Center;
@@ -714,6 +714,400 @@ namespace TOTVSHub
                     }
                 }
             }
+
+            RenderizarSecaoSpecialKeysLicense(filter);
+        }
+
+        private void RenderizarSecaoSpecialKeysLicense(string filter)
+        {
+            if (_licenseContentPanel == null || _ambientes == null) return;
+
+            List<AmbienteInfo> visiveis = _ambientes
+                .Where(a => a != null &&
+                            !_hiddenDirs.Contains(a.AppDir) &&
+                            (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                .ToList();
+
+            Dictionary<string, int> keyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> todasKeysEmUso = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (AmbienteInfo a in visiveis)
+            {
+                string sk = (a.SpecialKey ?? "").Trim();
+                if (!string.IsNullOrEmpty(sk))
+                {
+                    todasKeysEmUso.Add(sk);
+                    int c;
+                    keyCounts.TryGetValue(sk, out c);
+                    keyCounts[sk] = c + 1;
+                }
+            }
+
+            int dupEnvsCount = visiveis.Count(a =>
+            {
+                string sk = (a.SpecialKey ?? "").Trim();
+                int c;
+                return !string.IsNullOrEmpty(sk) && keyCounts.TryGetValue(sk, out c) && c > 1;
+            });
+
+            DockPanel headerDock = new DockPanel { Margin = new Thickness(0, 18, 0, 10) };
+
+            Border badgeSummary = new Border
+            {
+                Background = dupEnvsCount > 0 ? UiTheme.BrushFromHex("#450A0A") : UiTheme.BrushFromHex("#052E16"),
+                BorderBrush = dupEnvsCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(9, 2, 9, 2),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            TextBlock badgeTxt = new TextBlock
+            {
+                Text = dupEnvsCount > 0
+                    ? string.Format("⚠ {0} base(s) com SpecialKey duplicada", dupEnvsCount)
+                    : "✓ Todas as SpecialKeys são únicas",
+                Foreground = dupEnvsCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen,
+                FontSize = 11,
+                FontWeight = FontWeights.Bold
+            };
+            badgeSummary.Child = badgeTxt;
+            DockPanel.SetDock(badgeSummary, Dock.Right);
+            headerDock.Children.Add(badgeSummary);
+
+            TextBlock lblSec = new TextBlock
+            {
+                Text = string.Format("SpecialKey das Bases Não Ocultas ({0})", visiveis.Count),
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            headerDock.Children.Add(lblSec);
+            _licenseContentPanel.Children.Add(headerDock);
+
+            List<AmbienteInfo> ordenados = visiveis
+                .OrderBy(a =>
+                {
+                    string sk = (a.SpecialKey ?? "").Trim();
+                    int c;
+                    bool isDup = !string.IsNullOrEmpty(sk) && keyCounts.TryGetValue(sk, out c) && c > 1;
+                    return isDup ? 0 : (string.IsNullOrEmpty(sk) ? 2 : 1);
+                })
+                .ThenBy(a => a.SpecialKey ?? "", StringComparer.OrdinalIgnoreCase)
+                .ThenBy(a => a.NomeIni ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (AmbienteInfo amb in ordenados)
+            {
+                AmbienteInfo capAmb = amb;
+                string sk = (capAmb.SpecialKey ?? "").Trim();
+                int cnt = 0;
+                bool isDup = !string.IsNullOrEmpty(sk) && keyCounts.TryGetValue(sk, out cnt) && cnt > 1;
+
+                if (!string.IsNullOrEmpty(filter))
+                {
+                    string blob = string.Format("{0} {1} {2} {3}", capAmb.NomeIni ?? "", capAmb.PastaBase ?? "", capAmb.AppDir ?? "", sk).ToLowerInvariant();
+                    if (!blob.Contains(filter)) continue;
+                }
+
+                Border row = new Border
+                {
+                    Background = isDup ? UiTheme.BrushFromHex(UiTheme.IsDark ? "#2A1215" : "#FEF2F2") : UiTheme.BgCard,
+                    BorderBrush = isDup ? UiTheme.AccentRed : UiTheme.BorderSubtle,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(14, 9, 14, 9),
+                    Margin = new Thickness(0, 0, 0, 6)
+                };
+
+                DockPanel dp = new DockPanel();
+
+                StackPanel rightPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(10, 0, 0, 0)
+                };
+                DockPanel.SetDock(rightPanel, Dock.Right);
+
+                if (isDup)
+                {
+                    Border dupPill = new Border
+                    {
+                        Background = UiTheme.BrushFromHex("#7F1D1D"),
+                        BorderBrush = UiTheme.AccentRed,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(5),
+                        Padding = new Thickness(7, 2, 7, 2),
+                        Margin = new Thickness(0, 0, 8, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    dupPill.Child = new TextBlock
+                    {
+                        Text = string.Format("DUPLICADO ({0}x)", cnt),
+                        Foreground = Brushes.White,
+                        FontSize = 9.5,
+                        FontWeight = FontWeights.Bold
+                    };
+                    rightPanel.Children.Add(dupPill);
+                }
+
+                Border keyPill = CreateMetaPill("SpecialKey", string.IsNullOrEmpty(sk) ? "(não definido)" : sk);
+                keyPill.Margin = new Thickness(0, 0, isDup ? 8 : 0, 0);
+                keyPill.VerticalAlignment = VerticalAlignment.Center;
+                if (isDup) keyPill.BorderBrush = UiTheme.AccentRed;
+                rightPanel.Children.Add(keyPill);
+
+                if (isDup)
+                {
+                    Button btnFixKey = UiTheme.CreateActionButton("Alterar prefixo", "#D97706", "#F59E0B");
+                    btnFixKey.Height = 26;
+                    btnFixKey.Padding = new Thickness(10, 0, 10, 0);
+                    btnFixKey.FontSize = 11;
+                    btnFixKey.ToolTip = "Adicionar algumas letras na frente do SpecialKey para eliminar a duplicidade";
+                    btnFixKey.Click += delegate
+                    {
+                        AbrirModalAlterarPrefixoSpecialKey(capAmb, todasKeysEmUso);
+                    };
+                    rightPanel.Children.Add(btnFixKey);
+                }
+
+                dp.Children.Add(rightPanel);
+
+                StackPanel leftPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                leftPanel.Children.Add(new TextBlock
+                {
+                    Text = string.Format("{0}  ({1})", capAmb.NomeIni, capAmb.PastaBase),
+                    Foreground = UiTheme.TextPrimary,
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                leftPanel.Children.Add(new TextBlock
+                {
+                    Text = capAmb.AppDir ?? "",
+                    Foreground = UiTheme.TextMuted,
+                    FontSize = 10.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                dp.Children.Add(leftPanel);
+
+                row.Child = dp;
+                _licenseContentPanel.Children.Add(row);
+            }
+        }
+
+        private static string SugerirPrefixoUnicoSpecialKey(AmbienteInfo amb, string currentKey, HashSet<string> usedKeys)
+        {
+            List<string> candidates = new List<string>();
+
+            // Tenta 2-3 letras derivadas do nome do ambiente ou pasta
+            string src = !string.IsNullOrWhiteSpace(amb.NomeIni) ? amb.NomeIni : (amb.PastaBase ?? "");
+            string lettersOnly = "";
+            foreach (char ch in src)
+            {
+                if (char.IsLetter(ch)) lettersOnly += char.ToUpperInvariant(ch);
+            }
+            if (lettersOnly.Length >= 2)
+                candidates.Add(lettersOnly.Substring(0, Math.Min(3, lettersOnly.Length)) + "_");
+
+            string[] shortPrefixes = new string[] { "A_", "B_", "C_", "D_", "E_", "F_", "G_", "H_", "AA_", "AB_", "AC_", "AD_", "X1_", "X2_", "X3_" };
+            foreach (string sp in shortPrefixes) candidates.Add(sp);
+
+            foreach (string pref in candidates)
+            {
+                string test = pref + currentKey;
+                if (usedKeys == null || !usedKeys.Contains(test))
+                    return pref;
+            }
+            return "NEW_";
+        }
+
+        private void AbrirModalAlterarPrefixoSpecialKey(AmbienteInfo amb, HashSet<string> usedKeys)
+        {
+            if (amb == null || string.IsNullOrEmpty(amb.IniPath) || !File.Exists(amb.IniPath)) return;
+
+            string currentKey = (amb.SpecialKey ?? "").Trim();
+            string suggestedPrefix = SugerirPrefixoUnicoSpecialKey(amb, currentKey, usedKeys);
+
+            Window dlg = new Window();
+            dlg.Title = "Alterar SpecialKey — " + amb.NomeIni;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+            dlg.Owner = this;
+            dlg.Width = 500;
+            dlg.SizeToContent = SizeToContent.Height;
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            dlg.FontFamily = new FontFamily("Segoe UI");
+
+            StackPanel body = new StackPanel { Margin = new Thickness(20) };
+
+            body.Children.Add(new TextBlock
+            {
+                Text = string.Format("Base: {0} ({1})", amb.NomeIni, amb.PastaBase),
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+
+            body.Children.Add(new TextBlock
+            {
+                Text = "Informe algumas letras para colocar na frente do SpecialKey atual e torná-lo único no License Server:",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            body.Children.Add(new TextBlock { Text = "SpecialKey atual:", Foreground = UiTheme.TextMuted, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) });
+            Border curBox = new Border
+            {
+                Background = UiTheme.BgInput,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            curBox.Child = new TextBlock { Text = currentKey, Foreground = UiTheme.TextSecondary, FontSize = 12.5, FontFamily = new FontFamily("Consolas") };
+            body.Children.Add(curBox);
+
+            body.Children.Add(new TextBlock { Text = "Letras na frente (prefixo):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+            TextBox txtPrefix = new TextBox
+            {
+                Text = suggestedPrefix,
+                MaxLength = 12,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6),
+                FontSize = 13,
+                FontFamily = new FontFamily("Consolas"),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            body.Children.Add(txtPrefix);
+
+            Border previewBox = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.AccentGreen,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 8, 12, 8),
+                Margin = new Thickness(0, 0, 0, 16)
+            };
+            DockPanel prevDock = new DockPanel();
+            TextBlock lblPrevStatus = new TextBlock { FontSize = 11, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(lblPrevStatus, Dock.Right);
+            prevDock.Children.Add(lblPrevStatus);
+
+            StackPanel prevLeft = new StackPanel();
+            prevLeft.Children.Add(new TextBlock { Text = "Novo SpecialKey:", Foreground = UiTheme.TextMuted, FontSize = 10.5 });
+            TextBlock lblPreviewVal = new TextBlock { Foreground = UiTheme.TextPrimary, FontSize = 13.5, FontWeight = FontWeights.Bold, FontFamily = new FontFamily("Consolas") };
+            prevLeft.Children.Add(lblPreviewVal);
+            prevDock.Children.Add(prevLeft);
+            previewBox.Child = prevDock;
+            body.Children.Add(previewBox);
+
+            StackPanel footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnCancel.Margin = new Thickness(0, 0, 8, 0);
+            btnCancel.Click += delegate { dlg.Close(); };
+
+            Button btnApply = UiTheme.CreateActionButton("Aplicar alteração", "#059669", "#10B981");
+
+            Action updatePreview = delegate
+            {
+                string pref = (txtPrefix.Text ?? "").Trim();
+                string nextVal = pref + currentKey;
+                lblPreviewVal.Text = nextVal;
+
+                bool collision = string.IsNullOrEmpty(pref) || (usedKeys != null && usedKeys.Contains(nextVal));
+                if (string.IsNullOrEmpty(pref))
+                {
+                    previewBox.BorderBrush = UiTheme.AccentAmber;
+                    lblPrevStatus.Text = "Informe o prefixo";
+                    lblPrevStatus.Foreground = UiTheme.AccentAmber;
+                    btnApply.IsEnabled = false;
+                }
+                else if (collision)
+                {
+                    previewBox.BorderBrush = UiTheme.AccentRed;
+                    lblPrevStatus.Text = "⚠ Já existe em outra base";
+                    lblPrevStatus.Foreground = UiTheme.AccentRed;
+                    btnApply.IsEnabled = false;
+                }
+                else
+                {
+                    previewBox.BorderBrush = UiTheme.AccentGreen;
+                    lblPrevStatus.Text = "✓ Único";
+                    lblPrevStatus.Foreground = UiTheme.AccentGreen;
+                    btnApply.IsEnabled = true;
+                }
+            };
+
+            txtPrefix.TextChanged += delegate { updatePreview(); };
+            updatePreview();
+
+            btnApply.Click += delegate
+            {
+                string pref = (txtPrefix.Text ?? "").Trim();
+                string newKey = pref + currentKey;
+                if (string.IsNullOrEmpty(pref)) return;
+
+                try
+                {
+                    SalvarSnapshotIni(amb);
+                    List<IniSection> sections = ParseIniFile(amb.IniPath);
+
+                    IniSection targetSec = sections.FirstOrDefault(sc =>
+                        !sc.IsCommented && sc.Entries.Any(e => !e.IsPureComment && !e.IsCommented && string.Equals((e.Key ?? "").Trim(), "SpecialKey", StringComparison.OrdinalIgnoreCase)));
+                    if (targetSec == null)
+                        targetSec = sections.FirstOrDefault(sc => !sc.IsCommented && string.Equals(sc.Name, amb.NomeIni, StringComparison.OrdinalIgnoreCase));
+                    if (targetSec == null && sections.Count > 0)
+                        targetSec = sections[0];
+
+                    if (targetSec == null)
+                    {
+                        StyledDialog.Info(dlg, "Erro", "Não foi possível localizar a seção no appserver.ini.");
+                        return;
+                    }
+
+                    AtualizarOuAdicionarChave(targetSec, "SpecialKey", newKey);
+                    SalvarArquivoIni(amb.IniPath, sections);
+
+                    AtualizarDadosIniAmbiente(amb);
+                    if (amb.State == EnvRunState.Active)
+                        MarcarNecessitaReinicio(amb);
+
+                    RecalcularAlertas();
+                    RenderizarCards();
+                    RenderizarConteudoLicense();
+
+                    dlg.Close();
+                    NotificarWindows("SpecialKey Atualizada", string.Format("{0}: {1} -> {2}", amb.NomeIni, currentKey, newKey));
+                    StyledDialog.Info(this, "SpecialKey Atualizada",
+                        string.Format("SpecialKey de '{0}' alterada com sucesso!", amb.NomeIni),
+                        string.Format("Anterior: {0}\nNova: {1}\n\nUm snapshot automático do appserver.ini foi salvo antes da alteração.", currentKey, newKey));
+                }
+                catch (Exception ex)
+                {
+                    StyledDialog.Info(dlg, "Erro ao Salvar appserver.ini", ex.Message);
+                }
+            };
+
+            footer.Children.Add(btnCancel);
+            footer.Children.Add(btnApply);
+            body.Children.Add(footer);
+
+            dlg.Loaded += delegate
+            {
+                txtPrefix.Focus();
+                txtPrefix.SelectAll();
+            };
+
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, body, UiTheme.CreateKeyIcon(UiTheme.AccentLightBlue, 15));
+            dlg.ShowDialog();
         }
 
         private Border CriarLinhaConsumidorLicense(string nome, string endpoint, string path)
