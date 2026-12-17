@@ -23,7 +23,8 @@ namespace TOTVSHub
         private string _tdsVsCodePathsPrefPath;
         private string _tdsFilterText = "";
         private DateTime _tdsLastUpdatedTime = DateTime.Now;
-        private StackPanel _tdsContentPanel;
+        private StackPanel _tdsServersListPanel;
+        private StackPanel _tdsLaunchListPanel;
         private TextBlock _tdsFolderLabel;
         private TextBlock _tdsLastUpdateLabel;
         private TextBlock _tdsStatsLabel;
@@ -1023,16 +1024,153 @@ namespace TOTVSHub
             Grid.SetRow(divider, 2);
             rootGrid.Children.Add(divider);
 
-            ScrollViewer sv = new ScrollViewer();
-            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            sv.Padding = new Thickness(20, 4, 20, 18);
+            // Divisao 50% / 50%: Esquerda = servers.json | Direita = launch.json
+            Grid splitGrid = new Grid();
+            splitGrid.Margin = new Thickness(20, 4, 20, 16);
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            _tdsContentPanel = new StackPanel();
-            _tdsContentPanel.VerticalAlignment = VerticalAlignment.Top;
-            sv.Content = _tdsContentPanel;
-            Grid.SetRow(sv, 3);
-            rootGrid.Children.Add(sv);
+            // Painel Esquerdo: servers.json
+            Border leftPane = new Border
+            {
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 12, 14, 12)
+            };
+            Grid leftGrid = new Grid();
+            leftGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            leftGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            DockPanel srvHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            StackPanel srvHeaderBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(srvHeaderBtns, Dock.Right);
+
+            Button btnNewSrv = UiTheme.CreateActionButton("+ Novo", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnNewSrv.Height = 26;
+            btnNewSrv.Padding = new Thickness(10, 0, 10, 0);
+            btnNewSrv.Margin = new Thickness(0, 0, 6, 0);
+            btnNewSrv.FontSize = 11;
+            btnNewSrv.ToolTip = "Adicionar novo servidor em servers.json";
+            btnNewSrv.Click += delegate
+            {
+                if (!GarantirCaminhosTdsVsCode(true, false)) return;
+                AbrirModalEditarServerConfig(new Dictionary<string, object>(), true);
+            };
+            srvHeaderBtns.Children.Add(btnNewSrv);
+
+            Button btnOpenSrvJson = UiTheme.CreateActionButton("Abrir JSON", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnOpenSrvJson.Height = 26;
+            btnOpenSrvJson.Padding = new Thickness(10, 0, 10, 0);
+            btnOpenSrvJson.FontSize = 11;
+            btnOpenSrvJson.Click += delegate
+            {
+                if (!string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath))
+                    try { Process.Start(_tdsServersJsonPath); } catch { }
+                else
+                    AbrirModalConfigurarPastasTdsVsCode(true);
+            };
+            srvHeaderBtns.Children.Add(btnOpenSrvJson);
+            srvHeader.Children.Add(srvHeaderBtns);
+
+            srvHeader.Children.Add(new TextBlock
+            {
+                Text = "servers.json",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetRow(srvHeader, 0);
+            leftGrid.Children.Add(srvHeader);
+
+            ScrollViewer svLeft = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            _tdsServersListPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+            svLeft.Content = _tdsServersListPanel;
+            Grid.SetRow(svLeft, 1);
+            leftGrid.Children.Add(svLeft);
+            leftPane.Child = leftGrid;
+            Grid.SetColumn(leftPane, 0);
+            splitGrid.Children.Add(leftPane);
+
+            // Painel Direito: launch.json
+            Border rightPane = new Border
+            {
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 12, 14, 12)
+            };
+            Grid rightGrid = new Grid();
+            rightGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rightGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            DockPanel launchHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            StackPanel launchHeaderBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(launchHeaderBtns, Dock.Right);
+
+            Button btnNewLaunch = UiTheme.CreateActionButton("+ Novo", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnNewLaunch.Height = 26;
+            btnNewLaunch.Padding = new Thickness(10, 0, 10, 0);
+            btnNewLaunch.Margin = new Thickness(0, 0, 6, 0);
+            btnNewLaunch.FontSize = 11;
+            btnNewLaunch.ToolTip = "Adicionar nova configuração de debug em launch.json";
+            btnNewLaunch.Click += delegate
+            {
+                if (!GarantirCaminhosTdsVsCode(false, true)) return;
+                AbrirModalEditarLaunchConfig(new Dictionary<string, object>(), true);
+            };
+            launchHeaderBtns.Children.Add(btnNewLaunch);
+
+            Button btnOpenLaunchJson = UiTheme.CreateActionButton("Abrir JSON", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnOpenLaunchJson.Height = 26;
+            btnOpenLaunchJson.Padding = new Thickness(10, 0, 10, 0);
+            btnOpenLaunchJson.FontSize = 11;
+            btnOpenLaunchJson.Click += delegate
+            {
+                if (!string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) && File.Exists(_tdsLaunchJsonPath))
+                    try { Process.Start(_tdsLaunchJsonPath); } catch { }
+                else
+                    AbrirModalConfigurarPastasTdsVsCode(true);
+            };
+            launchHeaderBtns.Children.Add(btnOpenLaunchJson);
+            launchHeader.Children.Add(launchHeaderBtns);
+
+            launchHeader.Children.Add(new TextBlock
+            {
+                Text = "launch.json",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetRow(launchHeader, 0);
+            rightGrid.Children.Add(launchHeader);
+
+            ScrollViewer svRight = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            _tdsLaunchListPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+            svRight.Content = _tdsLaunchListPanel;
+            Grid.SetRow(svRight, 1);
+            rightGrid.Children.Add(svRight);
+            rightPane.Child = rightGrid;
+            Grid.SetColumn(rightPane, 2);
+            splitGrid.Children.Add(rightPane);
+
+            Grid.SetRow(splitGrid, 3);
+            rootGrid.Children.Add(splitGrid);
 
             _pageHost.Content = rootGrid;
             RegistrarAbaEmCache(HubActiveTab.TdsVsCode, rootGrid);
@@ -1183,8 +1321,9 @@ namespace TOTVSHub
 
         private void RenderizarConteudoTdsVsCode()
         {
-            if (_tdsContentPanel == null) return;
-            _tdsContentPanel.Children.Clear();
+            if (_tdsServersListPanel == null || _tdsLaunchListPanel == null) return;
+            _tdsServersListPanel.Children.Clear();
+            _tdsLaunchListPanel.Children.Clear();
 
             string srvDisplay = (!string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath)) ? _tdsServersJsonPath : "Não localizado";
             string launchDisplay = (!string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) && File.Exists(_tdsLaunchJsonPath)) ? _tdsLaunchJsonPath : "Não localizado";
@@ -1199,52 +1338,11 @@ namespace TOTVSHub
             int totalLaunch = 0;
 
             // =================================================================
-            // SECAO 1: SERVERS.JSON
+            // ESQUERDA (50%): SERVERS.JSON
             // =================================================================
-            DockPanel srvHeader = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
-            StackPanel srvHeaderBtns = new StackPanel { Orientation = Orientation.Horizontal };
-            DockPanel.SetDock(srvHeaderBtns, Dock.Right);
-
-            Button btnNewSrv = UiTheme.CreateActionButton("+ Novo Servidor", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-            btnNewSrv.Height = 28;
-            btnNewSrv.Padding = new Thickness(10, 0, 10, 0);
-            btnNewSrv.Margin = new Thickness(0, 0, 6, 0);
-            btnNewSrv.FontSize = 11.5;
-            btnNewSrv.Click += delegate
-            {
-                if (!GarantirCaminhosTdsVsCode(true, false)) return;
-                AbrirModalEditarServerConfig(new Dictionary<string, object>(), true);
-            };
-            srvHeaderBtns.Children.Add(btnNewSrv);
-
-            Button btnOpenSrvJson = UiTheme.CreateActionButton("Abrir JSON", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-            btnOpenSrvJson.Height = 28;
-            btnOpenSrvJson.Padding = new Thickness(10, 0, 10, 0);
-            btnOpenSrvJson.FontSize = 11.5;
-            btnOpenSrvJson.Click += delegate
-            {
-                if (!string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath))
-                    try { Process.Start(_tdsServersJsonPath); } catch { }
-                else
-                    AbrirModalConfigurarPastasTdsVsCode(true);
-            };
-            srvHeaderBtns.Children.Add(btnOpenSrvJson);
-            srvHeader.Children.Add(srvHeaderBtns);
-
-            TextBlock lblSrvSec = new TextBlock
-            {
-                Text = "Servidores TDS (servers.json)",
-                Foreground = UiTheme.TextPrimary,
-                FontSize = 14.5,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            srvHeader.Children.Add(lblSrvSec);
-            _tdsContentPanel.Children.Add(srvHeader);
-
             if (string.IsNullOrWhiteSpace(_tdsServersJsonPath) || !File.Exists(_tdsServersJsonPath))
             {
-                _tdsContentPanel.Children.Add(CriarBannerTdsNaoEncontrado("servers.json não localizado automaticamente. Clique abaixo para configurar a pasta/arquivo."));
+                _tdsServersListPanel.Children.Add(CriarBannerTdsNaoEncontrado("servers.json não localizado automaticamente. Clique abaixo para configurar a pasta/arquivo."));
             }
             else
             {
@@ -1275,20 +1373,20 @@ namespace TOTVSHub
                             BorderBrush = UiTheme.BorderSubtle,
                             BorderThickness = new Thickness(1),
                             CornerRadius = new CornerRadius(9),
-                            Padding = new Thickness(14, 10, 14, 10),
+                            Padding = new Thickness(12, 9, 12, 9),
                             Margin = new Thickness(0, 0, 0, 7)
                         };
 
                         DockPanel dp = new DockPanel();
-                        StackPanel rowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                        StackPanel rowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
                         DockPanel.SetDock(rowBtns, Dock.Right);
 
                         Button btnEdit = UiTheme.CreateActionButton("Editar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-                        btnEdit.Height = 26; btnEdit.Padding = new Thickness(10, 0, 10, 0); btnEdit.FontSize = 11; btnEdit.Margin = new Thickness(0, 0, 6, 0);
+                        btnEdit.Height = 25; btnEdit.Padding = new Thickness(9, 0, 9, 0); btnEdit.FontSize = 10.5; btnEdit.Margin = new Thickness(0, 0, 5, 0);
                         btnEdit.Click += delegate { AbrirModalEditarServerConfig(capCfg, false); };
 
                         Button btnDel = UiTheme.CreateActionButton("Remover", "#7F1D1D", "#DC2626");
-                        btnDel.Height = 26; btnDel.Padding = new Thickness(10, 0, 10, 0); btnDel.FontSize = 11;
+                        btnDel.Height = 25; btnDel.Padding = new Thickness(9, 0, 9, 0); btnDel.FontSize = 10.5;
                         btnDel.Click += delegate
                         {
                             if (!StyledDialog.AskYesNo(this, "Remover Servidor",
@@ -1318,8 +1416,9 @@ namespace TOTVSHub
                         {
                             Text = string.IsNullOrEmpty(name) ? "(sem nome)" : name,
                             Foreground = UiTheme.TextPrimary,
-                            FontSize = 13.5,
-                            FontWeight = FontWeights.Bold
+                            FontSize = 13,
+                            FontWeight = FontWeights.Bold,
+                            TextTrimming = TextTrimming.CharacterEllipsis
                         });
 
                         WrapPanel pills = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
@@ -1336,62 +1435,21 @@ namespace TOTVSHub
 
                         dp.Children.Add(left);
                         card.Child = dp;
-                        _tdsContentPanel.Children.Add(card);
+                        _tdsServersListPanel.Children.Add(card);
                     }
                 }
                 catch (Exception ex)
                 {
-                    _tdsContentPanel.Children.Add(new TextBlock { Text = "Erro ao ler servers.json: " + ex.Message, Foreground = UiTheme.AccentRed, FontSize = 12, Margin = new Thickness(0, 4, 0, 12) });
+                    _tdsServersListPanel.Children.Add(new TextBlock { Text = "Erro ao ler servers.json: " + ex.Message, Foreground = UiTheme.AccentRed, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
                 }
             }
 
             // =================================================================
-            // SECAO 2: LAUNCH.JSON
+            // DIREITA (50%): LAUNCH.JSON
             // =================================================================
-            DockPanel launchHeader = new DockPanel { Margin = new Thickness(0, 16, 0, 8) };
-            StackPanel launchHeaderBtns = new StackPanel { Orientation = Orientation.Horizontal };
-            DockPanel.SetDock(launchHeaderBtns, Dock.Right);
-
-            Button btnNewLaunch = UiTheme.CreateActionButton("+ Novo Debug", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-            btnNewLaunch.Height = 28;
-            btnNewLaunch.Padding = new Thickness(10, 0, 10, 0);
-            btnNewLaunch.Margin = new Thickness(0, 0, 6, 0);
-            btnNewLaunch.FontSize = 11.5;
-            btnNewLaunch.Click += delegate
-            {
-                if (!GarantirCaminhosTdsVsCode(false, true)) return;
-                AbrirModalEditarLaunchConfig(new Dictionary<string, object>(), true);
-            };
-            launchHeaderBtns.Children.Add(btnNewLaunch);
-
-            Button btnOpenLaunchJson = UiTheme.CreateActionButton("Abrir JSON", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-            btnOpenLaunchJson.Height = 28;
-            btnOpenLaunchJson.Padding = new Thickness(10, 0, 10, 0);
-            btnOpenLaunchJson.FontSize = 11.5;
-            btnOpenLaunchJson.Click += delegate
-            {
-                if (!string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) && File.Exists(_tdsLaunchJsonPath))
-                    try { Process.Start(_tdsLaunchJsonPath); } catch { }
-                else
-                    AbrirModalConfigurarPastasTdsVsCode(true);
-            };
-            launchHeaderBtns.Children.Add(btnOpenLaunchJson);
-            launchHeader.Children.Add(launchHeaderBtns);
-
-            TextBlock lblLaunchSec = new TextBlock
-            {
-                Text = "Configurações de Debug (launch.json)",
-                Foreground = UiTheme.TextPrimary,
-                FontSize = 14.5,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            launchHeader.Children.Add(lblLaunchSec);
-            _tdsContentPanel.Children.Add(launchHeader);
-
             if (string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) || !File.Exists(_tdsLaunchJsonPath))
             {
-                _tdsContentPanel.Children.Add(CriarBannerTdsNaoEncontrado("launch.json não localizado automaticamente. Clique abaixo para configurar a pasta .vscode do seu projeto."));
+                _tdsLaunchListPanel.Children.Add(CriarBannerTdsNaoEncontrado("launch.json não localizado automaticamente. Clique abaixo para configurar a pasta .vscode do seu projeto."));
             }
             else
             {
@@ -1420,20 +1478,20 @@ namespace TOTVSHub
                             BorderBrush = UiTheme.BorderSubtle,
                             BorderThickness = new Thickness(1),
                             CornerRadius = new CornerRadius(9),
-                            Padding = new Thickness(14, 10, 14, 10),
+                            Padding = new Thickness(12, 9, 12, 9),
                             Margin = new Thickness(0, 0, 0, 7)
                         };
 
                         DockPanel dp = new DockPanel();
-                        StackPanel rowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                        StackPanel rowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
                         DockPanel.SetDock(rowBtns, Dock.Right);
 
                         Button btnEdit = UiTheme.CreateActionButton("Editar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-                        btnEdit.Height = 26; btnEdit.Padding = new Thickness(10, 0, 10, 0); btnEdit.FontSize = 11; btnEdit.Margin = new Thickness(0, 0, 6, 0);
+                        btnEdit.Height = 25; btnEdit.Padding = new Thickness(9, 0, 9, 0); btnEdit.FontSize = 10.5; btnEdit.Margin = new Thickness(0, 0, 5, 0);
                         btnEdit.Click += delegate { AbrirModalEditarLaunchConfig(capCfg, false); };
 
                         Button btnDel = UiTheme.CreateActionButton("Remover", "#7F1D1D", "#DC2626");
-                        btnDel.Height = 26; btnDel.Padding = new Thickness(10, 0, 10, 0); btnDel.FontSize = 11;
+                        btnDel.Height = 25; btnDel.Padding = new Thickness(9, 0, 9, 0); btnDel.FontSize = 10.5;
                         btnDel.Click += delegate
                         {
                             if (!StyledDialog.AskYesNo(this, "Remover Configuração de Debug",
@@ -1461,8 +1519,9 @@ namespace TOTVSHub
                         {
                             Text = string.IsNullOrEmpty(name) ? "(sem nome)" : name,
                             Foreground = UiTheme.TextPrimary,
-                            FontSize = 13.5,
-                            FontWeight = FontWeights.Bold
+                            FontSize = 13,
+                            FontWeight = FontWeights.Bold,
+                            TextTrimming = TextTrimming.CharacterEllipsis
                         });
 
                         WrapPanel pills = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
@@ -1478,12 +1537,12 @@ namespace TOTVSHub
 
                         dp.Children.Add(left);
                         card.Child = dp;
-                        _tdsContentPanel.Children.Add(card);
+                        _tdsLaunchListPanel.Children.Add(card);
                     }
                 }
                 catch (Exception ex)
                 {
-                    _tdsContentPanel.Children.Add(new TextBlock { Text = "Erro ao ler launch.json: " + ex.Message, Foreground = UiTheme.AccentRed, FontSize = 12, Margin = new Thickness(0, 4, 0, 12) });
+                    _tdsLaunchListPanel.Children.Add(new TextBlock { Text = "Erro ao ler launch.json: " + ex.Message, Foreground = UiTheme.AccentRed, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
                 }
             }
 
