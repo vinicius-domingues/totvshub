@@ -94,12 +94,24 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: "Campos 'usuario' e 'acao' sao obrigatorios." });
       }
 
+      const existing = await pool.query(
+        "SELECT id, usuario, to_char(data_hora, 'DD/MM/YYYY - HH24:MI') AS data_hora, versao, acao FROM uso_funcionalidades WHERE LOWER(usuario) = LOWER($1) AND LOWER(acao) = LOWER($2) AND data_hora::date = CURRENT_DATE LIMIT 1",
+        [usuario, acao]
+      );
+      if (existing.rows.length > 0) {
+        return sendJson(res, 200, {
+          ok: true,
+          duplicado_no_dia: true,
+          registro: existing.rows[0]
+        });
+      }
+
       const inserted = await pool.query(
         "INSERT INTO uso_funcionalidades (usuario, data_hora, versao, acao) VALUES ($1, NOW(), $2, $3) RETURNING id, usuario, to_char(data_hora, 'DD/MM/YYYY - HH24:MI') AS data_hora, versao, acao",
         [usuario, versao, acao]
       );
 
-      return sendJson(res, 200, { ok: true, registro: inserted.rows[0] });
+      return sendJson(res, 200, { ok: true, duplicado_no_dia: false, registro: inserted.rows[0] });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }

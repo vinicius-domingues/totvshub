@@ -24,6 +24,14 @@ db.exec(`
 const stmtInsert = db.prepare(
   "INSERT INTO uso_funcionalidades (usuario, data_hora, versao, acao) VALUES (?, ?, ?, ?)"
 );
+const stmtExistsToday = db.prepare(`
+  SELECT id, usuario, data_hora, versao, acao
+  FROM uso_funcionalidades
+  WHERE LOWER(usuario) = LOWER(?)
+    AND LOWER(acao) = LOWER(?)
+    AND substr(data_hora, 1, 10) = ?
+  LIMIT 1
+`);
 const stmtCount = db.prepare("SELECT COUNT(*) AS total FROM uso_funcionalidades");
 const stmtAll = db.prepare(
   "SELECT id, usuario, data_hora, versao, acao FROM uso_funcionalidades ORDER BY id DESC LIMIT ?"
@@ -133,10 +141,21 @@ const server = http.createServer(async (req, res) => {
       }
 
       const dataHora = formatDateBr(new Date());
+      const diaBr = dataHora.slice(0, 10);
+      const existing = stmtExistsToday.get(usuario, acao, diaBr);
+      if (existing) {
+        return sendJson(res, 200, {
+          ok: true,
+          duplicado_no_dia: true,
+          registro: existing
+        });
+      }
+
       const info = stmtInsert.run(usuario, dataHora, versao, acao);
 
       return sendJson(res, 200, {
         ok: true,
+        duplicado_no_dia: false,
         registro: {
           id: Number(info.lastInsertRowid),
           usuario,
