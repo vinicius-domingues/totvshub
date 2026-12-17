@@ -535,7 +535,7 @@ namespace TOTVSHub
                             if (!string.IsNullOrEmpty(parentDir) && !Directory.Exists(parentDir))
                                 Directory.CreateDirectory(parentDir);
                             File.Copy(captured.FullName, targetFile, true);
-                            NotificarWindows("TDS VSCode Restaurado", Path.GetFileName(targetFile) + " restaurado com sucesso.");
+                            RegistrarUsoFuncionalidade("restaurou historico TDS VSCode"); NotificarWindows("TDS VSCode Restaurado", Path.GetFileName(targetFile) + " restaurado com sucesso.");
                             if (_currentTab == HubActiveTab.TdsVsCode) RenderizarConteudoTdsVsCode();
                             StyledDialog.Info(dlg, "Restaurado com Sucesso", "Arquivo restaurado para o snapshot selecionado!");
                             renderHistory();
@@ -743,7 +743,7 @@ namespace TOTVSHub
                 if (_currentTab == HubActiveTab.TdsVsCode)
                     RenderizarConteudoTdsVsCode();
 
-                NotificarWindows("Servidor Adicionado ao VSCode",
+                RegistrarUsoFuncionalidade("adicionou servidor ao VSCode"); NotificarWindows("Servidor Adicionado ao VSCode",
                     string.Format("{0} (localhost:{1}) {2} no servers.json.", envName, tcpPort, updated ? "atualizado" : "adicionado"));
 
                 StyledDialog.Info(this,
@@ -900,7 +900,7 @@ namespace TOTVSHub
                     if (_currentTab == HubActiveTab.TdsVsCode)
                         RenderizarConteudoTdsVsCode();
 
-                    NotificarWindows("Debug VSCode Salvo", string.Format("Configuração '{0}' salva no launch.json.", cfgName));
+                    RegistrarUsoFuncionalidade("configurou debug VSCode"); NotificarWindows("Debug VSCode Salvo", string.Format("Configuração '{0}' salva no launch.json.", cfgName));
                     StyledDialog.Info(this, "Debug VSCode Configurado",
                         string.Format("Configuração '{0}' {1} com sucesso no launch.json!", cfgName, updated ? "atualizada" : "adicionada"),
                         "Arquivo: " + _tdsLaunchJsonPath);
@@ -1280,6 +1280,7 @@ namespace TOTVSHub
 
                     rootObj["configurations"] = configs;
                     GravarJsonDicionario("servers", _tdsServersJsonPath, rootObj);
+                    RegistrarUsoFuncionalidade(isNew ? "adicionou servidor ao VSCode" : "editou servidor VSCode");
 
                     dlg.Close();
                     if (_currentTab == HubActiveTab.TdsVsCode) RenderizarConteudoTdsVsCode();

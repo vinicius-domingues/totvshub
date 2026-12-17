@@ -1085,7 +1085,7 @@ namespace TOTVSHub
                     RenderizarConteudoLicense();
 
                     dlg.Close();
-                    NotificarWindows("SpecialKey Atualizada", string.Format("{0}: {1} -> {2}", amb.NomeIni, currentKey, newKey));
+                    RegistrarUsoFuncionalidade("alterou SpecialKey duplicada"); NotificarWindows("SpecialKey Atualizada", string.Format("{0}: {1} -> {2}", amb.NomeIni, currentKey, newKey));
                     StyledDialog.Info(this, "SpecialKey Atualizada",
                         string.Format("SpecialKey de '{0}' alterada com sucesso!", amb.NomeIni),
                         string.Format("Anterior: {0}\nNova: {1}\n\nUm snapshot automático do appserver.ini foi salvo antes da alteração.", currentKey, newKey));

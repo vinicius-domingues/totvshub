@@ -456,7 +456,7 @@ namespace TOTVSHub
                 if (_logsConsoleTextBox != null) _logsConsoleTextBox.Text = "";
                 AtualizarIndicadoresLog(0);
 
-                NotificarWindows("Log Limpo", archiveFirst
+                RegistrarUsoFuncionalidade("truncou/arquivou log"); NotificarWindows("Log Limpo", archiveFirst
                     ? string.Format("{0} arquivado e truncado com sucesso.", fileName)
                     : string.Format("{0} truncado com sucesso.", fileName));
 

@@ -253,6 +253,7 @@ namespace TOTVSHub
                         SalvarSnapshotIni(amb);
                         if (GravarArquivoIni(amb.IniPath, sections, criarCopia))
                         {
+                            RegistrarUsoFuncionalidade("salvou appserver.ini");
                             AtualizarDadosIniAmbiente(amb);
                             RecalcularAlertas();
                             ShowDashboardView();

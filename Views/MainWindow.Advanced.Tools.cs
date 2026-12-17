@@ -404,7 +404,7 @@ namespace TOTVSHub
                         File.Copy(captured.FullName, amb.IniPath, true);
                         AtualizarDadosIniAmbiente(amb);
                         RecalcularAlertas();
-                        NotificarWindows("INI Restaurado", string.Format("appserver.ini de {0} restaurado.", amb.NomeIni));
+                        RegistrarUsoFuncionalidade("restaurou historico appserver.ini"); NotificarWindows("INI Restaurado", string.Format("appserver.ini de {0} restaurado.", amb.NomeIni));
                         dlg.Close();
                         if (onRestored != null) onRestored();
                     }
@@ -540,7 +540,7 @@ namespace TOTVSHub
                 RecalcularAlertas();
                 RenderizarCards();
 
-                NotificarWindows("Porta Realocada", string.Format("{0}: [{1}] {2} -> {3}.", amb.NomeIni, targetSection, currentPort, newPort));
+                RegistrarUsoFuncionalidade("realocou porta livre"); NotificarWindows("Porta Realocada", string.Format("{0}: [{1}] {2} -> {3}.", amb.NomeIni, targetSection, currentPort, newPort));
                 StyledDialog.Info(this, "Porta Realocada",
                     string.Format("Porta [{0}] > {1} de '{2}' alterada de {3} para {4} com sucesso!", targetSection, targetKey, amb.NomeIni, currentPort, newPort));
                 return true;
@@ -827,6 +827,7 @@ namespace TOTVSHub
 
             dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, "Comparar ambiente", g, UiTheme.CreateDiffIcon(UiTheme.AccentLightBlue, 15));
             renderDiff();
+            RegistrarUsoFuncionalidade("comparou ambiente");
             dlg.ShowDialog();
         }
 
@@ -1290,7 +1291,7 @@ namespace TOTVSHub
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
                             dlg.Close();
-                            NotificarWindows("AppServer Clonado", string.Format("{0} criado com porta TCP {1}.", newEnvName, freeTcp));
+                            RegistrarUsoFuncionalidade("clonou appserver"); NotificarWindows("AppServer Clonado", string.Format("{0} criado com porta TCP {1}.", newEnvName, freeTcp));
                             CarregarAmbientesAsync(true);
                             StyledDialog.Info(this, "AppServer Clonado com Sucesso",
                                 string.Format("AppServer '{0}' clonado em:\n{1}", newEnvName, destDir),

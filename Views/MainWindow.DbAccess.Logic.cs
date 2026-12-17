@@ -680,7 +680,7 @@ namespace TOTVSHub
                             Thread.Sleep(1200);
                             TestarStatusDbAccess();
                             if (_dbAccessConfig.IsRunning)
-                                NotificarWindows("DBAccess Iniciado", "Serviço/processo do DBAccess está em execução.");
+                                { RegistrarUsoFuncionalidade("iniciou DBAccess"); NotificarWindows("DBAccess Iniciado", "Serviço/processo do DBAccess está em execução."); }
                             else
                                 NotificarWindows("Falha ao Iniciar DBAccess", "Não foi possível confirmar a inicialização do DBAccess.", System.Windows.Forms.ToolTipIcon.Warning);
                         }
@@ -701,7 +701,7 @@ namespace TOTVSHub
                             PararDbAccessSync();
                             Thread.Sleep(600);
                             if (wasRunning)
-                                NotificarWindows("DBAccess Parado", "Serviço/processo do DBAccess foi encerrado.");
+                                { RegistrarUsoFuncionalidade("parou DBAccess"); NotificarWindows("DBAccess Parado", "Serviço/processo do DBAccess foi encerrado."); }
                         }
                         finally
                         {
@@ -722,7 +722,7 @@ namespace TOTVSHub
                             Thread.Sleep(1200);
                             TestarStatusDbAccess();
                             if (_dbAccessConfig.IsRunning)
-                                NotificarWindows("DBAccess Reiniciado", "Serviço/processo do DBAccess reiniciado com sucesso.");
+                                { RegistrarUsoFuncionalidade("reiniciou DBAccess"); NotificarWindows("DBAccess Reiniciado", "Serviço/processo do DBAccess reiniciado com sucesso."); }
                             else
                                 NotificarWindows("Falha ao Reiniciar DBAccess", "DBAccess não voltou a rodar após o reinício.", System.Windows.Forms.ToolTipIcon.Warning);
                         }
@@ -1138,7 +1138,7 @@ namespace TOTVSHub
 
                     if (opSuccess)
                     {
-                        NotificarWindows("Binário DBAccess Atualizado", "Binário do DBAccess atualizado e iniciado com sucesso.");
+                        RegistrarUsoFuncionalidade("trocou binario DBAccess"); NotificarWindows("Binário DBAccess Atualizado", "Binário do DBAccess atualizado e iniciado com sucesso.");
                         StyledDialog.Info(
                             this,
                             "Binário do DBAccess Atualizado",

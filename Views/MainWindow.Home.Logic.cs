@@ -829,7 +829,7 @@ namespace TOTVSHub
                                 AtualizarResumoEVisualCards();
                                 if (amb.State == EnvRunState.Active)
                                 {
-                                    NotificarWindows("Ambiente Iniciado", string.Format("{0} está em execução.", amb.NomeIni));
+                                    RegistrarUsoFuncionalidade("iniciou ambiente"); NotificarWindows("Ambiente Iniciado", string.Format("{0} está em execução.", amb.NomeIni));
                                     if (onStartedCallback != null)
                                         onStartedCallback();
                                 }
@@ -877,7 +877,7 @@ namespace TOTVSHub
                                 if (amb.State == EnvRunState.Active)
                                     NotificarWindows("Não foi possível parar", string.Format("{0} continuou em execução (verifique permissões).", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
                                 else
-                                    NotificarWindows("Ambiente Parado", string.Format("{0} foi encerrado.", amb.NomeIni));
+                                    { RegistrarUsoFuncionalidade("parou ambiente"); NotificarWindows("Ambiente Parado", string.Format("{0} foi encerrado.", amb.NomeIni)); }
                             }));
                         }
                     });
@@ -926,7 +926,7 @@ namespace TOTVSHub
                             {
                                 AtualizarResumoEVisualCards();
                                 if (amb.State == EnvRunState.Active)
-                                    NotificarWindows("Ambiente Reiniciado", string.Format("{0} foi reiniciado com sucesso.", amb.NomeIni));
+                                    { RegistrarUsoFuncionalidade("reiniciou ambiente"); NotificarWindows("Ambiente Reiniciado", string.Format("{0} foi reiniciado com sucesso.", amb.NomeIni)); }
                                 else
                                     NotificarWindows("Falha ao Reiniciar", string.Format("{0} não voltou a rodar após o reinício.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
                             }));
@@ -1353,7 +1353,7 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, false);
                             btnD1.ToolTip = "D-1 Inativo (Clique para ativar D-1)";
                             MarcarNecessitaReinicio(amb);
-                            NotificarWindows("D-1 Desativado", string.Format("RPO padrão restaurado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("desativou D-1"); NotificarWindows("D-1 Desativado", string.Format("RPO padrão restaurado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -1385,7 +1385,7 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, true);
                             btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrão)";
                             MarcarNecessitaReinicio(amb);
-                            NotificarWindows("D-1 Ativado", string.Format("Repositório D-1 ativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("ativou D-1"); NotificarWindows("D-1 Ativado", string.Format("Repositório D-1 ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -1649,7 +1649,7 @@ namespace TOTVSHub
                             MarcarNecessitaReinicio(amb);
                         }
 
-                        NotificarWindows("D-1 Atualizado", string.Format("D-1 ({0}) salvo em {1}.", finalFileName, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou D-1"); NotificarWindows("D-1 Atualizado", string.Format("D-1 ({0}) salvo em {1}.", finalFileName, amb.NomeIni));
 
                         StyledDialog.Info(
                             ownerDlg ?? this,
@@ -1937,7 +1937,7 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
-                            NotificarWindows("RPOCustom Desativado", string.Format("RPOCustom desativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("desativou RPOCustom"); NotificarWindows("RPOCustom Desativado", string.Format("RPOCustom desativado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -1965,7 +1965,7 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
-                            NotificarWindows("RPOCustom Ativado", string.Format("RPOCustom ativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("ativou RPOCustom"); NotificarWindows("RPOCustom Ativado", string.Format("RPOCustom ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -2026,7 +2026,7 @@ namespace TOTVSHub
 
                         File.Copy(srcDll, destPath, true);
                         MarcarNecessitaReinicio(amb);
-                        NotificarWindows("WebApp Atualizado", string.Format("{0} atualizado em {1}.", dllName, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou WebApp"); NotificarWindows("WebApp Atualizado", string.Format("{0} atualizado em {1}.", dllName, amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
@@ -2126,7 +2126,7 @@ namespace TOTVSHub
                         if (amb.State == EnvRunState.Active)
                             MarcarNecessitaReinicio(amb);
 
-                        NotificarWindows("dbapi Atualizado", string.Format("{0} arquivo(s) da pasta client copiados para {1}.", clientFiles.Length, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou DBApi"); NotificarWindows("dbapi Atualizado", string.Format("{0} arquivo(s) da pasta client copiados para {1}.", clientFiles.Length, amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
@@ -2518,7 +2518,7 @@ namespace TOTVSHub
                             ? string.Join(", ", restoredItems.ToArray())
                             : "nenhum dos arquivos opcionais existia na pasta anterior";
 
-                        NotificarWindows("Binário Atualizado", string.Format("Binário de {0} atualizado com sucesso.", amb.NomeIni));
+                        RegistrarUsoFuncionalidade("trocou binario AppServer"); NotificarWindows("Binário Atualizado", string.Format("Binário de {0} atualizado com sucesso.", amb.NomeIni));
 
                         StyledDialog.Info(
                             this,

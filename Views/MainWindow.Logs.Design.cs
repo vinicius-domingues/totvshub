@@ -415,6 +415,7 @@ namespace TOTVSHub
 
             RecarregarLogSelecionadoAsync();
             IniciarTimerLogs();
+            RegistrarUsoFuncionalidade("abriu logs");
         }
 
         private Border BuildLogMetricsCards()

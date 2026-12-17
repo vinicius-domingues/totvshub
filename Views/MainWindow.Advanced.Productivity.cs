@@ -954,7 +954,7 @@ namespace TOTVSHub
                 string formatted = PrettyPrintJson(raw);
                 File.WriteAllText(sfd.FileName, formatted, Encoding.UTF8);
 
-                NotificarWindows("Perfil Exportado", "Perfil salvo em " + Path.GetFileName(sfd.FileName));
+                RegistrarUsoFuncionalidade("exportou perfil JSON"); NotificarWindows("Perfil Exportado", "Perfil salvo em " + Path.GetFileName(sfd.FileName));
                 StyledDialog.Info(this, "Perfil Exportado",
                     "Perfil do TOTVSHub exportado com sucesso!",
                     "Arquivo: " + sfd.FileName + "\n\nVocê pode compartilhar este JSON com sua equipe ou importar em outra máquina.");
@@ -1165,7 +1165,7 @@ namespace TOTVSHub
                     SalvarOcultosAppData();
                 }
 
-                NotificarWindows("Perfil Importado", "Configurações aplicadas com sucesso.");
+                RegistrarUsoFuncionalidade("importou perfil JSON"); NotificarWindows("Perfil Importado", "Configurações aplicadas com sucesso.");
                 CarregarAmbientesAsync(true);
                 ShowSettingsView();
                 StyledDialog.Info(this, "Perfil Importado",
