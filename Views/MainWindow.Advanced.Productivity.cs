@@ -437,8 +437,16 @@ namespace TOTVSHub
             });
             allItems.Add(new PaletteCommandItem
             {
-                Title = "Ir para Ambientes (AppServer)",
-                Subtitle = "Listar todos os ambientes Protheus",
+                Title = "Ir para Ambientes (protheus + tec)",
+                Subtitle = "Comparar pastas/arquivos e clonar ambientes completos",
+                Category = "Navegação",
+                SearchBlob = "ambientes pastas protheus tec clonar comparar completo",
+                Execute = delegate { SwitchToTab(HubActiveTab.BasesAmbientes); }
+            });
+            allItems.Add(new PaletteCommandItem
+            {
+                Title = "Ir para AppServer",
+                Subtitle = "Listar todos os AppServers Protheus",
                 Category = "Navegação",
                 SearchBlob = "ambientes appserver protheus cards",
                 Execute = delegate { SwitchToTab(HubActiveTab.Ambientes); }

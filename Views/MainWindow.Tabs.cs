@@ -87,6 +87,10 @@ namespace TOTVSHub
                         AtualizarConsumosOverviewLive();
                         CarregarLogOverviewAsync(false);
                         break;
+                    case HubActiveTab.BasesAmbientes:
+                        RecarregarListaAmbientesCompletos();
+                        RenderizarCardsAmbientesCompletos();
+                        break;
                     case HubActiveTab.Ambientes:
                         AtualizarResumoEVisualCards();
                         break;
@@ -115,6 +119,9 @@ namespace TOTVSHub
                         ShowHomeOverviewView();
                     else
                         ShowSkeletonLoadingView();
+                    break;
+                case HubActiveTab.BasesAmbientes:
+                    ShowBaseAmbientesView();
                     break;
                 case HubActiveTab.Ambientes:
                     ShowDashboardView(false);
@@ -173,10 +180,21 @@ namespace TOTVSHub
             tabContainer.VerticalAlignment = VerticalAlignment.Bottom;
             tabContainer.Margin = new Thickness(0, 0, 0, 0);
 
-            // Tab 1: Ambientes
+            // Tab 1 (esquerda de AppServer): Ambientes (pastas completas protheus + tec)
+            string baseEnvCountStr = (_baseAmbientes != null && _baseAmbientes.Count > 0) ? _baseAmbientes.Count.ToString() : null;
+            UIElement tabBasesAmbientes = CreateBrowserTabItem(
+                "Ambientes",
+                CreateTabLayersIcon(activeTab == HubActiveTab.BasesAmbientes ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.BasesAmbientes,
+                baseEnvCountStr,
+                null,
+                delegate { SwitchToTab(HubActiveTab.BasesAmbientes); });
+            tabContainer.Children.Add(tabBasesAmbientes);
+
+            // Tab 2: AppServer
             string ambCountStr = (_ambientes != null && _ambientes.Count > 0) ? _ambientes.Count.ToString() : null;
             UIElement tabAmbientes = CreateBrowserTabItem(
-                "Ambientes",
+                "AppServer",
                 CreateTabGridIcon(activeTab == HubActiveTab.Ambientes ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
                 activeTab == HubActiveTab.Ambientes,
                 ambCountStr,

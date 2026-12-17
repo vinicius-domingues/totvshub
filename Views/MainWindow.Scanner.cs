@@ -36,6 +36,8 @@ namespace TOTVSHub
                     _needsOnboarding = false;
                     if (_rootPathLabel != null)
                         _rootPathLabel.Text = "Diretório: " + _rootPath;
+                    if (_baseEnvsRootPathLabel != null)
+                        _baseEnvsRootPathLabel.Text = "Diretório: " + _rootPath;
                     File.WriteAllText(_configPath, _rootPath, Encoding.UTF8);
                     CarregarAmbientesAsync(true);
                 }
@@ -120,6 +122,9 @@ namespace TOTVSHub
 
                         RecalcularAlertas();
                         RenderizarCards();
+                        RecarregarListaAmbientesCompletos();
+                        if (_currentTab == HubActiveTab.BasesAmbientes)
+                            RenderizarCardsAmbientesCompletos();
                         AtualizarEstadoLicenseAsync();
                         if (isFirstScan)
                         {

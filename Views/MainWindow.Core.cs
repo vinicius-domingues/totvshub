@@ -166,6 +166,7 @@ namespace TOTVSHub
             InicializarDbAccessConfig();
             InicializarLicenseConfig();
             InicializarTdsVsCodeConfig();
+            InicializarAmbientesFullConfig();
             CarregarFavoritosETagsAppData();
             CarregarOpcoesCardUsadas();
             CarregarSmartViewPrefFolder();
@@ -300,6 +301,12 @@ namespace TOTVSHub
                 if (ambGrid != null && ambGrid.Columns != targetCols)
                 {
                     ambGrid.Columns = targetCols;
+                }
+
+                System.Windows.Controls.Primitives.UniformGrid baseEnvGrid = _baseEnvsCardsContainer as System.Windows.Controls.Primitives.UniformGrid;
+                if (baseEnvGrid != null && baseEnvGrid.Columns != targetCols)
+                {
+                    baseEnvGrid.Columns = targetCols;
                 }
 
                 System.Windows.Controls.Primitives.UniformGrid dbGrid = _dbAccessCardsContainer as System.Windows.Controls.Primitives.UniformGrid;

@@ -11,7 +11,8 @@ namespace TOTVSHub
         DbAccess = 2,
         SmartView = 3,
         License = 4,
-        TdsVsCode = 5
+        TdsVsCode = 5,
+        BasesAmbientes = 6
     }
 
     public class DbAccessConfig
