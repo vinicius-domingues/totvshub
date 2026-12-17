@@ -1,32 +1,11 @@
 const http = require("http");
-const fs = require("fs");
-const path = require("path");
 const { Pool } = require("pg");
 
 const PORT = parseInt(process.env.PORT || "5000", 10);
-const TXT_LOG_PATH = process.env.TXT_LOG_PATH || path.join(__dirname, "data", "totvshub_uso.txt");
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
-
-function ensureDataDir() {
-  const dir = path.dirname(TXT_LOG_PATH);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
-
-function formatDateBr(date) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return (
-    pad(date.getDate()) + "/" +
-    pad(date.getMonth() + 1) + "/" +
-    date.getFullYear() + " - " +
-    pad(date.getHours()) + ":" +
-    pad(date.getMinutes())
-  );
-}
 
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj, null, 2);
@@ -88,12 +67,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         status: "ok",
         service: "totvshub-telemetry",
+        storage: "postgresql",
         total_registros: r.rows[0].total,
         endpoints: {
           ping: "POST /api/ping",
-          txt: "GET /api/log.txt",
-          json: "GET /api/uso",
-          resumo: "GET /api/resumo"
+          uso: "GET /api/uso",
+          resumo: "GET /api/resumo",
+          texto_dinamico: "GET /api/log.txt"
         }
       });
     } catch (err) {
@@ -101,7 +81,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Registrar uso (POST /api/ping)
+  // Registrar uso somente no banco PostgreSQL (POST /api/ping)
   if (req.method === "POST" && pathname === "/api/ping") {
     try {
       const raw = await readBody(req);
@@ -114,33 +94,32 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: "Campos 'usuario' e 'acao' sao obrigatorios." });
       }
 
-      const now = new Date();
-      const dataHoraTexto = formatDateBr(now);
-
-      // 1. Grava no banco PostgreSQL enxuto
-      await pool.query(
-        "INSERT INTO uso_funcionalidades (usuario, data_hora, versao, acao) VALUES ($1, $2, $3, $4)",
-        [usuario, now, versao, acao]
+      const inserted = await pool.query(
+        "INSERT INTO uso_funcionalidades (usuario, data_hora, versao, acao) VALUES ($1, NOW(), $2, $3) RETURNING id, usuario, to_char(data_hora, 'DD/MM/YYYY - HH24:MI') AS data_hora, versao, acao",
+        [usuario, versao, acao]
       );
 
-      // 2. Grava no 1 unico .txt: nome.sobrenome | dd/MM/yyyy - HH:mm | 3.0.0 | acao
-      ensureDataDir();
-      const verDisplay = versao || "-";
-      const line = `${usuario} | ${dataHoraTexto} | ${verDisplay} | ${acao}\n`;
-      fs.appendFileSync(TXT_LOG_PATH, line, "utf8");
-
-      return sendJson(res, 200, { ok: true, linha: line.trim() });
+      return sendJson(res, 200, { ok: true, registro: inserted.rows[0] });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
   }
 
-  // Consultar 1 unico .txt direto pelo navegador
+  // Visualizacao em texto plano gerada direto do banco (sem nenhum arquivo .txt em disco)
   if (req.method === "GET" && pathname === "/api/log.txt") {
-    ensureDataDir();
-    const txt = fs.existsSync(TXT_LOG_PATH) ? fs.readFileSync(TXT_LOG_PATH, "utf8") : "";
-    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-    return res.end(txt);
+    try {
+      const limit = Math.min(5000, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "1000", 10)));
+      const q = await pool.query(
+        "SELECT usuario, to_char(data_hora, 'DD/MM/YYYY - HH24:MI') AS data_hora, versao, acao FROM uso_funcionalidades ORDER BY id DESC LIMIT $1",
+        [limit]
+      );
+      const lines = q.rows.map((r) => `${r.usuario} | ${r.data_hora} | ${r.versao || "-"} | ${r.acao}`).join("\n");
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end(lines + (lines ? "\n" : ""));
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Erro: " + err.message);
+    }
   }
 
   // Consultar registros do banco em JSON
@@ -166,7 +145,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Resumo por usuario (incluindo ultima versao) e por funcionalidade
+  // Resumo por usuario (com ultima versao) e por funcionalidade
   if (req.method === "GET" && pathname === "/api/resumo") {
     try {
       const porUsuario = await pool.query(`
@@ -196,10 +175,8 @@ const server = http.createServer(async (req, res) => {
 
 initTableSafe()
   .then(() => {
-    ensureDataDir();
     server.listen(PORT, "0.0.0.0", () => {
-      console.log(`TOTVSHub Telemetry rodando em http://0.0.0.0:${PORT}`);
-      console.log(`TXT unico em: ${TXT_LOG_PATH}`);
+      console.log(`TOTVSHub Telemetry (PostgreSQL only) rodando em http://0.0.0.0:${PORT}`);
     });
   })
   .catch((err) => {
