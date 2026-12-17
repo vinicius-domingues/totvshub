@@ -46,13 +46,9 @@ namespace TOTVSHub
             public bool IsDirectory;
             public bool HasA;
             public bool HasB;
-            public long SizeA;
-            public long SizeB;
-            public DateTime TimeA;
-            public DateTime TimeB;
             public string FullPathA;
             public string FullPathB;
-            public int Priority; // 0 = Diferente (Vermelho), 1 = Ausente no 1o (Amarelo), 2 = Ausente no 2o (Azul), 3 = Igual
+            public int Priority; // 1 = Ausente no 1o (Amarelo), 2 = Ausente no 2o (Azul), 3 = Presente em ambos
         }
 
         private List<BaseAmbienteInfo> _baseAmbientes = new List<BaseAmbienteInfo>();
@@ -611,85 +607,10 @@ namespace TOTVSHub
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            // Coluna 0: Badge de estrutura/status + botao abrir pasta
-            StackPanel leftCol = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Width = 104,
-                Margin = new Thickness(0, 0, 16, 0)
-            };
-
-            Border statusBadge = new Border
-            {
-                Width = 104,
-                Height = 26,
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(6, 3, 6, 3),
-                BorderThickness = new Thickness(1),
-                Background = hasRunning
-                    ? UiTheme.BrushFromHex(UiTheme.IsDark ? "#052E16" : "#DCFCE7")
-                    : UiTheme.TagBg,
-                BorderBrush = hasRunning ? UiTheme.AccentGreen : UiTheme.BorderSubtle
-            };
-
-            StackPanel statusInner = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            statusInner.Children.Add(new Border
-            {
-                Width = 7,
-                Height = 7,
-                CornerRadius = new CornerRadius(3.5),
-                Background = hasRunning ? UiTheme.AccentGreen : UiTheme.AccentLightBlue,
-                Margin = new Thickness(0, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            statusInner.Children.Add(new TextBlock
-            {
-                Text = hasRunning ? "ATIVO" : "AMBIENTE",
-                Foreground = hasRunning ? UiTheme.AccentGreen : UiTheme.TextSecondary,
-                FontSize = 10.5,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            statusBadge.Child = statusInner;
-            leftCol.Children.Add(statusBadge);
-
-            Button btnOpenFolder = UiTheme.CreateActionButton(
-                UiTheme.CreateFolderIcon(UiTheme.TextSecondary, 13),
-                UiTheme.NeutralBtnHex,
-                UiTheme.NeutralBtnHoverHex);
-            btnOpenFolder.Width = 104;
-            btnOpenFolder.Height = 26;
-            btnOpenFolder.Padding = new Thickness(0);
-            btnOpenFolder.Margin = new Thickness(0, 6, 0, 0);
-            btnOpenFolder.ToolTip = "Abrir pasta do ambiente no Windows Explorer";
-            btnOpenFolder.Click += delegate
-            {
-                try
-                {
-                    if (Directory.Exists(env.FullPath))
-                        Process.Start("explorer.exe", env.FullPath);
-                }
-                catch { }
-            };
-            leftCol.Children.Add(btnOpenFolder);
-
-            Grid.SetRow(leftCol, 0);
-            Grid.SetColumn(leftCol, 0);
-            cardGrid.Children.Add(leftCol);
-
-            // Coluna 1: Info do ambiente
+            // Coluna 0: Info do ambiente
             StackPanel infoCol = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
@@ -797,41 +718,10 @@ namespace TOTVSHub
             infoCol.Children.Add(pillsWrap);
 
             Grid.SetRow(infoCol, 0);
-            Grid.SetColumn(infoCol, 1);
+            Grid.SetColumn(infoCol, 0);
             cardGrid.Children.Add(infoCol);
 
-            // Coluna 2: Acoes principais (Comparar ambiente + Clonar ambiente)
-            StackPanel actionsCol = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 8, 0)
-            };
-
-            Button btnCompare = CriarBotaoAcaoCardAmbiente(
-                "Comparar ambiente",
-                UiTheme.CreateDiffIcon(Brushes.White, 13),
-                UiTheme.PrimaryBlueHex,
-                UiTheme.PrimaryBlueHoverHex);
-            btnCompare.Margin = new Thickness(0, 0, 0, 6);
-            btnCompare.ToolTip = "Comparar todas as pastas e arquivos entre dois ambientes";
-            btnCompare.Click += delegate { AbrirModalCompararAmbienteCompleto(env); };
-            actionsCol.Children.Add(btnCompare);
-
-            Button btnClone = CriarBotaoAcaoCardAmbiente(
-                "Clonar ambiente",
-                UiTheme.CreateCloneIcon(UiTheme.TextPrimary, 13),
-                UiTheme.NeutralBtnHex,
-                UiTheme.NeutralBtnHoverHex);
-            btnClone.ToolTip = "Clonar ambiente completo (protheus + tec) atualizando nome e caminhos no appserver.ini";
-            btnClone.Click += delegate { AbrirWizardClonarAmbienteCompleto(env); };
-            actionsCol.Children.Add(btnClone);
-
-            Grid.SetRow(actionsCol, 0);
-            Grid.SetColumn(actionsCol, 2);
-            cardGrid.Children.Add(actionsCol);
-
-            // Coluna 3: Menu de 3 pontos (Comentar, Fixar, Ocultar, Abrir Explorer)
+            // Coluna 1: Menu de 3 pontos (todas as acoes dentro dos 3 pontos)
             StackPanel dotsCol = new StackPanel
             {
                 Orientation = Orientation.Vertical,
@@ -851,6 +741,20 @@ namespace TOTVSHub
                 "Comentário",
                 UiTheme.CreateCommentBubbleIcon(UiTheme.TextSecondary, 14),
                 delegate { EditarNotaAmbienteCompleto(env); }));
+
+            menuDots.Items.Add(CriarMenuItemCardComNew(
+                "base_env_abrir_pasta",
+                "Abrir pasta no Explorer",
+                UiTheme.CreateFolderIcon(UiTheme.TextSecondary, 14),
+                delegate
+                {
+                    try
+                    {
+                        if (Directory.Exists(env.FullPath))
+                            Process.Start("explorer.exe", env.FullPath);
+                    }
+                    catch { }
+                }));
 
             menuDots.Items.Add(CriarMenuItemCardComNew(
                 "base_env_comparar",
@@ -902,7 +806,7 @@ namespace TOTVSHub
             dotsCol.Children.Add(btnDots);
 
             Grid.SetRow(dotsCol, 0);
-            Grid.SetColumn(dotsCol, 3);
+            Grid.SetColumn(dotsCol, 1);
             cardGrid.Children.Add(dotsCol);
 
             // Linha 1: Comentario inline do card (se existir)
@@ -944,7 +848,7 @@ namespace TOTVSHub
                 noteBanner.Child = noteDock;
                 Grid.SetRow(noteBanner, 1);
                 Grid.SetColumn(noteBanner, 0);
-                Grid.SetColumnSpan(noteBanner, 4);
+                Grid.SetColumnSpan(noteBanner, 2);
                 cardGrid.Children.Add(noteBanner);
             }
 
@@ -1268,10 +1172,9 @@ namespace TOTVSHub
                 Margin = new Thickness(0, 0, 0, 10)
             };
             StackPanel legendStack = new StackPanel { Orientation = Orientation.Vertical };
-            legendStack.Children.Add(CriarItemLegendaDiff("#EF4444", "Diferente (vermelho)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#F59E0B", "Ausente no primeiro ambiente (amarelo)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#38BDF8", "Ausente no segundo ambiente (azul)"));
-            legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Igual"));
+            legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Presente em ambos (ignora data e tamanho)"));
             legendBox.Child = legendStack;
             Grid.SetRow(legendBox, 2);
             g.Children.Add(legendBox);
@@ -1388,10 +1291,9 @@ namespace TOTVSHub
                     Grid rg = new Grid();
                     rg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // dot
                     rg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // PASTA / ARQ
-                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) }); // Relative path
-                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) }); // A info
-                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) }); // B info
-                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Ver diff button
+                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.8, GridUnitType.Star) }); // Relative path
+                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star) }); // A info
+                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star) }); // B info
 
                     Border dot = new Border
                     {
@@ -1436,12 +1338,8 @@ namespace TOTVSHub
                     Grid.SetColumn(tPath, 2);
                     rg.Children.Add(tPath);
 
-                    string textA = cap.HasA
-                        ? (cap.IsDirectory ? "Presente" : string.Format("{0}  •  {1:dd/MM/yy HH:mm}", FormatarTamanhoRpo(cap.SizeA), cap.TimeA))
-                        : "(ausente)";
-                    string textB = cap.HasB
-                        ? (cap.IsDirectory ? "Presente" : string.Format("{0}  •  {1:dd/MM/yy HH:mm}", FormatarTamanhoRpo(cap.SizeB), cap.TimeB))
-                        : "(ausente)";
+                    string textA = cap.HasA ? "Presente" : "(ausente)";
+                    string textB = cap.HasB ? "Presente" : "(ausente)";
 
                     TextBlock tA = new TextBlock
                     {
@@ -1459,26 +1357,10 @@ namespace TOTVSHub
                         Text = textB,
                         Foreground = cap.HasB ? UiTheme.TextPrimary : UiTheme.TextMuted,
                         FontSize = 11,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, 0, 8, 0)
+                        VerticalAlignment = VerticalAlignment.Center
                     };
                     Grid.SetColumn(tB, 4);
                     rg.Children.Add(tB);
-
-                    if (!cap.IsDirectory && cap.Priority == 0 && cap.HasA && cap.HasB && EhArquivoTextoComparavel(cap.RelativePath))
-                    {
-                        Button btnView = UiTheme.CreateActionButton("Ver diff", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-                        btnView.Height = 22;
-                        btnView.FontSize = 10;
-                        btnView.Padding = new Thickness(8, 0, 8, 0);
-                        btnView.VerticalAlignment = VerticalAlignment.Center;
-                        btnView.Click += delegate
-                        {
-                            AbrirModalDiffConteudoArquivo(dlg, cap.RelativePath, cap.FullPathA, cap.FullPathB);
-                        };
-                        Grid.SetColumn(btnView, 5);
-                        rg.Children.Add(btnView);
-                    }
 
                     row.Child = rg;
                     rowsPanel.Children.Add(row);
@@ -1560,15 +1442,15 @@ namespace TOTVSHub
         {
             Dictionary<string, string> dirsA = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, string> dirsB = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, FileInfo> filesA = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, FileInfo> filesB = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> filesA = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> filesB = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             MapearDiretorioRecursivo(rootA, rootA, ignoreLogsAndOld, dirsA, filesA);
             MapearDiretorioRecursivo(rootB, rootB, ignoreLogsAndOld, dirsB, filesB);
 
             List<FolderDiffEntry> results = new List<FolderDiffEntry>();
 
-            // Pastas
+            // Pastas (apenas existencia por nome/caminho relativo)
             HashSet<string> allDirs = new HashSet<string>(dirsA.Keys, StringComparer.OrdinalIgnoreCase);
             foreach (string k in dirsB.Keys) allDirs.Add(k);
 
@@ -1590,24 +1472,20 @@ namespace TOTVSHub
                 });
             }
 
-            // Arquivos
+            // Arquivos (apenas existencia por nome/caminho relativo — ignora data, peso e conteudo)
             HashSet<string> allFiles = new HashSet<string>(filesA.Keys, StringComparer.OrdinalIgnoreCase);
             foreach (string k in filesB.Keys) allFiles.Add(k);
 
             foreach (string rel in allFiles)
             {
-                FileInfo fa, fb;
-                bool hasA = filesA.TryGetValue(rel, out fa);
-                bool hasB = filesB.TryGetValue(rel, out fb);
+                string pa, pb;
+                bool hasA = filesA.TryGetValue(rel, out pa);
+                bool hasB = filesB.TryGetValue(rel, out pb);
 
                 int prio;
                 if (!hasA && hasB) prio = 1; // Ausente no 1o (Amarelo)
                 else if (hasA && !hasB) prio = 2; // Ausente no 2o (Azul)
-                else
-                {
-                    bool equal = ArquivosSaoIguais(fa, fb);
-                    prio = equal ? 3 : 0; // 0 = Diferente (Vermelho), 3 = Igual
-                }
+                else prio = 3; // Presente em ambos (ignora data/tamanho/conteudo)
 
                 results.Add(new FolderDiffEntry
                 {
@@ -1615,12 +1493,8 @@ namespace TOTVSHub
                     IsDirectory = false,
                     HasA = hasA,
                     HasB = hasB,
-                    SizeA = hasA ? fa.Length : 0,
-                    SizeB = hasB ? fb.Length : 0,
-                    TimeA = hasA ? fa.LastWriteTime : DateTime.MinValue,
-                    TimeB = hasB ? fb.LastWriteTime : DateTime.MinValue,
-                    FullPathA = hasA ? fa.FullName : null,
-                    FullPathB = hasB ? fb.FullName : null,
+                    FullPathA = pa,
+                    FullPathB = pb,
                     Priority = prio
                 });
             }
@@ -1637,7 +1511,7 @@ namespace TOTVSHub
             string currentDir,
             bool ignoreLogsAndOld,
             Dictionary<string, string> dirsMap,
-            Dictionary<string, FileInfo> filesMap)
+            Dictionary<string, string> filesMap)
         {
             if (string.IsNullOrEmpty(currentDir) || !Directory.Exists(currentDir)) return;
 
@@ -1655,9 +1529,7 @@ namespace TOTVSHub
                     }
                     string rel = ObterCaminhoRelativoSeguro(normRoot, file);
                     if (!string.IsNullOrEmpty(rel))
-                    {
-                        try { filesMap[rel] = new FileInfo(file); } catch { }
-                    }
+                        filesMap[rel] = file;
                 }
 
                 foreach (string sub in Directory.GetDirectories(currentDir))
