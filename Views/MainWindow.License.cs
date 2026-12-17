@@ -12,6 +12,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Path = System.IO.Path;
 
 namespace TOTVSHub
@@ -32,6 +33,11 @@ namespace TOTVSHub
         private TimeSpan _licenseLastCpuTime = TimeSpan.Zero;
         private DateTime _licenseLastCpuSample = DateTime.MinValue;
         private StackPanel _licenseContentPanel;
+        private TextBlock _licenseFolderLabel;
+        private TextBlock _licenseLastUpdateLabel;
+        private TextBlock _licenseStatsLabel;
+        private DateTime _licenseLastUpdatedTime = DateTime.Now;
+        private string _licenseFilterText = "";
 
         private void InicializarLicenseConfig()
         {
@@ -243,6 +249,7 @@ namespace TOTVSHub
                 TestarStatusLicenseSync();
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
+                    _licenseLastUpdatedTime = DateTime.Now;
                     if (_currentTab == HubActiveTab.License && _licenseContentPanel != null)
                         RenderizarConteudoLicense();
                 }));
@@ -254,35 +261,67 @@ namespace TOTVSHub
             _isInDashboardView = false;
             _currentTab = HubActiveTab.License;
 
-            Grid root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // TopBar
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Toolbar
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Body
+            Grid rootGrid = new Grid();
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // TopBar
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Toolbar padrao
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Divider
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Body
 
             StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.License);
-            Border topBar = BuildTopWindowBar(titleLeft);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
             Grid.SetRow(topBar, 0);
-            root.Children.Add(topBar);
+            rootGrid.Children.Add(topBar);
 
+            Border toolbar = BuildLicenseToolbar();
+            Grid.SetRow(toolbar, 1);
+            rootGrid.Children.Add(toolbar);
+
+            Border divider = new Border();
+            divider.Height = 3;
+            divider.Background = UiTheme.BorderSubtle;
+            divider.Margin = new Thickness(20, 0, 20, 6);
+            Grid.SetRow(divider, 2);
+            rootGrid.Children.Add(divider);
+
+            ScrollViewer sv = new ScrollViewer();
+            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            sv.Padding = new Thickness(20, 4, 20, 18);
+
+            _licenseContentPanel = new StackPanel();
+            _licenseContentPanel.VerticalAlignment = VerticalAlignment.Top;
+            sv.Content = _licenseContentPanel;
+            Grid.SetRow(sv, 3);
+            rootGrid.Children.Add(sv);
+
+            _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.License, rootGrid);
+
+            RenderizarConteudoLicense();
+            AtualizarEstadoLicenseAsync();
+        }
+
+        private Border BuildLicenseToolbar()
+        {
             Border toolbar = new Border();
-            toolbar.Background = UiTheme.BgHeader;
-            toolbar.BorderBrush = UiTheme.BorderSubtle;
-            toolbar.BorderThickness = new Thickness(0, 0, 0, 1);
-            toolbar.Padding = new Thickness(20, 10, 20, 10);
+            toolbar.Padding = new Thickness(20, 14, 20, 10);
+            toolbar.Background = UiTheme.BgWindow;
 
-            DockPanel tbDock = new DockPanel();
+            Grid toolGrid = new Grid();
+            toolGrid.Height = 34;
+            toolGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            toolGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            toolGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            StackPanel rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(rightBtns, Dock.Right);
-
-            Button btnPickFolder = UiTheme.CreateActionButton(
-                UiTheme.CreateFolderIcon(Brushes.White, 14),
+            Button btnFolder = UiTheme.CreateActionButton(
+                UiTheme.CreateFolderIcon(Brushes.White, 16),
                 UiTheme.NeutralBtnHex,
                 UiTheme.NeutralBtnHoverHex);
-            btnPickFolder.Content = "Informar Pasta Local";
-            btnPickFolder.Padding = new Thickness(12, 6, 12, 6);
-            btnPickFolder.Margin = new Thickness(0, 0, 8, 0);
-            btnPickFolder.Click += delegate
+            btnFolder.Width = 38;
+            btnFolder.Height = 34;
+            btnFolder.Padding = new Thickness(0);
+            btnFolder.Margin = new Thickness(0, 0, 10, 0);
+            btnFolder.ToolTip = "Selecionar pasta local do TOTVS License Server";
+            btnFolder.Click += delegate
             {
                 string picked = SelecionarPastaModerna("Selecione a pasta local do TOTVS License Server", _licenseLocalFolder);
                 if (!string.IsNullOrWhiteSpace(picked) && Directory.Exists(picked))
@@ -292,53 +331,147 @@ namespace TOTVSHub
                     AtualizarEstadoLicenseAsync();
                 }
             };
-            rightBtns.Children.Add(btnPickFolder);
+            Grid.SetColumn(btnFolder, 0);
+            toolGrid.Children.Add(btnFolder);
 
-            Button btnRefresh = UiTheme.CreateFramelessIconButton(
-                UiTheme.CreateThinRefreshIcon(UiTheme.AccentLightBlue),
-                "Testar conectividade e atualizar status do License Server");
-            btnRefresh.Click += delegate { AtualizarEstadoLicenseAsync(); };
-            rightBtns.Children.Add(btnRefresh);
+            Border searchContainer = new Border();
+            searchContainer.Background = UiTheme.BgHeader;
+            searchContainer.BorderBrush = UiTheme.BorderSubtle;
+            searchContainer.BorderThickness = new Thickness(1);
+            searchContainer.CornerRadius = new CornerRadius(8);
+            searchContainer.Padding = new Thickness(12, 7, 12, 7);
+            searchContainer.Margin = new Thickness(0, 0, 10, 0);
 
-            tbDock.Children.Add(rightBtns);
+            DockPanel searchDock = new DockPanel();
+            UIElement lupaIcon = UiTheme.CreateSearchIcon();
+            DockPanel.SetDock(lupaIcon, Dock.Left);
+            searchDock.Children.Add(lupaIcon);
 
-            StackPanel leftInfo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            leftInfo.Children.Add(UiTheme.CreateKeyIcon(UiTheme.AccentLightBlue, 16));
-            TextBlock tbTitle = new TextBlock();
-            tbTitle.Text = "TOTVS License Server";
-            tbTitle.Foreground = UiTheme.TextPrimary;
-            tbTitle.FontSize = 14;
-            tbTitle.FontWeight = FontWeights.Bold;
-            tbTitle.Margin = new Thickness(8, 0, 0, 0);
-            tbTitle.VerticalAlignment = VerticalAlignment.Center;
-            leftInfo.Children.Add(tbTitle);
-            tbDock.Children.Add(leftInfo);
+            Grid searchInner = new Grid();
+            TextBlock searchPlaceholder = new TextBlock();
+            searchPlaceholder.Text = "Filtrar host, porta, serviço ou ambientes usando License Server...";
+            searchPlaceholder.Foreground = UiTheme.TextMuted;
+            searchPlaceholder.FontSize = 13;
+            searchPlaceholder.VerticalAlignment = VerticalAlignment.Center;
+            searchPlaceholder.IsHitTestVisible = false;
 
-            toolbar.Child = tbDock;
-            Grid.SetRow(toolbar, 1);
-            root.Children.Add(toolbar);
+            TextBox txtSearch = new TextBox();
+            txtSearch.Background = Brushes.Transparent;
+            txtSearch.Foreground = UiTheme.TextPrimary;
+            txtSearch.CaretBrush = UiTheme.TextPrimary;
+            txtSearch.BorderThickness = new Thickness(0);
+            txtSearch.FontSize = 13;
+            txtSearch.VerticalAlignment = VerticalAlignment.Center;
+            txtSearch.Text = _licenseFilterText ?? "";
+            searchPlaceholder.Visibility = string.IsNullOrEmpty(txtSearch.Text) ? Visibility.Visible : Visibility.Collapsed;
+            txtSearch.TextChanged += delegate
+            {
+                searchPlaceholder.Visibility = string.IsNullOrEmpty(txtSearch.Text) ? Visibility.Visible : Visibility.Collapsed;
+                _licenseFilterText = txtSearch.Text;
+                RenderizarConteudoLicense();
+            };
 
-            ScrollViewer sv = new ScrollViewer();
-            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            sv.Padding = new Thickness(24, 18, 24, 18);
+            searchInner.Children.Add(searchPlaceholder);
+            searchInner.Children.Add(txtSearch);
+            searchDock.Children.Add(searchInner);
+            searchContainer.Child = searchDock;
+            Grid.SetColumn(searchContainer, 1);
+            toolGrid.Children.Add(searchContainer);
 
-            _licenseContentPanel = new StackPanel();
-            _licenseContentPanel.MaxWidth = 980;
-            sv.Content = _licenseContentPanel;
-            Grid.SetRow(sv, 2);
-            root.Children.Add(sv);
+            StackPanel rightTools = new StackPanel();
+            rightTools.Orientation = Orientation.Horizontal;
+            rightTools.VerticalAlignment = VerticalAlignment.Center;
 
-            _pageHost.Content = root;
-            RegistrarAbaEmCache(HubActiveTab.License, root);
+            System.Windows.Shapes.Path spinIcon = (System.Windows.Shapes.Path)UiTheme.CreateThinRefreshIcon(UiTheme.AccentLightBlue);
+            Button btnReload = UiTheme.CreateFramelessIconButton(spinIcon, "Testar conectividade e atualizar status do License Server");
+            btnReload.Click += delegate
+            {
+                RotateTransform rt = spinIcon.RenderTransform as RotateTransform;
+                if (rt == null) { rt = new RotateTransform(0); spinIcon.RenderTransform = rt; }
+                DoubleAnimation spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(650));
+                spin.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+                rt.BeginAnimation(RotateTransform.AngleProperty, spin);
+                AtualizarEstadoLicenseAsync();
+            };
+            rightTools.Children.Add(btnReload);
 
-            RenderizarConteudoLicense();
-            AtualizarEstadoLicenseAsync();
+            Grid.SetColumn(rightTools, 2);
+            toolGrid.Children.Add(rightTools);
+
+            StackPanel toolbarWrapper = new StackPanel();
+            toolbarWrapper.Children.Add(toolGrid);
+
+            DockPanel infoBar = new DockPanel();
+            infoBar.Margin = new Thickness(0, 10, 0, 0);
+
+            StackPanel rightStatsStack = new StackPanel();
+            rightStatsStack.Orientation = Orientation.Horizontal;
+            rightStatsStack.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(rightStatsStack, Dock.Right);
+
+            _licenseLastUpdateLabel = new TextBlock();
+            _licenseLastUpdateLabel.Foreground = UiTheme.TextMuted;
+            _licenseLastUpdateLabel.FontSize = 12;
+            _licenseLastUpdateLabel.VerticalAlignment = VerticalAlignment.Center;
+            _licenseLastUpdateLabel.Margin = new Thickness(0, 0, 10, 0);
+            _licenseLastUpdateLabel.Text = string.Format("Atualizado em {0:dd/MM/yyyy HH:mm:ss}  •", _licenseLastUpdatedTime);
+
+            _licenseStatsLabel = new TextBlock();
+            _licenseStatsLabel.Foreground = UiTheme.TextPrimary;
+            _licenseStatsLabel.FontSize = 12;
+            _licenseStatsLabel.FontWeight = FontWeights.SemiBold;
+            _licenseStatsLabel.VerticalAlignment = VerticalAlignment.Center;
+            _licenseStatsLabel.Text = _licensePortOpen ? "Online" : "Offline";
+
+            rightStatsStack.Children.Add(_licenseLastUpdateLabel);
+            rightStatsStack.Children.Add(_licenseStatsLabel);
+
+            _licenseFolderLabel = new TextBlock();
+            _licenseFolderLabel.Foreground = UiTheme.TextMuted;
+            _licenseFolderLabel.FontSize = 12;
+            _licenseFolderLabel.VerticalAlignment = VerticalAlignment.Center;
+            _licenseFolderLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+            AtualizarTextoBarraInfoLicense();
+
+            infoBar.Children.Add(rightStatsStack);
+            infoBar.Children.Add(_licenseFolderLabel);
+            toolbarWrapper.Children.Add(infoBar);
+
+            toolbar.Child = toolbarWrapper;
+            return toolbar;
+        }
+
+        private void AtualizarTextoBarraInfoLicense()
+        {
+            if (_licenseFolderLabel != null)
+            {
+                if (!string.IsNullOrEmpty(_licenseLocalFolder))
+                    _licenseFolderLabel.Text = "Diretório: " + _licenseLocalFolder;
+                else if (!_licenseIsLocal)
+                    _licenseFolderLabel.Text = string.Format("Diretório: Remoto ({0}:{1})", _licenseDetectedHost, _licenseDetectedPort);
+                else
+                    _licenseFolderLabel.Text = "Diretório: Não informado (clique na pasta para selecionar)";
+            }
+
+            if (_licenseLastUpdateLabel != null)
+            {
+                _licenseLastUpdateLabel.Text = string.Format("Atualizado em {0:dd/MM/yyyy HH:mm:ss}  •", _licenseLastUpdatedTime);
+            }
+
+            if (_licenseStatsLabel != null)
+            {
+                _licenseStatsLabel.Text = _licensePortOpen
+                    ? string.Format("Online ({0}ms)", _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
+                    : "Offline";
+                _licenseStatsLabel.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.TextSecondary;
+            }
         }
 
         private void RenderizarConteudoLicense()
         {
             if (_licenseContentPanel == null) return;
             _licenseContentPanel.Children.Clear();
+            AtualizarTextoBarraInfoLicense();
 
             // Card Principal do License Server
             Border mainCard = new Border();
@@ -357,53 +490,20 @@ namespace TOTVSHub
 
             StackPanel titleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             TextBlock lblName = new TextBlock();
-            lblName.Text = string.Format("License Server  ({0}:{1})", _licenseDetectedHost, _licenseDetectedPort);
+            lblName.Text = _licenseIsLocal ? "License Server Local" : "License Server Remoto";
             lblName.Foreground = UiTheme.TextPrimary;
             lblName.FontSize = 16;
             lblName.FontWeight = FontWeights.Bold;
             lblName.VerticalAlignment = VerticalAlignment.Center;
             titleRow.Children.Add(lblName);
-
-            Border modePill = new Border();
-            modePill.Background = _licenseIsLocal ? UiTheme.BrushFromHex("#0C4A6E") : UiTheme.BrushFromHex("#3B0764");
-            modePill.CornerRadius = new CornerRadius(5);
-            modePill.Padding = new Thickness(8, 2, 8, 2);
-            modePill.Margin = new Thickness(10, 0, 0, 0);
-            modePill.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock modeTxt = new TextBlock();
-            modeTxt.Text = _licenseIsLocal ? "LOCAL" : "REMOTO (.ini)";
-            modeTxt.Foreground = Brushes.White;
-            modeTxt.FontSize = 10;
-            modeTxt.FontWeight = FontWeights.Bold;
-            modePill.Child = modeTxt;
-            titleRow.Children.Add(modePill);
-
-            Border statusPill = new Border();
-            statusPill.Background = _licensePortOpen ? UiTheme.BrushFromHex("#052E16") : UiTheme.BrushFromHex("#450A0A");
-            statusPill.BorderBrush = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
-            statusPill.BorderThickness = new Thickness(1);
-            statusPill.CornerRadius = new CornerRadius(5);
-            statusPill.Padding = new Thickness(8, 2, 8, 2);
-            statusPill.Margin = new Thickness(8, 0, 0, 0);
-            statusPill.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock statusTxt = new TextBlock();
-            statusTxt.Text = _licensePortOpen
-                ? string.Format("● Online ({0}ms)", _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
-                : "○ Inacessível";
-            statusTxt.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
-            statusTxt.FontSize = 10.5;
-            statusTxt.FontWeight = FontWeights.SemiBold;
-            statusPill.Child = statusTxt;
-            titleRow.Children.Add(statusPill);
-
             infoStack.Children.Add(titleRow);
 
             TextBlock lblFolder = new TextBlock();
             lblFolder.Text = !string.IsNullOrEmpty(_licenseLocalFolder)
                 ? "Pasta local monitorada: " + _licenseLocalFolder
                 : (_licenseIsLocal
-                    ? "License Server local detectado — clique em 'Informar Pasta Local' para monitorar versão do binário, logs e controle do serviço."
-                    : "License Server configurado em host remoto via dbaccess.ini / appserver.ini (monitoramento de porta TCP ativo).");
+                    ? "License Server local detectado — clique no ícone de pasta acima para monitorar versão do binário, logs e controle do serviço."
+                    : string.Format("Monitoramento de porta TCP ativo em {0}:{1}.", _licenseDetectedHost, _licenseDetectedPort));
             lblFolder.Foreground = UiTheme.TextSecondary;
             lblFolder.FontSize = 12;
             lblFolder.TextWrapping = TextWrapping.Wrap;
@@ -413,6 +513,8 @@ namespace TOTVSHub
             WrapPanel pills = new WrapPanel { Orientation = Orientation.Horizontal };
             pills.Children.Add(CreateMetaPill("Host", _licenseDetectedHost));
             pills.Children.Add(CreateMetaPill("Porta", _licenseDetectedPort.ToString()));
+            if (_licensePortOpen && _licenseLatencyMs >= 0)
+                pills.Children.Add(CreateMetaPill("Latência", _licenseLatencyMs + "ms"));
             if (!string.IsNullOrEmpty(_licenseServiceName))
                 pills.Children.Add(CreateMetaPill("Serviço", _licenseServiceName));
             if (!string.IsNullOrEmpty(_licenseBinaryVersion))
@@ -428,11 +530,51 @@ namespace TOTVSHub
             Grid.SetColumn(infoStack, 0);
             cardGrid.Children.Add(infoStack);
 
-            // Acoes locais (Iniciar/Parar/Logs/Explorer) quando local
-            StackPanel actionCol = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+            // Coluna direita: ONLINE / OFFLINE alinhado no canto superior direito + acoes locais abaixo
+            StackPanel rightCol = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(14, 0, 0, 0)
+            };
+
+            Border statusPill = new Border();
+            statusPill.Background = _licensePortOpen ? UiTheme.BrushFromHex("#052E16") : UiTheme.BrushFromHex("#450A0A");
+            statusPill.BorderBrush = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
+            statusPill.BorderThickness = new Thickness(1);
+            statusPill.CornerRadius = new CornerRadius(6);
+            statusPill.Padding = new Thickness(10, 3, 10, 3);
+            statusPill.HorizontalAlignment = HorizontalAlignment.Right;
+            statusPill.Margin = new Thickness(0, 0, 0, 10);
+            statusPill.ToolTip = _licensePortOpen
+                ? string.Format("Respondendo em {0}:{1} ({2}ms)", _licenseDetectedHost, _licenseDetectedPort, _licenseLatencyMs >= 0 ? _licenseLatencyMs : 0)
+                : string.Format("Porta {0}:{1} inacessível", _licenseDetectedHost, _licenseDetectedPort);
+
+            StackPanel statusSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Border statusDot = new Border
+            {
+                Width = 7,
+                Height = 7,
+                CornerRadius = new CornerRadius(4),
+                Background = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            TextBlock statusTxt = new TextBlock();
+            statusTxt.Text = _licensePortOpen ? "ONLINE" : "OFFLINE";
+            statusTxt.Foreground = _licensePortOpen ? UiTheme.AccentGreen : UiTheme.AccentRed;
+            statusTxt.FontSize = 10.5;
+            statusTxt.FontWeight = FontWeights.Bold;
+            statusTxt.VerticalAlignment = VerticalAlignment.Center;
+            statusSp.Children.Add(statusDot);
+            statusSp.Children.Add(statusTxt);
+            statusPill.Child = statusSp;
+            rightCol.Children.Add(statusPill);
+
             if (_licenseIsLocal)
             {
-                StackPanel powerRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
+                StackPanel powerRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 6) };
 
                 Button btnStartLic = UiTheme.CreateActionButton(UiTheme.CreatePlayIcon(Brushes.White, 13), "#059669", "#10B981");
                 btnStartLic.Width = 34; btnStartLic.Height = 28; btnStartLic.Padding = new Thickness(0); btnStartLic.Margin = new Thickness(0, 0, 6, 0);
@@ -446,7 +588,7 @@ namespace TOTVSHub
                 btnStopLic.Click += delegate { IniciarOuPararLicenseAsync(false); };
                 powerRow.Children.Add(btnStopLic);
 
-                actionCol.Children.Add(powerRow);
+                rightCol.Children.Add(powerRow);
 
                 if (!string.IsNullOrEmpty(_licenseLocalFolder) && Directory.Exists(_licenseLocalFolder))
                 {
@@ -467,16 +609,19 @@ namespace TOTVSHub
                     btnLicExp.Click += delegate { AbrirNoExplorer(_licenseLocalFolder); };
                     toolsRow.Children.Add(btnLicExp);
 
-                    actionCol.Children.Add(toolsRow);
+                    rightCol.Children.Add(toolsRow);
                 }
             }
-            Grid.SetColumn(actionCol, 1);
-            cardGrid.Children.Add(actionCol);
+
+            Grid.SetColumn(rightCol, 1);
+            cardGrid.Children.Add(rightCol);
 
             mainCard.Child = cardGrid;
             _licenseContentPanel.Children.Add(mainCard);
 
             // Lista de servicos/ambientes que apontam para License Server
+            string filter = (_licenseFilterText ?? "").Trim().ToLowerInvariant();
+
             TextBlock lblClients = new TextBlock();
             lblClients.Text = "Ambientes e Serviços usando License Server";
             lblClients.Foreground = UiTheme.TextPrimary;
@@ -487,10 +632,15 @@ namespace TOTVSHub
 
             if (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.LicenseServer))
             {
-                _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense(
-                    "DBAccess",
-                    _dbAccessConfig.LicenseServer + ":" + _dbAccessConfig.LicensePort,
-                    _dbAccessConfig.FolderPath ?? ""));
+                string ep = _dbAccessConfig.LicenseServer + ":" + _dbAccessConfig.LicensePort;
+                string fPath = _dbAccessConfig.FolderPath ?? "";
+                if (string.IsNullOrEmpty(filter) ||
+                    "dbaccess".Contains(filter) ||
+                    ep.ToLowerInvariant().Contains(filter) ||
+                    fPath.ToLowerInvariant().Contains(filter))
+                {
+                    _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense("DBAccess", ep, fPath));
+                }
             }
 
             if (_ambientes != null)
@@ -506,10 +656,15 @@ namespace TOTVSHub
                     }
                     if (!string.IsNullOrWhiteSpace(h) || !string.IsNullOrWhiteSpace(p))
                     {
-                        _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense(
-                            amb.NomeIni,
-                            string.Format("{0}:{1}", h ?? "127.0.0.1", p ?? "5555"),
-                            amb.AppDir ?? ""));
+                        string ep = string.Format("{0}:{1}", h ?? "127.0.0.1", p ?? "5555");
+                        string aPath = amb.AppDir ?? "";
+                        if (string.IsNullOrEmpty(filter) ||
+                            (amb.NomeIni ?? "").ToLowerInvariant().Contains(filter) ||
+                            ep.ToLowerInvariant().Contains(filter) ||
+                            aPath.ToLowerInvariant().Contains(filter))
+                        {
+                            _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense(amb.NomeIni, ep, aPath));
+                        }
                     }
                 }
             }
