@@ -446,7 +446,7 @@ namespace TOTVSHub
             Grid.SetRow(btnClose, 2);
             g.Children.Add(btnClose);
 
-            dlg.Content = g;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, g, UiTheme.CreateHistoryRestoreIcon(UiTheme.AccentLightBlue, 15));
             dlg.ShowDialog();
         }
 
@@ -553,8 +553,47 @@ namespace TOTVSHub
         }
 
         // =====================================================================
-        // FEATURE 6: DIFF VISUAL DE APPSERVER.INI ENTRE 2 AMBIENTES
+        // FEATURE 6: COMPARAR AMBIENTE (DIFF VISUAL DE APPSERVER.INI)
         // =====================================================================
+        private class DiffRowEntry
+        {
+            public string Key;
+            public string ValA;
+            public string ValB;
+            public bool HasA;
+            public bool HasB;
+            public int Priority; // 0 = Diferente (Vermelho), 1 = Ausente no 1o (Amarelo), 2 = Ausente no 2o (Azul), 3 = Igual
+        }
+
+        private static StackPanel CriarItemLegendaDiff(string hexColor, string text)
+        {
+            StackPanel sp = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 1.5, 0, 1.5)
+            };
+            Border dot = new Border
+            {
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(5),
+                Background = UiTheme.BrushFromHex(hexColor),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            TextBlock lbl = new TextBlock
+            {
+                Text = text,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            sp.Children.Add(dot);
+            sp.Children.Add(lbl);
+            return sp;
+        }
+
         private void AbrirModalDiffIni(AmbienteInfo initialAmb = null)
         {
             List<AmbienteInfo> validos = _ambientes
@@ -564,26 +603,24 @@ namespace TOTVSHub
 
             if (validos.Count < 2)
             {
-                StyledDialog.Info(this, "Diff de appserver.ini", "São necessários pelo menos 2 ambientes visíveis para comparar appserver.ini.");
+                StyledDialog.Info(this, "Comparar ambiente", "São necessários pelo menos 2 ambientes visíveis para comparar.");
                 return;
             }
 
             Window dlg = new Window();
-            dlg.Title = "Diff Visual de appserver.ini";
+            dlg.Title = "Comparar ambiente";
             dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
             dlg.Owner = this;
-            dlg.Width = 920;
-            dlg.Height = 620;
+            dlg.Width = 940;
+            dlg.Height = 660;
             dlg.MinWidth = 720;
-            dlg.MinHeight = 460;
+            dlg.MinHeight = 480;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            dlg.WindowStyle = WindowStyle.ToolWindow;
-            dlg.Background = UiTheme.BgWindow;
             dlg.FontFamily = new FontFamily("Segoe UI");
 
             Grid g = new Grid { Margin = new Thickness(18) };
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Selectors
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header row
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Legenda vertical + resumo
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Diff list
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
@@ -631,11 +668,44 @@ namespace TOTVSHub
             Grid.SetRow(selGrid, 0);
             g.Children.Add(selGrid);
 
-            TextBlock lblCount = new TextBlock { Foreground = UiTheme.TextSecondary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 8) };
-            Grid.SetRow(lblCount, 1);
-            g.Children.Add(lblCount);
+            // Painel de legenda vertical com bolinhas + contadores
+            Border legendBox = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 8, 12, 8),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            DockPanel legendDock = new DockPanel();
 
-            ScrollViewer sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            TextBlock lblCount = new TextBlock
+            {
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Right
+            };
+            DockPanel.SetDock(lblCount, Dock.Right);
+            legendDock.Children.Add(lblCount);
+
+            StackPanel legendStack = new StackPanel { Orientation = Orientation.Vertical };
+            legendStack.Children.Add(CriarItemLegendaDiff("#EF4444", "Diferente (vermelho)"));
+            legendStack.Children.Add(CriarItemLegendaDiff("#F59E0B", "Ausente no primeiro ambiente (amarelo)"));
+            legendStack.Children.Add(CriarItemLegendaDiff("#38BDF8", "Ausente no segundo ambiente (azul)"));
+            legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Igual"));
+            legendDock.Children.Add(legendStack);
+
+            legendBox.Child = legendDock;
+            Grid.SetRow(legendBox, 1);
+            g.Children.Add(legendBox);
+
+            ScrollViewer sv = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
             StackPanel rowsPanel = new StackPanel();
             sv.Content = rowsPanel;
             Grid.SetRow(sv, 2);
@@ -652,10 +722,13 @@ namespace TOTVSHub
 
                 Dictionary<string, string> mapA = ExtrairMapaFlatIni(a.IniPath);
                 Dictionary<string, string> mapB = ExtrairMapaFlatIni(b.IniPath);
-                List<string> allKeys = mapA.Keys.Union(mapB.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k).ToList();
+                List<string> allKeys = mapA.Keys.Union(mapB.Keys, StringComparer.OrdinalIgnoreCase).ToList();
 
-                bool onlyDiff = chkOnlyDiff.IsChecked == true;
-                int diffCount = 0;
+                List<DiffRowEntry> entries = new List<DiffRowEntry>();
+                int redCount = 0;
+                int yellowCount = 0;
+                int blueCount = 0;
+                int equalCount = 0;
 
                 foreach (string k in allKeys)
                 {
@@ -663,31 +736,85 @@ namespace TOTVSHub
                     bool hasA = mapA.TryGetValue(k, out va);
                     bool hasB = mapB.TryGetValue(k, out vb);
                     bool equal = hasA && hasB && string.Equals(va ?? "", vb ?? "", StringComparison.OrdinalIgnoreCase);
-                    if (!equal) diffCount++;
-                    if (onlyDiff && equal) continue;
+
+                    int prio;
+                    if (!equal && hasA && hasB) { prio = 0; redCount++; }
+                    else if (!hasA && hasB) { prio = 1; yellowCount++; }
+                    else if (hasA && !hasB) { prio = 2; blueCount++; }
+                    else { prio = 3; equalCount++; }
+
+                    DiffRowEntry entry = new DiffRowEntry();
+                    entry.Key = k;
+                    entry.ValA = va;
+                    entry.ValB = vb;
+                    entry.HasA = hasA;
+                    entry.HasB = hasB;
+                    entry.Priority = prio;
+                    entries.Add(entry);
+                }
+
+                // Ordenacao: sempre Vermelhos (0) no topo, depois Amarelos (1), Azuis (2), Iguais (3)
+                entries = entries.OrderBy(e => e.Priority).ThenBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList();
+
+                bool onlyDiff = chkOnlyDiff.IsChecked == true;
+                foreach (DiffRowEntry e in entries)
+                {
+                    if (onlyDiff && e.Priority == 3) continue;
+
+                    string dotHex = "#64748B";
+                    Brush bgBrush = UiTheme.BgCard;
+                    Brush borderBrush = UiTheme.BorderSubtle;
+                    if (e.Priority == 0) // Vermelho: diferente
+                    {
+                        dotHex = "#EF4444";
+                        bgBrush = UiTheme.BrushFromHex(UiTheme.IsDark ? "#3B1219" : "#FEE2E2");
+                        borderBrush = UiTheme.BrushFromHex("#EF4444");
+                    }
+                    else if (e.Priority == 1) // Amarelo: ausente no 1o ambiente
+                    {
+                        dotHex = "#F59E0B";
+                        bgBrush = UiTheme.BrushFromHex(UiTheme.IsDark ? "#3B2809" : "#FEF3C7");
+                        borderBrush = UiTheme.BrushFromHex("#F59E0B");
+                    }
+                    else if (e.Priority == 2) // Azul: ausente no 2o ambiente
+                    {
+                        dotHex = "#38BDF8";
+                        bgBrush = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0C2D48" : "#E0F2FE");
+                        borderBrush = UiTheme.BrushFromHex("#38BDF8");
+                    }
 
                     Border row = new Border();
-                    row.Background = !equal
-                        ? (!hasB ? UiTheme.BrushFromHex("#052E16") : (!hasA ? UiTheme.BrushFromHex("#0C2D48") : UiTheme.BrushFromHex("#451A03")))
-                        : UiTheme.BgCard;
-                    row.BorderBrush = UiTheme.BorderSubtle;
+                    row.Background = bgBrush;
+                    row.BorderBrush = borderBrush;
                     row.BorderThickness = new Thickness(1);
                     row.CornerRadius = new CornerRadius(5);
                     row.Padding = new Thickness(10, 6, 10, 6);
                     row.Margin = new Thickness(0, 0, 0, 4);
 
                     Grid rg = new Grid();
+                    rg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
                     rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                    TextBlock tKey = new TextBlock { Text = k, Foreground = UiTheme.AccentLightBlue, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
-                    TextBlock tA = new TextBlock { Text = hasA ? va : "(ausente)", Foreground = hasA ? UiTheme.TextPrimary : UiTheme.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
-                    TextBlock tB = new TextBlock { Text = hasB ? vb : "(ausente)", Foreground = hasB ? UiTheme.TextPrimary : UiTheme.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+                    Border dot = new Border
+                    {
+                        Width = 8,
+                        Height = 8,
+                        CornerRadius = new CornerRadius(4),
+                        Background = UiTheme.BrushFromHex(dotHex),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 8, 0)
+                    };
+                    TextBlock tKey = new TextBlock { Text = e.Key, Foreground = UiTheme.AccentLightBlue, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
+                    TextBlock tA = new TextBlock { Text = e.HasA ? e.ValA : "(ausente)", Foreground = e.HasA ? UiTheme.TextPrimary : UiTheme.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
+                    TextBlock tB = new TextBlock { Text = e.HasB ? e.ValB : "(ausente)", Foreground = e.HasB ? UiTheme.TextPrimary : UiTheme.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
 
-                    Grid.SetColumn(tKey, 0);
-                    Grid.SetColumn(tA, 1);
-                    Grid.SetColumn(tB, 2);
+                    Grid.SetColumn(dot, 0);
+                    Grid.SetColumn(tKey, 1);
+                    Grid.SetColumn(tA, 2);
+                    Grid.SetColumn(tB, 3);
+                    rg.Children.Add(dot);
                     rg.Children.Add(tKey);
                     rg.Children.Add(tA);
                     rg.Children.Add(tB);
@@ -696,8 +823,8 @@ namespace TOTVSHub
                     rowsPanel.Children.Add(row);
                 }
 
-                lblCount.Text = string.Format("Total de chaves analisadas: {0}  •  Diferenças encontradas: {1}  (Verde = só em {2} | Azul = só em {3} | Âmbar = valores diferentes)",
-                    allKeys.Count, diffCount, a.NomeIni, b.NomeIni);
+                lblCount.Text = string.Format("Total: {0} chaves\n{1} diferente(s)  •  {2} ausente(s) no 1º  •  {3} ausente(s) no 2º  •  {4} igual(is)",
+                    allKeys.Count, redCount, yellowCount, blueCount, equalCount);
             };
 
             cmbA.SelectionChanged += delegate { renderDiff(); };
@@ -713,7 +840,7 @@ namespace TOTVSHub
             Grid.SetRow(btnClose, 3);
             g.Children.Add(btnClose);
 
-            dlg.Content = g;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, "Comparar ambiente", g, UiTheme.CreateDiffIcon(UiTheme.AccentLightBlue, 15));
             renderDiff();
             dlg.ShowDialog();
         }
@@ -735,7 +862,7 @@ namespace TOTVSHub
         }
 
         // =====================================================================
-        // FEATURE 7B: WIZARD PARA CLONAR AMBIENTE (PORTAS LIVRES + SPECIALKEY)
+        // FEATURE 7B: WIZARD PARA CLONAR APPSERVER (PORTAS LIVRES + REMOCOES)
         // =====================================================================
         private void AbrirWizardClonarAmbiente(AmbienteInfo origem)
         {
@@ -757,27 +884,32 @@ namespace TOTVSHub
             string newSpecialKey = defaultEnvName.ToUpperInvariant() + "_" + DateTime.Now.ToString("HHmm");
 
             Window dlg = new Window();
-            dlg.Title = "Clonar Ambiente - " + origem.NomeIni;
+            dlg.Title = "Clonar appserver - " + origem.NomeIni;
             dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
             dlg.Owner = this;
-            dlg.Width = 520;
-            dlg.SizeToContent = SizeToContent.Height;
+            dlg.Width = 580;
+            dlg.Height = 600;
+            dlg.MinWidth = 480;
+            dlg.MinHeight = 460;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            dlg.WindowStyle = WindowStyle.ToolWindow;
-            dlg.ResizeMode = ResizeMode.NoResize;
-            dlg.Background = UiTheme.BgWindow;
             dlg.FontFamily = new FontFamily("Segoe UI");
 
+            ScrollViewer scroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+
             StackPanel st = new StackPanel { Margin = new Thickness(20) };
-            st.Children.Add(new TextBlock { Text = "Clonar Ambiente: " + origem.NomeIni, Foreground = UiTheme.TextPrimary, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
-            st.Children.Add(new TextBlock { Text = "Copia a pasta do AppServer e já configura portas livres + nova SpecialKey no appserver.ini.", Foreground = UiTheme.TextSecondary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+            st.Children.Add(new TextBlock { Text = "Clonar appserver: " + origem.NomeIni, Foreground = UiTheme.TextPrimary, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            st.Children.Add(new TextBlock { Text = "Copia a pasta do AppServer, sorteia portas livres + nova SpecialKey e permite remover seções/tags no clone.", Foreground = UiTheme.TextSecondary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
 
             st.Children.Add(new TextBlock { Text = "Nome da nova pasta (em " + baseRoot + "):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtFolder = new TextBox { Text = defaultFolderName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
+            TextBox txtFolder = new TextBox { Text = defaultFolderName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
             st.Children.Add(txtFolder);
 
             st.Children.Add(new TextBlock { Text = "Nome do novo ambiente (seção [ENV]):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtEnv = new TextBox { Text = defaultEnvName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
+            TextBox txtEnv = new TextBox { Text = defaultEnvName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
             st.Children.Add(txtEnv);
 
             st.Children.Add(new TextBlock
@@ -791,6 +923,73 @@ namespace TOTVSHub
                 FontSize = 11.5,
                 Margin = new Thickness(0, 0, 0, 12)
             });
+
+            // Secao de presets e remocoes customizadas no INI do clone
+            Border removeBox = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            StackPanel remStack = new StackPanel();
+            remStack.Children.Add(new TextBlock
+            {
+                Text = "Seções e tags para remover no appserver.ini do clone",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+
+            StackPanel presetsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            CheckBox chkRemoveRest = new CheckBox
+            {
+                Content = "Retirar REST",
+                IsChecked = false,
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 11.5,
+                Margin = new Thickness(0, 0, 18, 0),
+                ToolTip = "Remove seções [HTTPREST], [HTTPV11], [HTTPJOB], [HTTPURI] e jobs REST do [ONSTART]"
+            };
+            CheckBox chkRemoveWs = new CheckBox
+            {
+                Content = "Retirar WebServices",
+                IsChecked = false,
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 11.5,
+                ToolTip = "Remove seções [WEBSERVICES], [HTTP], [JOB_WS] e jobs WS do [ONSTART]"
+            };
+            presetsRow.Children.Add(chkRemoveRest);
+            presetsRow.Children.Add(chkRemoveWs);
+            remStack.Children.Add(presetsRow);
+
+            remStack.Children.Add(new TextBlock
+            {
+                Text = "Outras seções ou tags para remover (separe por vírgula ou quebra de linha — ex.: [ONSTART], [WEBAPP], GENERAL:ConsoleFile ou RPOCustom):",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+            TextBox txtCustomRemove = new TextBox
+            {
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                Height = 62,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6),
+                FontSize = 11.5
+            };
+            remStack.Children.Add(txtCustomRemove);
+            removeBox.Child = remStack;
+            st.Children.Add(removeBox);
 
             CheckBox chkSkipLogs = new CheckBox { Content = "Ignorar arquivos .log existentes na cópia (mais rápido)", IsChecked = true, Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 14) };
             st.Children.Add(chkSkipLogs);
@@ -822,6 +1021,10 @@ namespace TOTVSHub
                 }
 
                 bool skipLogs = chkSkipLogs.IsChecked == true;
+                bool removeRest = chkRemoveRest.IsChecked == true;
+                bool removeWs = chkRemoveWs.IsChecked == true;
+                string rawCustomRemoves = txtCustomRemove.Text ?? "";
+
                 btnClone.IsEnabled = false;
                 btnClone.Content = "Clonando...";
 
@@ -850,25 +1053,27 @@ namespace TOTVSHub
                                 IniSection webSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "WEBAPP", StringComparison.OrdinalIgnoreCase));
                                 if (webSec != null) AtualizarOuAdicionarChave(webSec, "Port", freeWeb.ToString());
                             }
-                            if (freeRest > 0)
+                            if (freeRest > 0 && !removeRest)
                             {
                                 IniSection restSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "HTTPREST", StringComparison.OrdinalIgnoreCase));
                                 if (restSec != null) AtualizarOuAdicionarChave(restSec, "Port", freeRest.ToString());
                             }
+
+                            AplicarRemocoesCloneIni(sections, removeRest, removeWs, rawCustomRemoves);
                             SalvarArquivoIni(newIniPath, sections);
                         }
 
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
                             dlg.Close();
-                            NotificarWindows("Ambiente Clonado", string.Format("{0} criado com porta TCP {1}.", newEnvName, freeTcp));
+                            NotificarWindows("AppServer Clonado", string.Format("{0} criado com porta TCP {1}.", newEnvName, freeTcp));
                             CarregarAmbientesAsync(true);
-                            StyledDialog.Info(this, "Ambiente Clonado com Sucesso",
-                                string.Format("Ambiente '{0}' clonado em:\n{1}", newEnvName, destDir),
+                            StyledDialog.Info(this, "AppServer Clonado com Sucesso",
+                                string.Format("AppServer '{0}' clonado em:\n{1}", newEnvName, destDir),
                                 string.Format("• Porta TCP: {0}{1}{2}\n• SpecialKey: {3}",
                                     freeTcp,
                                     freeWeb > 0 ? "\n• Porta WebApp: " + freeWeb : "",
-                                    freeRest > 0 ? "\n• Porta REST: " + freeRest : "",
+                                    (freeRest > 0 && !removeRest) ? "\n• Porta REST: " + freeRest : "",
                                     newSpecialKey));
                         }));
                     }
@@ -878,7 +1083,7 @@ namespace TOTVSHub
                         {
                             btnClone.IsEnabled = true;
                             btnClone.Content = "Clonar agora";
-                            StyledDialog.Info(dlg, "Erro ao Clonar", "Falha ao clonar o ambiente: " + ex.Message);
+                            StyledDialog.Info(dlg, "Erro ao Clonar", "Falha ao clonar o appserver: " + ex.Message);
                         }));
                     }
                 });
@@ -886,8 +1091,111 @@ namespace TOTVSHub
             btnRow.Children.Add(btnClone);
             st.Children.Add(btnRow);
 
-            dlg.Content = st;
+            scroll.Content = st;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, "Clonar appserver - " + origem.NomeIni, scroll, UiTheme.CreateCloneIcon(UiTheme.AccentLightBlue, 15));
             dlg.ShowDialog();
+        }
+
+        private static void AplicarRemocoesCloneIni(List<IniSection> sections, bool removeRest, bool removeWs, string rawCustom)
+        {
+            if (sections == null) return;
+
+            HashSet<string> sectionsToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<KeyValuePair<string, string>> specificKeysToRemove = new List<KeyValuePair<string, string>>();
+            HashSet<string> globalKeysToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> jobsToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (removeRest)
+            {
+                sectionsToRemove.Add("HTTPREST");
+                sectionsToRemove.Add("HTTPV11");
+                sectionsToRemove.Add("HTTPJOB");
+                sectionsToRemove.Add("HTTPURI");
+                sectionsToRemove.Add("REST");
+                jobsToRemove.Add("HTTPJOB");
+                jobsToRemove.Add("HTTPREST");
+                jobsToRemove.Add("REST");
+            }
+
+            if (removeWs)
+            {
+                sectionsToRemove.Add("WEBSERVICES");
+                sectionsToRemove.Add("HTTP");
+                sectionsToRemove.Add("JOB_WS");
+                sectionsToRemove.Add("WS");
+                jobsToRemove.Add("JOB_WS");
+                jobsToRemove.Add("WSJOB");
+                jobsToRemove.Add("WEBSERVICES");
+            }
+
+            if (!string.IsNullOrWhiteSpace(rawCustom))
+            {
+                string[] tokens = rawCustom.Split(new char[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string rawTok in tokens)
+                {
+                    string tok = rawTok.Trim();
+                    if (string.IsNullOrEmpty(tok)) continue;
+
+                    if (tok.StartsWith("[") && tok.EndsWith("]") && tok.Length > 2)
+                    {
+                        sectionsToRemove.Add(tok.Substring(1, tok.Length - 2).Trim());
+                    }
+                    else if (tok.Contains(":"))
+                    {
+                        int sep = tok.IndexOf(':');
+                        string secName = tok.Substring(0, sep).Trim().Trim('[', ']');
+                        string keyName = tok.Substring(sep + 1).Trim();
+                        if (!string.IsNullOrEmpty(secName) && !string.IsNullOrEmpty(keyName))
+                            specificKeysToRemove.Add(new KeyValuePair<string, string>(secName, keyName));
+                    }
+                    else
+                    {
+                        // Se existir secao com esse nome exato, remove a secao; senao trata como tag/chave
+                        bool matchesSec = sections.Any(sc => string.Equals((sc.Name ?? "").Trim(), tok, StringComparison.OrdinalIgnoreCase));
+                        if (matchesSec)
+                            sectionsToRemove.Add(tok);
+                        else
+                            globalKeysToRemove.Add(tok);
+                    }
+                }
+            }
+
+            if (sectionsToRemove.Count > 0)
+            {
+                sections.RemoveAll(sc => sectionsToRemove.Contains((sc.Name ?? "").Trim()));
+            }
+
+            foreach (IniSection sc in sections)
+            {
+                string secName = (sc.Name ?? "").Trim();
+                if (globalKeysToRemove.Count > 0)
+                {
+                    sc.Entries.RemoveAll(e => !e.IsPureComment && globalKeysToRemove.Contains((e.Key ?? "").Trim()));
+                }
+                foreach (KeyValuePair<string, string> sk in specificKeysToRemove)
+                {
+                    if (string.Equals(secName, sk.Key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sc.Entries.RemoveAll(e => !e.IsPureComment && string.Equals((e.Key ?? "").Trim(), sk.Value, StringComparison.OrdinalIgnoreCase));
+                    }
+                }
+
+                if (jobsToRemove.Count > 0 && string.Equals(secName, "ONSTART", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (IniEntry e in sc.Entries)
+                    {
+                        if (!e.IsPureComment && string.Equals((e.Key ?? "").Trim(), "jobs", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(e.Value))
+                        {
+                            List<string> remaining = e.Value
+                                .Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                                .Select(j => j.Trim())
+                                .Where(j => !string.IsNullOrEmpty(j) && !jobsToRemove.Contains(j))
+                                .ToList();
+                            e.Value = string.Join(",", remaining.ToArray());
+                        }
+                    }
+                }
+            }
         }
 
         private static void CopiarPastaClone(string srcDir, string dstDir, bool skipLogs)

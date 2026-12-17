@@ -101,6 +101,9 @@ namespace TOTVSHub
                     case HubActiveTab.License:
                         AtualizarEstadoLicenseAsync();
                         break;
+                    case HubActiveTab.TdsVsCode:
+                        RenderizarConteudoTdsVsCode();
+                        break;
                 }
                 return;
             }
@@ -124,6 +127,9 @@ namespace TOTVSHub
                     break;
                 case HubActiveTab.License:
                     ShowLicenseView();
+                    break;
+                case HubActiveTab.TdsVsCode:
+                    ShowTdsVsCodeView();
                     break;
             }
         }
@@ -207,6 +213,16 @@ namespace TOTVSHub
                 null,
                 delegate { SwitchToTab(HubActiveTab.License); });
             tabContainer.Children.Add(tabLicense);
+
+            // Tab 5: TDS VSCode (a direita de License)
+            UIElement tabTdsVsCode = CreateBrowserTabItem(
+                "TDS VSCode",
+                UiTheme.CreateVsCodeServerIcon(activeTab == HubActiveTab.TdsVsCode ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.TdsVsCode,
+                null,
+                null,
+                delegate { SwitchToTab(HubActiveTab.TdsVsCode); });
+            tabContainer.Children.Add(tabTdsVsCode);
 
             return tabContainer;
         }

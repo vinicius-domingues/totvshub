@@ -996,7 +996,7 @@ namespace TOTVSHub
                         TrocarAtualizarBinarioDbAccess();
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar dbapi", UiTheme.CreateDbApiIcon(UiTheme.AccentLightBlue, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar DBApi", UiTheme.CreateDbApiIcon(UiTheme.AccentLightBlue, 14), delegate
                     {
                         AbrirModalAtualizarDbApiEmLote();
                     }));
@@ -1115,12 +1115,9 @@ namespace TOTVSHub
         
                     DockPanel topRow = new DockPanel();
                     topRow.Margin = new Thickness(0, 0, 0, 10);
-                    Button btnClose = UiTheme.CreateWindowButton("✕", "#DC2626");
-                    btnClose.Width = 28;
-                    btnClose.Height = 26;
-                    DockPanel.SetDock(btnClose, Dock.Right);
-                    btnClose.Click += delegate { dlg.Close(); };
-                    topRow.Children.Add(btnClose);
+                    StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(dlg);
+                    DockPanel.SetDock(winBtns, Dock.Right);
+                    topRow.Children.Add(winBtns);
         
                     TextBlock lblTitle = new TextBlock();
                     lblTitle.Text = "Anotação para DBAccess";
@@ -1353,7 +1350,7 @@ namespace TOTVSHub
                     g.Children.Add(bottomDock);
         
                     shell.Child = g;
-                    dlg.Content = shell;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
                     dlg.ShowDialog();
                 }
 
@@ -1830,7 +1827,7 @@ namespace TOTVSHub
                     g.Children.Add(btnStack);
         
                     shell.Child = g;
-                    dlg.Content = shell;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
                     dlg.ShowDialog();
                 }
 
@@ -2041,7 +2038,7 @@ namespace TOTVSHub
                     string[] clientFiles = Directory.GetFiles(clientDir, "*", SearchOption.AllDirectories);
                     if (clientFiles.Length == 0)
                     {
-                        StyledDialog.Info(this, "Atualizar dbapi", "A pasta 'client' do DBAccess está vazia.", clientDir);
+                        StyledDialog.Info(this, "Atualizar DBApi", "A pasta 'client' do DBAccess está vazia.", clientDir);
                         return;
                     }
 
@@ -2052,12 +2049,12 @@ namespace TOTVSHub
 
                     if (destinos.Count == 0)
                     {
-                        StyledDialog.Info(this, "Atualizar dbapi", "Nenhum ambiente AppServer visível (não oculto) foi encontrado.");
+                        StyledDialog.Info(this, "Atualizar DBApi", "Nenhum ambiente AppServer visível (não oculto) foi encontrado.");
                         return;
                     }
 
                     Window dlg = new Window();
-                    dlg.Title = "Atualizar dbapi — Selecionar AppServers";
+                    dlg.Title = "Atualizar DBApi — Selecionar AppServers";
                     dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
                     dlg.Owner = this;
                     dlg.Width = 560;
@@ -2090,14 +2087,12 @@ namespace TOTVSHub
 
                     DockPanel topRow = new DockPanel();
                     topRow.Margin = new Thickness(0, 0, 0, 10);
-                    Button btnX = UiTheme.CreateWindowButton("✕", "#DC2626");
-                    btnX.Width = 28; btnX.Height = 26;
-                    DockPanel.SetDock(btnX, Dock.Right);
-                    btnX.Click += delegate { dlg.Close(); };
-                    topRow.Children.Add(btnX);
+                    StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(dlg);
+                    DockPanel.SetDock(winBtns, Dock.Right);
+                    topRow.Children.Add(winBtns);
 
                     TextBlock lblTitle = new TextBlock();
-                    lblTitle.Text = "Atualizar dbapi em múltiplos AppServers";
+                    lblTitle.Text = "Atualizar DBApi em múltiplos AppServers";
                     lblTitle.Foreground = UiTheme.TextPrimary;
                     lblTitle.FontSize = 15;
                     lblTitle.FontWeight = FontWeights.Bold;
@@ -2212,7 +2207,7 @@ namespace TOTVSHub
                         comboSummary.Text = string.Format("AppServers selecionados: {0} de {1}", count, destinos.Count);
                         if (btnApply != null)
                         {
-                            btnApply.Content = count > 0 ? string.Format("Atualizar dbapi ({0})", count) : "Atualizar dbapi";
+                            btnApply.Content = count > 0 ? string.Format("Atualizar DBApi ({0})", count) : "Atualizar DBApi";
                             btnApply.IsEnabled = count > 0;
                             btnApply.Opacity = count > 0 ? 1.0 : 0.45;
                         }
@@ -2320,7 +2315,7 @@ namespace TOTVSHub
                     btnCancel.Click += delegate { dlg.Close(); };
                     footer.Children.Add(btnCancel);
 
-                    btnApply = UiTheme.CreateActionButton("Atualizar dbapi", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnApply = UiTheme.CreateActionButton("Atualizar DBApi", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnApply.Padding = new Thickness(16, 8, 16, 8);
                     btnApply.IsEnabled = false;
                     btnApply.Opacity = 0.45;

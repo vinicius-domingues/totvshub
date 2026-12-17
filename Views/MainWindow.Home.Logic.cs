@@ -2079,7 +2079,7 @@ namespace TOTVSHub
                 {
                     if (amb == null || string.IsNullOrEmpty(amb.AppDir) || !Directory.Exists(amb.AppDir))
                     {
-                        StyledDialog.Info(this, "Atualizar dbapi", "Pasta do AppServer não encontrada para este ambiente.");
+                        StyledDialog.Info(this, "Atualizar DBApi", "Pasta do AppServer não encontrada para este ambiente.");
                         return;
                     }
 
@@ -2100,7 +2100,7 @@ namespace TOTVSHub
                     string[] clientFiles = Directory.GetFiles(clientDir, "*", SearchOption.AllDirectories);
                     if (clientFiles.Length == 0)
                     {
-                        StyledDialog.Info(this, "Atualizar dbapi", "A pasta 'client' do DBAccess está vazia.", clientDir);
+                        StyledDialog.Info(this, "Atualizar DBApi", "A pasta 'client' do DBAccess está vazia.", clientDir);
                         return;
                     }
 
@@ -2113,7 +2113,7 @@ namespace TOTVSHub
 
                     bool confirm = StyledDialog.AskYesNo(
                         this,
-                        "Atualizar dbapi — " + amb.NomeIni,
+                        "Atualizar DBApi — " + amb.NomeIni,
                         string.Format("Deseja copiar e sobrescrever {0} arquivo(s) da pasta client do DBAccess para '{1}'?", clientFiles.Length, amb.NomeIni),
                         string.Format("• Origem: {0}\n• Destino: {1}\n• Arquivos: {2}{3}", clientDir, amb.AppDir, previewNames, runningWarn),
                         "Atualizar",
@@ -2136,10 +2136,10 @@ namespace TOTVSHub
                     }
                     catch (Exception ex)
                     {
-                        NotificarWindows("Erro ao Atualizar dbapi", string.Format("Falha ao atualizar dbapi em {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Error);
+                        NotificarWindows("Erro ao Atualizar DBApi", string.Format("Falha ao atualizar DBApi em {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Error);
                         StyledDialog.Info(
                             this,
-                            "Erro ao Atualizar dbapi",
+                            "Erro ao Atualizar DBApi",
                             "Não foi possível copiar os arquivos da pasta client para o AppServer: " + ex.Message,
                             "Se o AppServer estiver em execução, pare o serviço antes de atualizar o dbapi.");
                     }

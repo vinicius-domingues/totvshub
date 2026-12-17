@@ -1263,7 +1263,7 @@ namespace TOTVSHub
                         AtualizarWebAppDll(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar dbapi", UiTheme.CreateDbApiIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar DBApi", UiTheme.CreateDbApiIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AtualizarDbApiAppServer(amb);
                     }));
@@ -1290,17 +1290,22 @@ namespace TOTVSHub
                         AbrirModalEditarTags(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Sincronizar TDS-VSCode", UiTheme.CreateVsCodeSyncIcon(UiTheme.AccentLightBlue, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Adicionar servidor ao VSCode", UiTheme.CreateVsCodeServerIcon(UiTheme.AccentLightBlue, 14), delegate
                     {
-                        SincronizarTdsVsCode(amb);
+                        AdicionarServidorAoVsCode(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Comparar INI (Diff)", UiTheme.CreateDiffIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Configurar debug VSCode", UiTheme.CreateVsCodeDebugIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        ConfigurarDebugVsCode(amb);
+                    }));
+
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Comparar ambiente", UiTheme.CreateDiffIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirModalDiffIni(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Clonar Ambiente", UiTheme.CreateCloneIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Clonar appserver", UiTheme.CreateCloneIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirWizardClonarAmbiente(amb);
                     }));
@@ -1450,12 +1455,9 @@ namespace TOTVSHub
         
                     DockPanel topRow = new DockPanel();
                     topRow.Margin = new Thickness(0, 0, 0, 10);
-                    Button btnClose = UiTheme.CreateWindowButton("✕", "#DC2626");
-                    btnClose.Width = 28;
-                    btnClose.Height = 26;
-                    DockPanel.SetDock(btnClose, Dock.Right);
-                    btnClose.Click += delegate { dlg.Close(); };
-                    topRow.Children.Add(btnClose);
+                    StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(dlg);
+                    DockPanel.SetDock(winBtns, Dock.Right);
+                    topRow.Children.Add(winBtns);
         
                     TextBlock lblTitle = new TextBlock();
                     lblTitle.Text = "Anotação para " + amb.NomeIni;
@@ -1804,12 +1806,9 @@ namespace TOTVSHub
 
                         DockPanel topRow = new DockPanel();
                         topRow.Margin = new Thickness(0, 0, 0, 12);
-                        Button btnX = UiTheme.CreateWindowButton("✕", "#DC2626");
-                        btnX.Width = 28;
-                        btnX.Height = 26;
-                        DockPanel.SetDock(btnX, Dock.Right);
-                        btnX.Click += delegate { dlg.Close(); };
-                        topRow.Children.Add(btnX);
+                        StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(dlg);
+                        DockPanel.SetDock(winBtns, Dock.Right);
+                        topRow.Children.Add(winBtns);
 
                         TextBlock lblTitle = new TextBlock();
                         lblTitle.Text = "Substituir D-1";
@@ -2363,7 +2362,7 @@ namespace TOTVSHub
                     g.Children.Add(bRow);
 
                     shell.Child = g;
-                    dlg.Content = shell;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
 
                     dlg.ShowDialog();
                     return downloadedFilePath;
@@ -2925,7 +2924,7 @@ namespace TOTVSHub
                     popularListaBases();
 
                     shell.Child = g;
-                    dlg.Content = shell;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
                     dlg.ShowDialog();
                 }
 
@@ -3161,7 +3160,7 @@ namespace TOTVSHub
                     g.Children.Add(bRow);
         
                     shell.Child = g;
-                    dlg.Content = shell;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
                     dlg.ShowDialog();
                 }
     }

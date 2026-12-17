@@ -162,6 +162,7 @@ namespace TOTVSHub
             CarregarPreferenciasAppData();
             InicializarDbAccessConfig();
             InicializarLicenseConfig();
+            InicializarTdsVsCodeConfig();
             CarregarFavoritosETagsAppData();
             CarregarSmartViewPrefFolder();
             ConfigurarInicializacaoWindowsAutomatica();

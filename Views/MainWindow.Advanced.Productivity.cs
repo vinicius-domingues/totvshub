@@ -197,10 +197,7 @@ namespace TOTVSHub
             dlg.Width = 480;
             dlg.SizeToContent = SizeToContent.Height;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            dlg.WindowStyle = WindowStyle.None;
-            dlg.ResizeMode = ResizeMode.NoResize;
-            dlg.Background = Brushes.Transparent;
-            dlg.AllowsTransparency = true;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
 
             Border shell = new Border();
             shell.Background = UiTheme.BgCard;
@@ -406,8 +403,10 @@ namespace TOTVSHub
             footer.Children.Add(btnSave);
             root.Children.Add(footer);
 
+            shell.BorderThickness = new Thickness(0);
+            shell.CornerRadius = new CornerRadius(0);
             shell.Child = root;
-            dlg.Content = shell;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
             dlg.ShowDialog();
         }
 
@@ -470,6 +469,14 @@ namespace TOTVSHub
             });
             allItems.Add(new PaletteCommandItem
             {
+                Title = "Ir para TDS VSCode",
+                Subtitle = "Visualizar e editar servers.json e launch.json (com histórico)",
+                Category = "Navegação",
+                SearchBlob = "tds vscode servers.json launch.json debug",
+                Execute = delegate { SwitchToTab(HubActiveTab.TdsVsCode); }
+            });
+            allItems.Add(new PaletteCommandItem
+            {
                 Title = "Abrir Central de Alertas",
                 Subtitle = string.Format("{0} alerta(s) ativo(s)", _alertasAtivos.Count),
                 Category = "Diagnóstico",
@@ -478,7 +485,7 @@ namespace TOTVSHub
             });
             allItems.Add(new PaletteCommandItem
             {
-                Title = "Comparar appserver.ini (Diff Visual)",
+                Title = "Comparar ambiente",
                 Subtitle = "Selecionar dois ambientes e comparar diferenças lado a lado",
                 Category = "Ferramentas",
                 SearchBlob = "diff comparar ini diferencas ambientes",
@@ -626,26 +633,34 @@ namespace TOTVSHub
                 }
                 allItems.Add(new PaletteCommandItem
                 {
-                    Title = "Sincronizar TDS-VSCode — " + captured.NomeIni,
-                    Subtitle = "Injetar/atualizar em .totvsls/servers.json",
+                    Title = "Adicionar servidor ao VSCode — " + captured.NomeIni,
+                    Subtitle = "Injetar/atualizar servidor em servers.json",
                     Category = "VSCode",
-                    SearchBlob = "vscode tds sincronizar servers.json " + envSearch,
-                    Execute = delegate { SincronizarTdsVsCode(captured); }
+                    SearchBlob = "vscode tds servidor servers.json adicionar " + envSearch,
+                    Execute = delegate { AdicionarServidorAoVsCode(captured); }
                 });
                 allItems.Add(new PaletteCommandItem
                 {
-                    Title = "Comparar INI (Diff) — " + captured.NomeIni,
+                    Title = "Configurar debug VSCode — " + captured.NomeIni,
+                    Subtitle = "Adicionar/editar configuração em launch.json",
+                    Category = "VSCode",
+                    SearchBlob = "vscode tds debug launch.json configurar " + envSearch,
+                    Execute = delegate { ConfigurarDebugVsCode(captured); }
+                });
+                allItems.Add(new PaletteCommandItem
+                {
+                    Title = "Comparar ambiente — " + captured.NomeIni,
                     Subtitle = "Comparar com outro ambiente",
-                    Category = "Diff",
-                    SearchBlob = "diff comparar ini " + envSearch,
+                    Category = "Comparar",
+                    SearchBlob = "diff comparar ambiente ini " + envSearch,
                     Execute = delegate { AbrirModalDiffIni(captured); }
                 });
                 allItems.Add(new PaletteCommandItem
                 {
-                    Title = "Clonar Ambiente — " + captured.NomeIni,
-                    Subtitle = "Copiar estrutura e sortear portas livres",
+                    Title = "Clonar appserver — " + captured.NomeIni,
+                    Subtitle = "Copiar estrutura, sortear portas livres e remover seções/tags",
                     Category = "Clonar",
-                    SearchBlob = "clonar duplicar copiar ambiente " + envSearch,
+                    SearchBlob = "clonar duplicar copiar appserver ambiente " + envSearch,
                     Execute = delegate { AbrirWizardClonarAmbiente(captured); }
                 });
                 allItems.Add(new PaletteCommandItem
@@ -672,10 +687,7 @@ namespace TOTVSHub
             dlg.Width = 660;
             dlg.Height = 460;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            dlg.WindowStyle = WindowStyle.None;
-            dlg.ResizeMode = ResizeMode.NoResize;
-            dlg.Background = Brushes.Transparent;
-            dlg.AllowsTransparency = true;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
 
             Border shell = new Border();
             shell.Background = UiTheme.BgCard;
@@ -867,8 +879,10 @@ namespace TOTVSHub
                 txtQuery.Focus();
             };
 
+            shell.BorderThickness = new Thickness(0);
+            shell.CornerRadius = new CornerRadius(0);
             shell.Child = root;
-            dlg.Content = shell;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
             dlg.ShowDialog();
         }
 
@@ -1396,10 +1410,7 @@ namespace TOTVSHub
             dlg.Width = 580;
             dlg.Height = 440;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            dlg.WindowStyle = WindowStyle.None;
-            dlg.ResizeMode = ResizeMode.NoResize;
-            dlg.Background = Brushes.Transparent;
-            dlg.AllowsTransparency = true;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
 
             Border shell = new Border();
             shell.Background = UiTheme.BgCard;
@@ -1498,8 +1509,10 @@ namespace TOTVSHub
             Grid.SetRow(footer, 2);
             root.Children.Add(footer);
 
+            shell.BorderThickness = new Thickness(0);
+            shell.CornerRadius = new CornerRadius(0);
             shell.Child = root;
-            dlg.Content = shell;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
             dlg.ShowDialog();
         }
 

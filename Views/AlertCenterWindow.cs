@@ -53,10 +53,9 @@ namespace TOTVSHub
             };
 
             DockPanel dock = new DockPanel();
-            Button btnClose = UiTheme.CreateWindowButton("✕", "#DC2626");
-            DockPanel.SetDock(btnClose, Dock.Right);
-            btnClose.Click += delegate { Close(); };
-            dock.Children.Add(btnClose);
+            StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(this);
+            DockPanel.SetDock(winBtns, Dock.Right);
+            dock.Children.Add(winBtns);
 
             StackPanel titleStack = new StackPanel();
             titleStack.Orientation = Orientation.Horizontal;

@@ -660,12 +660,9 @@ namespace TOTVSHub
 
             DockPanel topRow = new DockPanel();
             topRow.Margin = new Thickness(0, 0, 0, 10);
-            Button btnClose = UiTheme.CreateWindowButton("✕", "#DC2626");
-            btnClose.Width = 28;
-            btnClose.Height = 26;
-            DockPanel.SetDock(btnClose, Dock.Right);
-            btnClose.Click += delegate { dlg.Close(); };
-            topRow.Children.Add(btnClose);
+            StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(dlg);
+            DockPanel.SetDock(winBtns, Dock.Right);
+            topRow.Children.Add(winBtns);
 
             TextBlock lblTitle = new TextBlock();
             lblTitle.Text = "Anotação para " + label + " (:" + port + ")";

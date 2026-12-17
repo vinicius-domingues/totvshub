@@ -1465,8 +1465,205 @@ namespace TOTVSHub
 
             mi.Header = sp;
             mi.Icon = null;
-
             return mi;
         }
+
+        public static UIElement CreateVsCodeServerIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 8,6 L 3,12 L 8,18 M 16,6 L 21,12 L 16,18 M 13.5,4 L 10.5,20");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.8;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        public static UIElement CreateVsCodeDebugIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path path = new System.Windows.Shapes.Path();
+            path.Data = Geometry.Parse("M 8,9 A 4,4 0 0 1 16,9 L 16,15 A 4,4 0 0 1 8,15 Z M 10,6 L 8,3 M 14,6 L 16,3 M 4,10 L 8,10 M 16,10 L 20,10 M 4,14 L 8,14 M 16,14 L 20,14 M 12,9 L 12,18");
+            path.Stroke = strokeBrush;
+            path.StrokeThickness = 1.6;
+            path.StrokeStartLineCap = PenLineCap.Round;
+            path.StrokeEndLineCap = PenLineCap.Round;
+            path.StrokeLineJoin = PenLineJoin.Round;
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            return path;
+        }
+
+        public static StackPanel CreateStandardWindowControlButtons(Window win, Action onClose = null)
+        {
+            StackPanel btns = new StackPanel();
+            btns.Orientation = Orientation.Horizontal;
+            btns.VerticalAlignment = VerticalAlignment.Center;
+
+            Button btnMin = CreateWindowButton("—", NeutralBtnHoverHex);
+            btnMin.ToolTip = "Minimizar";
+            btnMin.Click += delegate
+            {
+                if (win != null) win.WindowState = WindowState.Minimized;
+            };
+
+            Button btnMax = CreateWindowButton(
+                CreateWindowStateGlyph(win != null && win.WindowState == WindowState.Maximized, TextSecondary),
+                NeutralBtnHoverHex);
+            btnMax.ToolTip = (win != null && win.WindowState == WindowState.Maximized) ? "Restaurar tamanho" : "Maximizar";
+            btnMax.Click += delegate
+            {
+                if (win == null) return;
+                if (win.ResizeMode == ResizeMode.NoResize)
+                    win.ResizeMode = ResizeMode.CanResize;
+                win.WindowState = (win.WindowState == WindowState.Maximized) ? WindowState.Normal : WindowState.Maximized;
+                btnMax.Content = CreateWindowStateGlyph(win.WindowState == WindowState.Maximized, TextSecondary);
+                btnMax.ToolTip = win.WindowState == WindowState.Maximized ? "Restaurar tamanho" : "Maximizar";
+            };
+
+            if (win != null)
+            {
+                win.StateChanged += delegate
+                {
+                    bool isMax = (win.WindowState == WindowState.Maximized);
+                    ApplyWindowChromeState(win, isMax);
+                    btnMax.Content = CreateWindowStateGlyph(isMax, TextSecondary);
+                    btnMax.ToolTip = isMax ? "Restaurar tamanho" : "Maximizar";
+                };
+            }
+
+            Button btnClose = CreateWindowButton("✕", "#DC2626");
+            btnClose.ToolTip = "Fechar";
+            btnClose.Click += delegate
+            {
+                if (onClose != null)
+                    onClose();
+                else if (win != null)
+                    win.Close();
+            };
+
+            btns.Children.Add(btnMin);
+            btns.Children.Add(btnMax);
+            btns.Children.Add(btnClose);
+            return btns;
+        }
+
+        public static Border WrapWithStandardModalChrome(Window win, string titleText, UIElement bodyContent, UIElement leftIcon = null, Action onClose = null)
+        {
+            if (win != null)
+            {
+                win.WindowStyle = WindowStyle.None;
+                win.AllowsTransparency = false;
+                win.Background = BgWindow;
+                win.UseLayoutRounding = true;
+                win.SnapsToDevicePixels = true;
+                if (win.ResizeMode == ResizeMode.NoResize)
+                    win.ResizeMode = ResizeMode.CanResize;
+                ApplyWindowChromeState(win, win.WindowState == WindowState.Maximized);
+                win.SourceInitialized += delegate
+                {
+                    try
+                    {
+                        IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
+                        System.Windows.Interop.HwndSource src = System.Windows.Interop.HwndSource.FromHwnd(hwnd);
+                        if (src != null)
+                            src.AddHook(NativeWin32.MultiMonitorWndProc);
+                    }
+                    catch { }
+                };
+            }
+
+            Border shell = new Border();
+            shell.Background = BgWindow;
+            shell.BorderBrush = BorderSubtle;
+            shell.BorderThickness = new Thickness(1);
+            shell.CornerRadius = new CornerRadius(12);
+
+            if (win != null)
+            {
+                win.StateChanged += delegate
+                {
+                    bool isMax = (win.WindowState == WindowState.Maximized);
+                    shell.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(12);
+                    shell.BorderThickness = isMax ? new Thickness(0) : new Thickness(1);
+                };
+            }
+
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            Border header = new Border();
+            header.Background = BgHeader;
+            header.BorderBrush = BorderSubtle;
+            header.BorderThickness = new Thickness(0, 0, 0, 1);
+            header.Padding = new Thickness(16, 10, 12, 10);
+            header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                DependencyObject dep = e.OriginalSource as DependencyObject;
+                while (dep != null && dep != header)
+                {
+                    if (dep is Button || dep is TextBox) return;
+                    dep = VisualTreeHelper.GetParent(dep);
+                }
+                if (e.ClickCount == 2 && win != null)
+                {
+                    win.WindowState = (win.WindowState == WindowState.Maximized) ? WindowState.Normal : WindowState.Maximized;
+                    e.Handled = true;
+                    return;
+                }
+                if (e.ClickCount == 1 && win != null)
+                {
+                    try { win.DragMove(); } catch { }
+                }
+            };
+
+            DockPanel dock = new DockPanel();
+            StackPanel winBtns = CreateStandardWindowControlButtons(win, onClose);
+            DockPanel.SetDock(winBtns, Dock.Right);
+            dock.Children.Add(winBtns);
+
+            StackPanel titleStack = new StackPanel();
+            titleStack.Orientation = Orientation.Horizontal;
+            titleStack.VerticalAlignment = VerticalAlignment.Center;
+            if (leftIcon != null)
+            {
+                FrameworkElement fe = leftIcon as FrameworkElement;
+                if (fe != null) fe.Margin = new Thickness(0, 0, 9, 0);
+                titleStack.Children.Add(leftIcon);
+            }
+            TextBlock lblTitle = new TextBlock();
+            lblTitle.Text = titleText ?? "TOTVSHub";
+            lblTitle.Foreground = TextPrimary;
+            lblTitle.FontSize = 14.5;
+            lblTitle.FontWeight = FontWeights.Bold;
+            lblTitle.VerticalAlignment = VerticalAlignment.Center;
+            lblTitle.TextTrimming = TextTrimming.CharacterEllipsis;
+            titleStack.Children.Add(lblTitle);
+
+            dock.Children.Add(titleStack);
+            header.Child = dock;
+
+            Grid.SetRow(header, 0);
+            root.Children.Add(header);
+
+            if (bodyContent != null)
+            {
+                Grid.SetRow(bodyContent, 1);
+                root.Children.Add(bodyContent);
+            }
+
+            shell.Child = root;
+            return shell;
+        }
+
     }
 }

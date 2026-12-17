@@ -53,19 +53,13 @@ namespace TOTVSHub
             DockPanel topRow = new DockPanel();
             topRow.Margin = new Thickness(0, 0, 0, 12);
 
-            if (showCancel)
+            StackPanel winBtns = UiTheme.CreateStandardWindowControlButtons(this, delegate
             {
-                Button btnClose = UiTheme.CreateWindowButton("✕", "#DC2626");
-                btnClose.Width = 28;
-                btnClose.Height = 26;
-                DockPanel.SetDock(btnClose, Dock.Right);
-                btnClose.Click += delegate
-                {
-                    ResultChoice = isYesNo ? DialogChoice.No : DialogChoice.Cancel;
-                    Close();
-                };
-                topRow.Children.Add(btnClose);
-            }
+                ResultChoice = isYesNo ? DialogChoice.No : DialogChoice.Cancel;
+                Close();
+            });
+            DockPanel.SetDock(winBtns, Dock.Right);
+            topRow.Children.Add(winBtns);
 
             StackPanel titleStack = new StackPanel();
             titleStack.Orientation = Orientation.Horizontal;
