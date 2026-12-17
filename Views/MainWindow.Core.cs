@@ -57,6 +57,8 @@ namespace TOTVSHub
         private HashSet<string> _favoriteDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, List<string>> _envTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         private string _activeTagFilter = null;
+        private readonly string _usedCardOptionsPrefPath;
+        private HashSet<string> _usedCardOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly string _tcpRuleFlagPath;
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -156,6 +158,7 @@ namespace TOTVSHub
             _favoritesPrefPath = Path.Combine(_appDataDir, "favorites.txt");
             _envTagsPrefPath = Path.Combine(_appDataDir, "env_tags.txt");
             _updateManifestUrlPrefPath = Path.Combine(_appDataDir, "update_manifest_url.txt");
+            _usedCardOptionsPrefPath = Path.Combine(_appDataDir, "used_card_options.txt");
             _tcpRuleFlagPath = Path.Combine(_appDataDir, "tcp_rule_v1.flag");
 
             IniciarListenerSobrescrita();
@@ -164,6 +167,7 @@ namespace TOTVSHub
             InicializarLicenseConfig();
             InicializarTdsVsCodeConfig();
             CarregarFavoritosETagsAppData();
+            CarregarOpcoesCardUsadas();
             CarregarSmartViewPrefFolder();
             ConfigurarInicializacaoWindowsAutomatica();
 
@@ -1001,6 +1005,106 @@ namespace TOTVSHub
             titleDock.Children.Add(leftContent);
             titleBar.Child = titleDock;
             return titleBar;
+        }
+
+        private void CarregarOpcoesCardUsadas()
+        {
+            _usedCardOptions.Clear();
+            try
+            {
+                if (!string.IsNullOrEmpty(_usedCardOptionsPrefPath) && File.Exists(_usedCardOptionsPrefPath))
+                {
+                    foreach (string line in File.ReadAllLines(_usedCardOptionsPrefPath, Encoding.UTF8))
+                    {
+                        string clean = (line ?? "").Trim();
+                        if (!string.IsNullOrEmpty(clean))
+                            _usedCardOptions.Add(clean);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void MarcarOpcaoCardUsada(string optionKey)
+        {
+            if (string.IsNullOrWhiteSpace(optionKey)) return;
+            if (_usedCardOptions.Add(optionKey.Trim()))
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(_usedCardOptionsPrefPath))
+                        File.WriteAllLines(_usedCardOptionsPrefPath, _usedCardOptions.ToArray(), Encoding.UTF8);
+                }
+                catch { }
+            }
+        }
+
+        private MenuItem CriarMenuItemCardComNew(string optionKey, string headerText, UIElement icon, Action onClick)
+        {
+            bool isNew = !string.IsNullOrWhiteSpace(optionKey) && !_usedCardOptions.Contains(optionKey);
+
+            MenuItem mi = new MenuItem();
+            mi.Background = Brushes.Transparent;
+            mi.Foreground = UiTheme.TextPrimary;
+            mi.Padding = new Thickness(8, 6, 10, 6);
+            mi.Margin = new Thickness(0, 1, 0, 1);
+            mi.Cursor = Cursors.Hand;
+
+            DockPanel dp = new DockPanel();
+            dp.LastChildFill = true;
+            dp.MinWidth = 215;
+
+            Border newBadge = null;
+            if (isNew)
+            {
+                newBadge = new Border();
+                newBadge.Background = UiTheme.BrushFromHex("#0284C7");
+                newBadge.CornerRadius = new CornerRadius(4);
+                newBadge.Padding = new Thickness(5, 1, 5, 1);
+                newBadge.Margin = new Thickness(12, 0, 0, 0);
+                newBadge.VerticalAlignment = VerticalAlignment.Center;
+                TextBlock newTxt = new TextBlock();
+                newTxt.Text = "NEW";
+                newTxt.Foreground = Brushes.White;
+                newTxt.FontSize = 8.5;
+                newTxt.FontWeight = FontWeights.Bold;
+                newBadge.Child = newTxt;
+                DockPanel.SetDock(newBadge, Dock.Right);
+                dp.Children.Add(newBadge);
+            }
+
+            StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
+            left.VerticalAlignment = VerticalAlignment.Center;
+
+            if (icon != null)
+            {
+                FrameworkElement fe = icon as FrameworkElement;
+                if (fe != null) fe.Margin = new Thickness(0, 0, 8, 0);
+                left.Children.Add(icon);
+            }
+
+            TextBlock txt = new TextBlock();
+            txt.Text = headerText;
+            txt.Foreground = UiTheme.TextPrimary;
+            txt.FontSize = 12;
+            txt.VerticalAlignment = VerticalAlignment.Center;
+            left.Children.Add(txt);
+
+            dp.Children.Add(left);
+            mi.Header = dp;
+            mi.Icon = null;
+
+            mi.Click += delegate
+            {
+                MarcarOpcaoCardUsada(optionKey);
+                if (newBadge != null)
+                    newBadge.Visibility = Visibility.Collapsed;
+                if (onClick != null)
+                    onClick();
+            };
+
+            return mi;
         }
 
         private bool HasBrowserTabs(UIElement element)

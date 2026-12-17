@@ -879,9 +879,11 @@ namespace TOTVSHub
                     titleWrap.Children.Add(btnCopyName);
                     infoStack.Children.Add(titleWrap);
 
-                    DockPanel pathStack = new DockPanel();
-                    pathStack.LastChildFill = true;
+                    Grid pathStack = new Grid();
+                    pathStack.HorizontalAlignment = HorizontalAlignment.Left;
                     pathStack.Margin = new Thickness(0, 3, 0, 6);
+                    pathStack.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    pathStack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                     TextBlock lblFolder = new TextBlock();
                     lblFolder.Text = _dbAccessConfig.FolderPath ?? "";
@@ -902,9 +904,10 @@ namespace TOTVSHub
                     btnCopyPath.Margin = new Thickness(6, 0, 0, 0);
                     btnCopyPath.VerticalAlignment = VerticalAlignment.Center;
                     btnCopyPath.Click += delegate { try { Clipboard.SetText(_dbAccessConfig.FolderPath ?? ""); } catch { } };
-                    DockPanel.SetDock(btnCopyPath, Dock.Right);
-                    pathStack.Children.Add(btnCopyPath);
+                    Grid.SetColumn(lblFolder, 0);
+                    Grid.SetColumn(btnCopyPath, 1);
                     pathStack.Children.Add(lblFolder);
+                    pathStack.Children.Add(btnCopyPath);
                     infoStack.Children.Add(pathStack);
 
                     Grid metaContainer = new Grid();

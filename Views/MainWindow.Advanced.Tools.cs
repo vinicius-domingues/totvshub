@@ -678,26 +678,12 @@ namespace TOTVSHub
                 Padding = new Thickness(12, 8, 12, 8),
                 Margin = new Thickness(0, 0, 0, 10)
             };
-            DockPanel legendDock = new DockPanel();
-
-            TextBlock lblCount = new TextBlock
-            {
-                Foreground = UiTheme.TextSecondary,
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Right
-            };
-            DockPanel.SetDock(lblCount, Dock.Right);
-            legendDock.Children.Add(lblCount);
-
             StackPanel legendStack = new StackPanel { Orientation = Orientation.Vertical };
             legendStack.Children.Add(CriarItemLegendaDiff("#EF4444", "Diferente (vermelho)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#F59E0B", "Ausente no primeiro ambiente (amarelo)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#38BDF8", "Ausente no segundo ambiente (azul)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Igual"));
-            legendDock.Children.Add(legendStack);
-
-            legendBox.Child = legendDock;
+            legendBox.Child = legendStack;
             Grid.SetRow(legendBox, 1);
             g.Children.Add(legendBox);
 
@@ -823,8 +809,7 @@ namespace TOTVSHub
                     rowsPanel.Children.Add(row);
                 }
 
-                lblCount.Text = string.Format("Total: {0} chaves\n{1} diferente(s)  •  {2} ausente(s) no 1º  •  {3} ausente(s) no 2º  •  {4} igual(is)",
-                    allKeys.Count, redCount, yellowCount, blueCount, equalCount);
+
             };
 
             cmbA.SelectionChanged += delegate { renderDiff(); };
@@ -862,8 +847,19 @@ namespace TOTVSHub
         }
 
         // =====================================================================
-        // FEATURE 7B: WIZARD PARA CLONAR APPSERVER (PORTAS LIVRES + REMOCOES)
+        // FEATURE 7B: WIZARD PARA CLONAR APPSERVER (PORTAS LIVRES + BUSCA DE SECOES/TAGS)
         // =====================================================================
+        private class CloneRemovableItem
+        {
+            public bool IsSection;
+            public string SectionName;
+            public string KeyName;
+            public string ValuePreview;
+            public string DisplayText;
+            public string UniqueId;
+            public bool IsSelected;
+        }
+
         private void AbrirWizardClonarAmbiente(AmbienteInfo origem)
         {
             if (origem == null || string.IsNullOrEmpty(origem.AppDir) || !Directory.Exists(origem.AppDir))
@@ -883,36 +879,77 @@ namespace TOTVSHub
             int freeRest = !string.IsNullOrEmpty(origem.RestPort) ? EncontrarProximaPortaLivre(baseRest > 0 ? baseRest : 8090, usedPorts) : 0; if (freeRest > 0) usedPorts.Add(freeRest);
             string newSpecialKey = defaultEnvName.ToUpperInvariant() + "_" + DateTime.Now.ToString("HHmm");
 
+            // Varre todo o appserver.ini do ambiente selecionado (secoes e tags reais)
+            List<CloneRemovableItem> removableItems = new List<CloneRemovableItem>();
+            try
+            {
+                if (!string.IsNullOrEmpty(origem.IniPath) && File.Exists(origem.IniPath))
+                {
+                    foreach (IniSection sc in ParseIniFile(origem.IniPath))
+                    {
+                        if (sc.IsCommented || string.IsNullOrWhiteSpace(sc.Name)) continue;
+                        string secName = sc.Name.Trim();
+                        removableItems.Add(new CloneRemovableItem
+                        {
+                            IsSection = true,
+                            SectionName = secName,
+                            KeyName = "",
+                            ValuePreview = "",
+                            DisplayText = "[" + secName + "]",
+                            UniqueId = "SEC|" + secName.ToUpperInvariant(),
+                            IsSelected = false
+                        });
+
+                        foreach (IniEntry e in sc.Entries)
+                        {
+                            if (e.IsPureComment || e.IsCommented || string.IsNullOrWhiteSpace(e.Key)) continue;
+                            string kName = e.Key.Trim();
+                            string valPrev = (e.Value ?? "").Trim();
+                            removableItems.Add(new CloneRemovableItem
+                            {
+                                IsSection = false,
+                                SectionName = secName,
+                                KeyName = kName,
+                                ValuePreview = valPrev,
+                                DisplayText = string.Format("[{0}] {1}", secName, kName),
+                                UniqueId = "KEY|" + secName.ToUpperInvariant() + "|" + kName.ToUpperInvariant(),
+                                IsSelected = false
+                            });
+                        }
+                    }
+                }
+            }
+            catch { }
+
             Window dlg = new Window();
             dlg.Title = "Clonar appserver - " + origem.NomeIni;
             dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
             dlg.Owner = this;
-            dlg.Width = 580;
-            dlg.Height = 600;
-            dlg.MinWidth = 480;
-            dlg.MinHeight = 460;
+            dlg.Width = 620;
+            dlg.Height = 680;
+            dlg.MinWidth = 500;
+            dlg.MinHeight = 520;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             dlg.FontFamily = new FontFamily("Segoe UI");
 
-            ScrollViewer scroll = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-            };
+            Grid outerGrid = new Grid { Margin = new Thickness(20) };
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Topo / inputs
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Busca & lista de secoes/tags
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
-            StackPanel st = new StackPanel { Margin = new Thickness(20) };
-            st.Children.Add(new TextBlock { Text = "Clonar appserver: " + origem.NomeIni, Foreground = UiTheme.TextPrimary, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
-            st.Children.Add(new TextBlock { Text = "Copia a pasta do AppServer, sorteia portas livres + nova SpecialKey e permite remover seções/tags no clone.", Foreground = UiTheme.TextSecondary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+            StackPanel topSt = new StackPanel();
+            topSt.Children.Add(new TextBlock { Text = "Clonar appserver: " + origem.NomeIni, Foreground = UiTheme.TextPrimary, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            topSt.Children.Add(new TextBlock { Text = "Copia a pasta do AppServer, sorteia portas livres + nova SpecialKey e permite remover seções ou tags existentes do appserver.ini.", Foreground = UiTheme.TextSecondary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
 
-            st.Children.Add(new TextBlock { Text = "Nome da nova pasta (em " + baseRoot + "):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+            topSt.Children.Add(new TextBlock { Text = "Nome da nova pasta (em " + baseRoot + "):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
             TextBox txtFolder = new TextBox { Text = defaultFolderName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
-            st.Children.Add(txtFolder);
+            topSt.Children.Add(txtFolder);
 
-            st.Children.Add(new TextBlock { Text = "Nome do novo ambiente (seção [ENV]):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+            topSt.Children.Add(new TextBlock { Text = "Nome do novo ambiente (seção [ENV]):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
             TextBox txtEnv = new TextBox { Text = defaultEnvName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
-            st.Children.Add(txtEnv);
+            topSt.Children.Add(txtEnv);
 
-            st.Children.Add(new TextBlock
+            topSt.Children.Add(new TextBlock
             {
                 Text = string.Format("Portas livres sorteadas:  TCP={0}{1}{2}\nSpecialKey:  {3}",
                     freeTcp,
@@ -921,10 +958,13 @@ namespace TOTVSHub
                     newSpecialKey),
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 11.5,
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 10)
             });
 
-            // Secao de presets e remocoes customizadas no INI do clone
+            Grid.SetRow(topSt, 0);
+            outerGrid.Children.Add(topSt);
+
+            // Area de busca e selecao de secoes/tags reais do appserver.ini (sem escrita livre)
             Border removeBox = new Border
             {
                 Background = UiTheme.BgCard,
@@ -932,17 +972,35 @@ namespace TOTVSHub
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 10)
             };
-            StackPanel remStack = new StackPanel();
-            remStack.Children.Add(new TextBlock
+            Grid remGrid = new Grid();
+            remGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Titulo + contador
+            remGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Presets
+            remGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Campo de busca
+            remGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Lista filtravel
+
+            DockPanel remHead = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            TextBlock lblSelectedCount = new TextBlock
             {
-                Text = "Seções e tags para remover no appserver.ini do clone",
+                Text = "0 selecionada(s)",
+                Foreground = UiTheme.AccentLightBlue,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(lblSelectedCount, Dock.Right);
+            remHead.Children.Add(lblSelectedCount);
+            remHead.Children.Add(new TextBlock
+            {
+                Text = "Seções e tags para remover no clone",
                 Foreground = UiTheme.TextPrimary,
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 6)
+                VerticalAlignment = VerticalAlignment.Center
             });
+            Grid.SetRow(remHead, 0);
+            remGrid.Children.Add(remHead);
 
             StackPanel presetsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
             CheckBox chkRemoveRest = new CheckBox
@@ -952,7 +1010,7 @@ namespace TOTVSHub
                 Foreground = UiTheme.TextPrimary,
                 FontSize = 11.5,
                 Margin = new Thickness(0, 0, 18, 0),
-                ToolTip = "Remove seções [HTTPREST], [HTTPV11], [HTTPJOB], [HTTPURI] e jobs REST do [ONSTART]"
+                ToolTip = "Marca automaticamente [HTTPREST], [HTTPV11], [HTTPJOB], [HTTPURI], [REST] e limpa jobs REST de [ONSTART]"
             };
             CheckBox chkRemoveWs = new CheckBox
             {
@@ -960,39 +1018,205 @@ namespace TOTVSHub
                 IsChecked = false,
                 Foreground = UiTheme.TextPrimary,
                 FontSize = 11.5,
-                ToolTip = "Remove seções [WEBSERVICES], [HTTP], [JOB_WS] e jobs WS do [ONSTART]"
+                ToolTip = "Marca automaticamente [WEBSERVICES], [HTTP], [JOB_WS], [WS] e limpa jobs WS de [ONSTART]"
             };
             presetsRow.Children.Add(chkRemoveRest);
             presetsRow.Children.Add(chkRemoveWs);
-            remStack.Children.Add(presetsRow);
+            Grid.SetRow(presetsRow, 1);
+            remGrid.Children.Add(presetsRow);
 
-            remStack.Children.Add(new TextBlock
+            // Campo de busca com lupa
+            Border searchWrap = new Border
             {
-                Text = "Outras seções ou tags para remover (separe por vírgula ou quebra de linha — ex.: [ONSTART], [WEBAPP], GENERAL:ConsoleFile ou RPOCustom):",
-                Foreground = UiTheme.TextSecondary,
-                FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 5)
-            });
-            TextBox txtCustomRemove = new TextBox
-            {
-                AcceptsReturn = true,
-                TextWrapping = TextWrapping.Wrap,
-                Height = 62,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Background = UiTheme.BgInput,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            DockPanel searchDock = new DockPanel();
+            UIElement searchIcon = UiTheme.CreateSearchIcon();
+            DockPanel.SetDock(searchIcon, Dock.Left);
+            searchDock.Children.Add(searchIcon);
+
+            Grid searchInner = new Grid();
+            TextBlock searchHint = new TextBlock
+            {
+                Text = "Buscar seção [SECAO] ou tag do ambiente para retirar...",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+            TextBox txtSearchItems = new TextBox
+            {
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
                 Foreground = UiTheme.TextPrimary,
                 CaretBrush = UiTheme.TextPrimary,
-                BorderBrush = UiTheme.BorderSubtle,
-                Padding = new Thickness(8, 6, 8, 6),
-                FontSize = 11.5
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            remStack.Children.Add(txtCustomRemove);
-            removeBox.Child = remStack;
-            st.Children.Add(removeBox);
+            searchInner.Children.Add(searchHint);
+            searchInner.Children.Add(txtSearchItems);
+            searchDock.Children.Add(searchInner);
+            searchWrap.Child = searchDock;
+            Grid.SetRow(searchWrap, 2);
+            remGrid.Children.Add(searchWrap);
 
-            CheckBox chkSkipLogs = new CheckBox { Content = "Ignorar arquivos .log existentes na cópia (mais rápido)", IsChecked = true, Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 14) };
-            st.Children.Add(chkSkipLogs);
+            ScrollViewer itemsScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            StackPanel itemsPanel = new StackPanel();
+            itemsScroll.Content = itemsPanel;
+            Grid.SetRow(itemsScroll, 3);
+            remGrid.Children.Add(itemsScroll);
+
+            Action updateSelectedCounter = delegate
+            {
+                int selCount = removableItems.Count(x => x.IsSelected);
+                lblSelectedCount.Text = string.Format("{0} selecionada(s) para remover", selCount);
+            };
+
+            Action renderRemovableList = delegate
+            {
+                itemsPanel.Children.Clear();
+                string q = (txtSearchItems.Text ?? "").Trim().ToLowerInvariant();
+                searchHint.Visibility = string.IsNullOrEmpty(q) ? Visibility.Visible : Visibility.Collapsed;
+
+                List<CloneRemovableItem> matches = removableItems
+                    .Where(it => string.IsNullOrEmpty(q) ||
+                                 it.DisplayText.ToLowerInvariant().Contains(q) ||
+                                 it.ValuePreview.ToLowerInvariant().Contains(q))
+                    .OrderBy(it => it.IsSelected ? 0 : 1)
+                    .ThenBy(it => it.IsSection ? 0 : 1)
+                    .ThenBy(it => it.DisplayText, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (matches.Count == 0)
+                {
+                    itemsPanel.Children.Add(new TextBlock
+                    {
+                        Text = "Nenhuma seção ou tag encontrada no appserver.ini para esse filtro.",
+                        Foreground = UiTheme.TextMuted,
+                        FontSize = 11.5,
+                        Margin = new Thickness(4, 8, 4, 0)
+                    });
+                    return;
+                }
+
+                foreach (CloneRemovableItem it in matches)
+                {
+                    CloneRemovableItem capIt = it;
+                    Border r = new Border
+                    {
+                        Background = capIt.IsSelected ? UiTheme.BrushFromHex(UiTheme.IsDark ? "#3B1219" : "#FEE2E2") : UiTheme.BgInput,
+                        BorderBrush = capIt.IsSelected ? UiTheme.AccentRed : UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(5),
+                        Padding = new Thickness(8, 4, 8, 4),
+                        Margin = new Thickness(0, 0, 0, 4)
+                    };
+
+                    DockPanel rowDock = new DockPanel();
+
+                    Border kindPill = new Border
+                    {
+                        Background = capIt.IsSection ? UiTheme.BrushFromHex("#0C4A6E") : UiTheme.TagBg,
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(6, 1, 6, 1),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(8, 0, 0, 0)
+                    };
+                    kindPill.Child = new TextBlock
+                    {
+                        Text = capIt.IsSection ? "SEÇÃO" : "TAG",
+                        Foreground = capIt.IsSection ? UiTheme.AccentLightBlue : UiTheme.TextMuted,
+                        FontSize = 9,
+                        FontWeight = FontWeights.Bold
+                    };
+                    DockPanel.SetDock(kindPill, Dock.Right);
+                    rowDock.Children.Add(kindPill);
+
+                    CheckBox cb = new CheckBox
+                    {
+                        IsChecked = capIt.IsSelected,
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 11.5,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    StackPanel cbText = new StackPanel { Orientation = Orientation.Horizontal };
+                    cbText.Children.Add(new TextBlock
+                    {
+                        Text = capIt.DisplayText,
+                        Foreground = capIt.IsSection ? UiTheme.AccentLightBlue : UiTheme.TextPrimary,
+                        FontWeight = capIt.IsSection ? FontWeights.Bold : FontWeights.Normal,
+                        FontSize = 11.5
+                    });
+                    if (!capIt.IsSection && !string.IsNullOrEmpty(capIt.ValuePreview))
+                    {
+                        string shortVal = capIt.ValuePreview.Length > 34 ? capIt.ValuePreview.Substring(0, 34) + "..." : capIt.ValuePreview;
+                        cbText.Children.Add(new TextBlock
+                        {
+                            Text = " = " + shortVal,
+                            Foreground = UiTheme.TextMuted,
+                            FontSize = 11
+                        });
+                    }
+                    cb.Content = cbText;
+                    cb.Checked += delegate
+                    {
+                        capIt.IsSelected = true;
+                        r.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#3B1219" : "#FEE2E2");
+                        r.BorderBrush = UiTheme.AccentRed;
+                        updateSelectedCounter();
+                    };
+                    cb.Unchecked += delegate
+                    {
+                        capIt.IsSelected = false;
+                        r.Background = UiTheme.BgInput;
+                        r.BorderBrush = UiTheme.BorderSubtle;
+                        updateSelectedCounter();
+                    };
+
+                    rowDock.Children.Add(cb);
+                    r.Child = rowDock;
+                    itemsPanel.Children.Add(r);
+                }
+            };
+
+            Action<string[], bool> togglePresetSections = delegate(string[] secNames, bool check)
+            {
+                HashSet<string> set = new HashSet<string>(secNames, StringComparer.OrdinalIgnoreCase);
+                foreach (CloneRemovableItem it in removableItems)
+                {
+                    if (it.IsSection && set.Contains(it.SectionName))
+                        it.IsSelected = check;
+                }
+                updateSelectedCounter();
+                renderRemovableList();
+            };
+
+            chkRemoveRest.Checked += delegate { togglePresetSections(new string[] { "HTTPREST", "HTTPV11", "HTTPJOB", "HTTPURI", "REST" }, true); };
+            chkRemoveRest.Unchecked += delegate { togglePresetSections(new string[] { "HTTPREST", "HTTPV11", "HTTPJOB", "HTTPURI", "REST" }, false); };
+            chkRemoveWs.Checked += delegate { togglePresetSections(new string[] { "WEBSERVICES", "HTTP", "JOB_WS", "WS" }, true); };
+            chkRemoveWs.Unchecked += delegate { togglePresetSections(new string[] { "WEBSERVICES", "HTTP", "JOB_WS", "WS" }, false); };
+            txtSearchItems.TextChanged += delegate { renderRemovableList(); };
+
+            renderRemovableList();
+            updateSelectedCounter();
+
+            removeBox.Child = remGrid;
+            Grid.SetRow(removeBox, 1);
+            outerGrid.Children.Add(removeBox);
+
+            // Rodape
+            StackPanel bottomSt = new StackPanel();
+            CheckBox chkSkipLogs = new CheckBox { Content = "Ignorar arquivos .log existentes na cópia (mais rápido)", IsChecked = true, Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 10) };
+            bottomSt.Children.Add(chkSkipLogs);
 
             StackPanel btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
@@ -1023,7 +1247,7 @@ namespace TOTVSHub
                 bool skipLogs = chkSkipLogs.IsChecked == true;
                 bool removeRest = chkRemoveRest.IsChecked == true;
                 bool removeWs = chkRemoveWs.IsChecked == true;
-                string rawCustomRemoves = txtCustomRemove.Text ?? "";
+                List<CloneRemovableItem> selectedToRemove = removableItems.Where(x => x.IsSelected).ToList();
 
                 btnClone.IsEnabled = false;
                 btnClone.Content = "Clonando...";
@@ -1038,28 +1262,28 @@ namespace TOTVSHub
                         if (File.Exists(newIniPath))
                         {
                             List<IniSection> sections = ParseIniFile(newIniPath);
-                            IniSection envSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, origem.NomeIni, StringComparison.OrdinalIgnoreCase));
+                            IniSection envSec = sections.FirstOrDefault(sc => !sc.IsCommented && string.Equals(sc.Name, origem.NomeIni, StringComparison.OrdinalIgnoreCase));
                             if (envSec != null)
                             {
                                 envSec.Name = newEnvName;
                                 AtualizarOuAdicionarChave(envSec, "SpecialKey", newSpecialKey);
                             }
 
-                            IniSection tcpSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "TCP", StringComparison.OrdinalIgnoreCase));
+                            IniSection tcpSec = sections.FirstOrDefault(sc => !sc.IsCommented && string.Equals(sc.Name, "TCP", StringComparison.OrdinalIgnoreCase));
                             if (tcpSec != null) AtualizarOuAdicionarChave(tcpSec, "Port", freeTcp.ToString());
 
                             if (freeWeb > 0)
                             {
-                                IniSection webSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "WEBAPP", StringComparison.OrdinalIgnoreCase));
+                                IniSection webSec = sections.FirstOrDefault(sc => !sc.IsCommented && string.Equals(sc.Name, "WEBAPP", StringComparison.OrdinalIgnoreCase));
                                 if (webSec != null) AtualizarOuAdicionarChave(webSec, "Port", freeWeb.ToString());
                             }
                             if (freeRest > 0 && !removeRest)
                             {
-                                IniSection restSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "HTTPREST", StringComparison.OrdinalIgnoreCase));
+                                IniSection restSec = sections.FirstOrDefault(sc => !sc.IsCommented && string.Equals(sc.Name, "HTTPREST", StringComparison.OrdinalIgnoreCase));
                                 if (restSec != null) AtualizarOuAdicionarChave(restSec, "Port", freeRest.ToString());
                             }
 
-                            AplicarRemocoesCloneIni(sections, removeRest, removeWs, rawCustomRemoves);
+                            AplicarRemocoesCloneSelecionadas(sections, origem.NomeIni, newEnvName, removeRest, removeWs, selectedToRemove);
                             SalvarArquivoIni(newIniPath, sections);
                         }
 
@@ -1089,20 +1313,20 @@ namespace TOTVSHub
                 });
             };
             btnRow.Children.Add(btnClone);
-            st.Children.Add(btnRow);
+            bottomSt.Children.Add(btnRow);
+            Grid.SetRow(bottomSt, 2);
+            outerGrid.Children.Add(bottomSt);
 
-            scroll.Content = st;
-            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, "Clonar appserver - " + origem.NomeIni, scroll, UiTheme.CreateCloneIcon(UiTheme.AccentLightBlue, 15));
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, "Clonar appserver - " + origem.NomeIni, outerGrid, UiTheme.CreateCloneIcon(UiTheme.AccentLightBlue, 15));
             dlg.ShowDialog();
         }
 
-        private static void AplicarRemocoesCloneIni(List<IniSection> sections, bool removeRest, bool removeWs, string rawCustom)
+        private static void AplicarRemocoesCloneSelecionadas(List<IniSection> sections, string oldEnvName, string newEnvName, bool removeRest, bool removeWs, List<CloneRemovableItem> selectedItems)
         {
             if (sections == null) return;
 
             HashSet<string> sectionsToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<KeyValuePair<string, string>> specificKeysToRemove = new List<KeyValuePair<string, string>>();
-            HashSet<string> globalKeysToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             HashSet<string> jobsToRemove = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             if (removeRest)
@@ -1128,34 +1352,18 @@ namespace TOTVSHub
                 jobsToRemove.Add("WEBSERVICES");
             }
 
-            if (!string.IsNullOrWhiteSpace(rawCustom))
+            if (selectedItems != null)
             {
-                string[] tokens = rawCustom.Split(new char[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string rawTok in tokens)
+                foreach (CloneRemovableItem it in selectedItems)
                 {
-                    string tok = rawTok.Trim();
-                    if (string.IsNullOrEmpty(tok)) continue;
-
-                    if (tok.StartsWith("[") && tok.EndsWith("]") && tok.Length > 2)
+                    string targetSec = string.Equals(it.SectionName, oldEnvName, StringComparison.OrdinalIgnoreCase) ? newEnvName : it.SectionName;
+                    if (it.IsSection)
                     {
-                        sectionsToRemove.Add(tok.Substring(1, tok.Length - 2).Trim());
-                    }
-                    else if (tok.Contains(":"))
-                    {
-                        int sep = tok.IndexOf(':');
-                        string secName = tok.Substring(0, sep).Trim().Trim('[', ']');
-                        string keyName = tok.Substring(sep + 1).Trim();
-                        if (!string.IsNullOrEmpty(secName) && !string.IsNullOrEmpty(keyName))
-                            specificKeysToRemove.Add(new KeyValuePair<string, string>(secName, keyName));
+                        sectionsToRemove.Add(targetSec);
                     }
                     else
                     {
-                        // Se existir secao com esse nome exato, remove a secao; senao trata como tag/chave
-                        bool matchesSec = sections.Any(sc => string.Equals((sc.Name ?? "").Trim(), tok, StringComparison.OrdinalIgnoreCase));
-                        if (matchesSec)
-                            sectionsToRemove.Add(tok);
-                        else
-                            globalKeysToRemove.Add(tok);
+                        specificKeysToRemove.Add(new KeyValuePair<string, string>(targetSec, it.KeyName));
                     }
                 }
             }
@@ -1168,10 +1376,6 @@ namespace TOTVSHub
             foreach (IniSection sc in sections)
             {
                 string secName = (sc.Name ?? "").Trim();
-                if (globalKeysToRemove.Count > 0)
-                {
-                    sc.Entries.RemoveAll(e => !e.IsPureComment && globalKeysToRemove.Contains((e.Key ?? "").Trim()));
-                }
                 foreach (KeyValuePair<string, string> sk in specificKeysToRemove)
                 {
                     if (string.Equals(secName, sk.Key, StringComparison.OrdinalIgnoreCase))

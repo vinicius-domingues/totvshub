@@ -963,9 +963,11 @@ namespace TOTVSHub
                     infoColumn.Children.Add(titleWrap);
         
                     
-                    DockPanel pathStack = new DockPanel();
-                    pathStack.LastChildFill = true;
+                    Grid pathStack = new Grid();
+                    pathStack.HorizontalAlignment = HorizontalAlignment.Left;
                     pathStack.Margin = new Thickness(0, 3, 0, 6);
+                    pathStack.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    pathStack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         
                     TextBlock lblPath = new TextBlock();
                     lblPath.Text = amb.AppDir;
@@ -1003,9 +1005,10 @@ namespace TOTVSHub
                         }
                         catch { }
                     };
-                    DockPanel.SetDock(btnCopyPath, Dock.Right);
-                    pathStack.Children.Add(btnCopyPath);
+                    Grid.SetColumn(lblPath, 0);
+                    Grid.SetColumn(btnCopyPath, 1);
                     pathStack.Children.Add(lblPath);
+                    pathStack.Children.Add(btnCopyPath);
         
                     infoColumn.Children.Add(pathStack);
         
@@ -1242,98 +1245,99 @@ namespace TOTVSHub
                     btnDots.Margin = new Thickness(0, 0, 0, 6);
         
                     ContextMenu menuDots = UiTheme.CreateDarkContextMenu();
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Comentário", UiTheme.CreateCommentBubbleIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_comentario", "Comentário", UiTheme.CreateCommentBubbleIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         EditarNotaCard(amb);
                     }));
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Substituir D-1", UiTheme.CreateD1ReplaceIcon(UiTheme.AccentLightBlue, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_substituir_d1", "Substituir D-1", UiTheme.CreateD1ReplaceIcon(UiTheme.AccentLightBlue, 14), delegate
                     {
                         PerguntarBaixarOuInformarD1(amb, true);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Substituir RPO", UiTheme.CreateExchangeIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_substituir_rpo", "Substituir RPO", UiTheme.CreateExchangeIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirModalSubstituirRpo(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar WebApp", UiTheme.CreateGlobeIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_atualizar_webapp", "Atualizar WebApp", UiTheme.CreateGlobeIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AtualizarWebAppDll(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Atualizar DBApi", UiTheme.CreateDbApiIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_atualizar_dbapi", "Atualizar DBApi", UiTheme.CreateDbApiIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AtualizarDbApiAppServer(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Ver Fontes do D-1 (CSV)", UiTheme.CreateSourcesListIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_fontes_d1", "Ver Fontes do D-1 (CSV)", UiTheme.CreateSourcesListIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirTelaFontesD1(amb);
                     }));
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Trocar / Atualizar Binário", UiTheme.CreateBinaryChipIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_trocar_binario", "Trocar / Atualizar Binário", UiTheme.CreateBinaryChipIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         TrocarAtualizarBinario(amb);
                     }));
 
                     menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem(
+                    menuDots.Items.Add(CriarMenuItemCardComNew(
+                        "card_pin",
                         EhAmbienteFavorito(amb) ? "Desafixar do topo" : "Fixar no topo",
                         UiTheme.CreatePinIcon(EhAmbienteFavorito(amb) ? UiTheme.AccentAmber : UiTheme.TextSecondary, 14),
                         delegate { AlternarFavoritoAmbiente(amb); }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Tags do ambiente", UiTheme.CreateTagIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_tags", "Tags do ambiente", UiTheme.CreateTagIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirModalEditarTags(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Adicionar servidor ao VSCode", UiTheme.CreateVsCodeServerIcon(UiTheme.AccentLightBlue, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_vscode_server", "Adicionar servidor ao VSCode", UiTheme.CreateVsCodeServerIcon(UiTheme.AccentLightBlue, 14), delegate
                     {
                         AdicionarServidorAoVsCode(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Configurar debug VSCode", UiTheme.CreateVsCodeDebugIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_vscode_debug", "Configurar debug VSCode", UiTheme.CreateVsCodeDebugIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         ConfigurarDebugVsCode(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Comparar ambiente", UiTheme.CreateDiffIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_comparar_ambiente", "Comparar ambiente", UiTheme.CreateDiffIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirModalDiffIni(amb);
                     }));
 
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Clonar appserver", UiTheme.CreateCloneIcon(UiTheme.TextSecondary, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_clonar_appserver", "Clonar appserver", UiTheme.CreateCloneIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirWizardClonarAmbiente(amb);
                     }));
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar ambiente" : "Ocultar ambiente", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_ocultar", isHidden ? "Desocultar ambiente" : "Ocultar ambiente", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         if (_hiddenDirs.Contains(amb.AppDir))
                             _hiddenDirs.Remove(amb.AppDir);
                         else
                             _hiddenDirs.Add(amb.AppDir);
-        
+
                         SalvarOcultosAppData();
                         RecalcularAlertas();
                         RenderizarCards();
                     }));
-        
+
                     menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Logs e Monitoramento", UiTheme.CreateHistoryIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_logs", "Logs e Monitoramento", UiTheme.CreateHistoryIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirTelaCompletaLogs(amb.NomeIni, amb.AppDir, amb.Pid, "appserver");
                     }));
-        
-                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Abrir no Explorer", UiTheme.CreateOpenExplorerIcon(UiTheme.TextSecondary, 14), delegate
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_explorer", "Abrir no Explorer", UiTheme.CreateOpenExplorerIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirNoExplorer(amb.AppDir);
                     }));
-        
+
                     btnDots.ContextMenu = menuDots;
                     btnDots.Click += delegate
                     {

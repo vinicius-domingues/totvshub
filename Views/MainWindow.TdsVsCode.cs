@@ -28,6 +28,11 @@ namespace TOTVSHub
         private TextBlock _tdsFolderLabel;
         private TextBlock _tdsLastUpdateLabel;
         private TextBlock _tdsStatsLabel;
+        private string _tdsHiddenPrefPath;
+        private HashSet<string> _hiddenTdsServers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _hiddenTdsLaunches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private bool _tdsShowingHidden = false;
+        private Button _btnTdsToggleHidden;
 
         private void InicializarTdsVsCodeConfig()
         {
@@ -55,7 +60,82 @@ namespace TOTVSHub
             }
             catch { }
 
+            CarregarOcultosTdsVsCodeAppData();
             DetectarCaminhosTdsVsCodeAuto();
+        }
+
+        private void CarregarOcultosTdsVsCodeAppData()
+        {
+            if (string.IsNullOrEmpty(_tdsHiddenPrefPath))
+                _tdsHiddenPrefPath = Path.Combine(_appDataDir, "tds_vscode_hidden.txt");
+            _hiddenTdsServers.Clear();
+            _hiddenTdsLaunches.Clear();
+            try
+            {
+                if (File.Exists(_tdsHiddenPrefPath))
+                {
+                    foreach (string line in File.ReadAllLines(_tdsHiddenPrefPath, Encoding.UTF8))
+                    {
+                        int sep = line.IndexOf('|');
+                        if (sep > 0)
+                        {
+                            string kind = line.Substring(0, sep).Trim();
+                            string key = line.Substring(sep + 1).Trim();
+                            if (string.IsNullOrEmpty(key)) continue;
+                            if (string.Equals(kind, "server", StringComparison.OrdinalIgnoreCase))
+                                _hiddenTdsServers.Add(key);
+                            else if (string.Equals(kind, "launch", StringComparison.OrdinalIgnoreCase))
+                                _hiddenTdsLaunches.Add(key);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SalvarOcultosTdsVsCodeAppData()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_tdsHiddenPrefPath))
+                    _tdsHiddenPrefPath = Path.Combine(_appDataDir, "tds_vscode_hidden.txt");
+                List<string> lines = new List<string>();
+                foreach (string k in _hiddenTdsServers) lines.Add("server|" + k);
+                foreach (string k in _hiddenTdsLaunches) lines.Add("launch|" + k);
+                File.WriteAllLines(_tdsHiddenPrefPath, lines.ToArray(), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private string DetectarPastaIncludeExistenteTds()
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath))
+                {
+                    Dictionary<string, object> r = LerJsonDicionario(_tdsServersJsonPath);
+                    foreach (Dictionary<string, object> cfg in ObterListaConfiguracoes(r))
+                    {
+                        if (cfg.ContainsKey("includes") && cfg["includes"] is ArrayList)
+                        {
+                            foreach (object o in (ArrayList)cfg["includes"])
+                            {
+                                string cand = o != null ? o.ToString().Trim() : "";
+                                if (!string.IsNullOrEmpty(cand) && Directory.Exists(cand))
+                                    return cand;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            string[] commonDirs = new string[] { @"C:TOTVSinclude", @"C:TOTVSFontesinclude", @"C:	otvsinclude" };
+            foreach (string d in commonDirs)
+            {
+                if (Directory.Exists(d)) return d;
+            }
+            return "";
         }
 
         private void SalvarTdsVsCodePathsAppData()
@@ -734,7 +814,7 @@ namespace TOTVSHub
             cmbType.Text = string.IsNullOrEmpty(curType) ? "totvs_language_web_debug" : curType;
             body.Children.Add(cmbType);
 
-            body.Children.Add(new TextBlock { Text = "SmartClient / WebApp URL (opcional — deixe vazio para usar servidor conectado):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+            body.Children.Add(new TextBlock { Text = "SmartClient / WebApp URL (opcional — deixe vazio para servidores locais):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
             TextBox txtUrl = new TextBox { Text = GetDictString(draft, "smartclientUrl"), Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 12) };
             body.Children.Add(txtUrl);
 
@@ -842,10 +922,129 @@ namespace TOTVSHub
             dlg.ShowDialog();
         }
 
-        private void AbrirModalEditarServerConfig(Dictionary<string, object> draft, bool isNew)
+        private void AbrirEscolhaTipoNovoServidorTds()
+        {
+            if (!GarantirCaminhosTdsVsCode(true, false)) return;
+
+            Window dlg = new Window();
+            dlg.Title = "Novo Servidor TDS (servers.json)";
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+            dlg.Owner = this;
+            dlg.Width = 540;
+            dlg.SizeToContent = SizeToContent.Height;
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            dlg.FontFamily = new FontFamily("Segoe UI");
+
+            StackPanel body = new StackPanel { Margin = new Thickness(20) };
+            body.Children.Add(new TextBlock
+            {
+                Text = "Como deseja adicionar o novo servidor ao servers.json?",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 14)
+            });
+
+            Grid cardsGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            int chosenMode = 0; // 1 = ambiente cadastrado, 2 = manual
+
+            Func<string, string, UIElement, Action, Border> makeChoiceCard = delegate(string title, string desc, UIElement icon, Action onClick)
+            {
+                Border c = new Border
+                {
+                    Background = UiTheme.BgCard,
+                    BorderBrush = UiTheme.BorderSubtle,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(16, 16, 16, 16),
+                    Cursor = Cursors.Hand
+                };
+                StackPanel sp = new StackPanel();
+                Border icCircle = new Border
+                {
+                    Width = 38,
+                    Height = 38,
+                    CornerRadius = new CornerRadius(19),
+                    Background = UiTheme.TagBg,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Child = icon
+                };
+                sp.Children.Add(icCircle);
+                sp.Children.Add(new TextBlock
+                {
+                    Text = title,
+                    Foreground = UiTheme.TextPrimary,
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.Bold,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 5)
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = desc,
+                    Foreground = UiTheme.TextSecondary,
+                    FontSize = 11.5,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                c.Child = sp;
+
+                c.MouseEnter += delegate
+                {
+                    c.BorderBrush = UiTheme.AccentLightBlue;
+                    c.Background = UiTheme.BgInput;
+                };
+                c.MouseLeave += delegate
+                {
+                    c.BorderBrush = UiTheme.BorderSubtle;
+                    c.Background = UiTheme.BgCard;
+                };
+                c.MouseLeftButtonUp += delegate { onClick(); };
+                return c;
+            };
+
+            Border cardFromEnv = makeChoiceCard(
+                "Incluir por ambiente cadastrado",
+                "Seleciona um AppServer do TOTVSHub e preenche nome, porta TCP, ambiente e localhost automaticamente.",
+                UiTheme.CreateVsCodeServerIcon(UiTheme.AccentLightBlue, 18),
+                delegate { chosenMode = 1; dlg.Close(); });
+            Grid.SetColumn(cardFromEnv, 0);
+            cardsGrid.Children.Add(cardFromEnv);
+
+            Border cardManual = makeChoiceCard(
+                "Incluir manualmente",
+                "Formulário em branco (somente localhost e include se localizado) para preencher livremente.",
+                UiTheme.CreatePencilIcon(UiTheme.TextSecondary, 17),
+                delegate { chosenMode = 2; dlg.Close(); });
+            Grid.SetColumn(cardManual, 2);
+            cardsGrid.Children.Add(cardManual);
+
+            body.Children.Add(cardsGrid);
+
+            Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnCancel.HorizontalAlignment = HorizontalAlignment.Right;
+            btnCancel.Click += delegate { dlg.Close(); };
+            body.Children.Add(btnCancel);
+
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, body, UiTheme.CreateVsCodeServerIcon(UiTheme.AccentLightBlue, 15));
+            dlg.ShowDialog();
+
+            if (chosenMode == 1)
+                AbrirModalEditarServerConfig(new Dictionary<string, object>(), true, true);
+            else if (chosenMode == 2)
+                AbrirModalEditarServerConfig(new Dictionary<string, object>(), true, false);
+        }
+
+        private void AbrirModalEditarServerConfig(Dictionary<string, object> draft, bool isNew, bool fromRegisteredEnv = false)
         {
             Window dlg = new Window();
-            dlg.Title = isNew ? "Novo Servidor TDS (servers.json)" : "Editar Servidor TDS (servers.json)";
+            dlg.Title = isNew
+                ? (fromRegisteredEnv ? "Novo Servidor por Ambiente (servers.json)" : "Novo Servidor Manual (servers.json)")
+                : "Editar Servidor TDS (servers.json)";
             dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
             dlg.Owner = this;
             dlg.Width = 540;
@@ -855,11 +1054,50 @@ namespace TOTVSHub
 
             string originalId = GetDictString(draft, "id");
             string originalName = GetDictString(draft, "name");
+            string detectedInclude = DetectarPastaIncludeExistenteTds();
 
             StackPanel body = new StackPanel { Margin = new Thickness(20) };
 
+            ComboBox cmbEnvSource = null;
+            if (isNew && fromRegisteredEnv)
+            {
+                List<AmbienteInfo> envList = (_ambientes ?? new List<AmbienteInfo>())
+                    .Where(a => a != null && !_hiddenDirs.Contains(a.AppDir) &&
+                                (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                    .OrderBy(a => a.NomeIni)
+                    .ToList();
+
+                body.Children.Add(new TextBlock
+                {
+                    Text = "Ambiente cadastrado no TOTVSHub:",
+                    Foreground = UiTheme.AccentLightBlue,
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 0, 0, 4)
+                });
+                cmbEnvSource = new ComboBox { Height = 32, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
+                foreach (AmbienteInfo a in envList)
+                {
+                    cmbEnvSource.Items.Add(new ComboBoxItem
+                    {
+                        Content = string.Format("{0}  ({1}  •  TCP {2})", a.NomeIni, a.PastaBase, string.IsNullOrEmpty(a.TcpPort) ? "-" : a.TcpPort),
+                        Tag = a
+                    });
+                }
+                body.Children.Add(cmbEnvSource);
+            }
+
             body.Children.Add(new TextBlock { Text = "Nome do servidor (name):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtName = new TextBox { Text = originalName, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 8) };
+            TextBox txtName = new TextBox
+            {
+                Text = isNew ? "" : originalName,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
             body.Children.Add(txtName);
 
             Grid hostPortGrid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
@@ -869,43 +1107,113 @@ namespace TOTVSHub
 
             StackPanel spAddr = new StackPanel();
             spAddr.Children.Add(new TextBlock { Text = "Endereço (address):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtAddr = new TextBox { Text = string.IsNullOrEmpty(GetDictString(draft, "address")) ? "localhost" : GetDictString(draft, "address"), Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6) };
+            TextBox txtAddr = new TextBox
+            {
+                Text = isNew ? "localhost" : (string.IsNullOrEmpty(GetDictString(draft, "address")) ? "localhost" : GetDictString(draft, "address")),
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6)
+            };
             spAddr.Children.Add(txtAddr);
             Grid.SetColumn(spAddr, 0);
             hostPortGrid.Children.Add(spAddr);
 
             StackPanel spPort = new StackPanel();
             spPort.Children.Add(new TextBlock { Text = "Porta TCP (port):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtPort = new TextBox { Text = string.IsNullOrEmpty(GetDictString(draft, "port")) ? "1234" : GetDictString(draft, "port"), Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6) };
+            TextBox txtPort = new TextBox
+            {
+                Text = isNew ? "" : GetDictString(draft, "port"),
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6)
+            };
             spPort.Children.Add(txtPort);
             Grid.SetColumn(spPort, 2);
             hostPortGrid.Children.Add(spPort);
             body.Children.Add(hostPortGrid);
 
             body.Children.Add(new TextBlock { Text = "Ambiente (environment):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtEnv = new TextBox { Text = GetDictString(draft, "environment"), Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 8) };
+            TextBox txtEnv = new TextBox
+            {
+                Text = isNew ? "" : GetDictString(draft, "environment"),
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
             body.Children.Add(txtEnv);
 
-            body.Children.Add(new TextBlock { Text = "Build Version (ex: 7.00.240223P):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtBuild = new TextBox { Text = GetDictString(draft, "buildVersion"), Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 8) };
-            body.Children.Add(txtBuild);
-
             string existingInc = "";
-            if (draft.ContainsKey("includes") && draft["includes"] is ArrayList)
+            if (!isNew && draft.ContainsKey("includes") && draft["includes"] is ArrayList)
             {
                 List<string> incs = new List<string>();
                 foreach (object o in (ArrayList)draft["includes"])
                     if (o != null && !string.IsNullOrWhiteSpace(o.ToString())) incs.Add(o.ToString().Trim());
                 existingInc = string.Join(";", incs.ToArray());
             }
-            if (string.IsNullOrEmpty(existingInc)) existingInc = @"C:\TOTVS\include";
+            else if (isNew)
+            {
+                existingInc = detectedInclude; // somente se localizado
+            }
 
-            body.Children.Add(new TextBlock { Text = "Includes (separados por ;):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-            TextBox txtIncludes = new TextBox { Text = existingInc, Background = UiTheme.BgInput, Foreground = UiTheme.TextPrimary, CaretBrush = UiTheme.TextPrimary, BorderBrush = UiTheme.BorderSubtle, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 10) };
-            body.Children.Add(txtIncludes);
+            body.Children.Add(new TextBlock { Text = "Includes (pasta de arquivos .ch — separe múltiplas por ;):", Foreground = UiTheme.TextPrimary, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+            DockPanel incDock = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            TextBox txtIncludes = new TextBox
+            {
+                Text = existingInc,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 6)
+            };
+            Button btnPickInc = UiTheme.CreateActionButton(UiTheme.CreateFolderIcon(Brushes.White, 14), UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnPickInc.Width = 34;
+            btnPickInc.Height = 32;
+            btnPickInc.Padding = new Thickness(0);
+            btnPickInc.Margin = new Thickness(6, 0, 0, 0);
+            btnPickInc.ToolTip = "Selecionar pasta de includes (.ch)";
+            btnPickInc.Click += delegate
+            {
+                string initial = (txtIncludes.Text ?? "").Split(';').FirstOrDefault(x => Directory.Exists(x.Trim()));
+                string picked = SelecionarPastaModerna("Selecione a pasta de includes (.ch)", initial ?? @"C:\TOTVS");
+                if (!string.IsNullOrWhiteSpace(picked) && Directory.Exists(picked))
+                    txtIncludes.Text = picked;
+            };
+            DockPanel.SetDock(btnPickInc, Dock.Right);
+            incDock.Children.Add(btnPickInc);
+            incDock.Children.Add(txtIncludes);
+            body.Children.Add(incDock);
+
+            // Se modo por ambiente cadastrado, preencher automaticamente ao trocar no ComboBox
+            if (cmbEnvSource != null)
+            {
+                Action applySelectedEnv = delegate
+                {
+                    ComboBoxItem cbi = cmbEnvSource.SelectedItem as ComboBoxItem;
+                    AmbienteInfo a = cbi != null ? cbi.Tag as AmbienteInfo : null;
+                    if (a == null) return;
+                    string envName = !string.IsNullOrWhiteSpace(a.NomeIni) ? a.NomeIni.Trim() : (a.PastaBase ?? "");
+                    txtName.Text = envName;
+                    txtAddr.Text = "localhost";
+                    txtPort.Text = (a.TcpPort ?? "").Trim();
+                    txtEnv.Text = envName;
+                    if (string.IsNullOrWhiteSpace(txtIncludes.Text) && !string.IsNullOrWhiteSpace(detectedInclude))
+                        txtIncludes.Text = detectedInclude;
+                };
+                cmbEnvSource.SelectionChanged += delegate { applySelectedEnv(); };
+                if (cmbEnvSource.Items.Count > 0)
+                    cmbEnvSource.SelectedIndex = 0;
+            }
 
             bool isSec = false;
-            if (draft.ContainsKey("secure") && draft["secure"] != null)
+            if (!isNew && draft.ContainsKey("secure") && draft["secure"] != null)
             {
                 string sv = draft["secure"].ToString().ToLowerInvariant();
                 isSec = (sv == "true" || sv == "1");
@@ -922,11 +1230,11 @@ namespace TOTVSHub
             btnSave.Click += delegate
             {
                 string nameVal = (txtName.Text ?? "").Trim();
-                int portVal = 1234;
+                int portVal = 0;
                 int.TryParse((txtPort.Text ?? "").Trim(), out portVal);
                 if (string.IsNullOrEmpty(nameVal) || portVal <= 0)
                 {
-                    StyledDialog.Info(dlg, "Campos Inválidos", "Informe um nome válido e uma porta TCP numérica.");
+                    StyledDialog.Info(dlg, "Campos Inválidos", "Informe o nome do servidor e uma porta TCP numérica válida.");
                     return;
                 }
 
@@ -950,13 +1258,13 @@ namespace TOTVSHub
                         target["id"] = GerarIdAleatorioTds();
                         target["type"] = "totvs_server_protheus";
                         target["username"] = "admin";
+                        target["buildVersion"] = "";
                         configs.Add(target);
                     }
 
                     target["name"] = nameVal;
                     target["address"] = string.IsNullOrWhiteSpace(txtAddr.Text) ? "localhost" : txtAddr.Text.Trim();
                     target["port"] = portVal;
-                    target["buildVersion"] = (txtBuild.Text ?? "").Trim();
                     target["secure"] = (chkSecure.IsChecked == true);
 
                     string envVal = (txtEnv.Text ?? "").Trim();
@@ -1056,8 +1364,7 @@ namespace TOTVSHub
             btnNewSrv.ToolTip = "Adicionar novo servidor em servers.json";
             btnNewSrv.Click += delegate
             {
-                if (!GarantirCaminhosTdsVsCode(true, false)) return;
-                AbrirModalEditarServerConfig(new Dictionary<string, object>(), true);
+                AbrirEscolhaTipoNovoServidorTds();
             };
             srvHeaderBtns.Children.Add(btnNewSrv);
 
@@ -1260,6 +1567,19 @@ namespace TOTVSHub
             btnHist.Click += delegate { AbrirModalHistoricoTdsVsCode(); };
             rightTools.Children.Add(btnHist);
 
+            _btnTdsToggleHidden = UiTheme.CreateActionButton(_tdsShowingHidden ? "👁 Ativos" : "👁 Ocultos", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            _btnTdsToggleHidden.Width = 100;
+            _btnTdsToggleHidden.Height = 34;
+            _btnTdsToggleHidden.Margin = new Thickness(0, 0, 8, 0);
+            _btnTdsToggleHidden.ToolTip = "Alternar entre servidores/debugs ativos e ocultos no TDS VSCode";
+            _btnTdsToggleHidden.Click += delegate
+            {
+                _tdsShowingHidden = !_tdsShowingHidden;
+                _btnTdsToggleHidden.Content = _tdsShowingHidden ? "👁 Ativos" : "👁 Ocultos";
+                RenderizarConteudoTdsVsCode();
+            };
+            rightTools.Children.Add(_btnTdsToggleHidden);
+
             System.Windows.Shapes.Path spinIcon = (System.Windows.Shapes.Path)UiTheme.CreateThinRefreshIcon(UiTheme.AccentLightBlue);
             Button btnReload = UiTheme.CreateFramelessIconButton(spinIcon, "Recarregar servers.json e launch.json");
             btnReload.Click += delegate
@@ -1361,6 +1681,10 @@ namespace TOTVSHub
                         string env = GetDictString(capCfg, "environment");
                         string build = GetDictString(capCfg, "buildVersion");
 
+                        string srvKey = !string.IsNullOrEmpty(GetDictString(capCfg, "id")) ? GetDictString(capCfg, "id") : name;
+                        bool isHiddenSrv = _hiddenTdsServers.Contains(srvKey);
+                        if (_tdsShowingHidden != isHiddenSrv) continue;
+
                         if (!string.IsNullOrEmpty(filter))
                         {
                             string blob = (name + " " + addr + " " + port + " " + env + " " + build).ToLowerInvariant();
@@ -1407,6 +1731,21 @@ namespace TOTVSHub
                             catch (Exception ex) { StyledDialog.Info(this, "Erro", ex.Message); }
                         };
 
+                        Button btnHideSrv = UiTheme.CreateActionButton(
+                            isHiddenSrv ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 12) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 12),
+                            UiTheme.NeutralBtnHex,
+                            UiTheme.NeutralBtnHoverHex);
+                        btnHideSrv.Width = 28; btnHideSrv.Height = 25; btnHideSrv.Padding = new Thickness(0); btnHideSrv.Margin = new Thickness(0, 0, 5, 0);
+                        btnHideSrv.ToolTip = isHiddenSrv ? "Desocultar servidor no TDS VSCode" : "Ocultar servidor no TDS VSCode (independente dos ambientes)";
+                        btnHideSrv.Click += delegate
+                        {
+                            if (_hiddenTdsServers.Contains(srvKey)) _hiddenTdsServers.Remove(srvKey);
+                            else _hiddenTdsServers.Add(srvKey);
+                            SalvarOcultosTdsVsCodeAppData();
+                            RenderizarConteudoTdsVsCode();
+                        };
+
+                        rowBtns.Children.Add(btnHideSrv);
                         rowBtns.Children.Add(btnEdit);
                         rowBtns.Children.Add(btnDel);
                         dp.Children.Add(rowBtns);
@@ -1466,6 +1805,10 @@ namespace TOTVSHub
                         string type = GetDictString(capCfg, "type");
                         string url = GetDictString(capCfg, "smartclientUrl");
 
+                        string launchKey = name;
+                        bool isHiddenLaunch = _hiddenTdsLaunches.Contains(launchKey);
+                        if (_tdsShowingHidden != isHiddenLaunch) continue;
+
                         if (!string.IsNullOrEmpty(filter))
                         {
                             string blob = (name + " " + type + " " + url).ToLowerInvariant();
@@ -1510,6 +1853,21 @@ namespace TOTVSHub
                             catch (Exception ex) { StyledDialog.Info(this, "Erro", ex.Message); }
                         };
 
+                        Button btnHideLaunch = UiTheme.CreateActionButton(
+                            isHiddenLaunch ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 12) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 12),
+                            UiTheme.NeutralBtnHex,
+                            UiTheme.NeutralBtnHoverHex);
+                        btnHideLaunch.Width = 28; btnHideLaunch.Height = 25; btnHideLaunch.Padding = new Thickness(0); btnHideLaunch.Margin = new Thickness(0, 0, 5, 0);
+                        btnHideLaunch.ToolTip = isHiddenLaunch ? "Desocultar debug no TDS VSCode" : "Ocultar debug no TDS VSCode (independente dos ambientes)";
+                        btnHideLaunch.Click += delegate
+                        {
+                            if (_hiddenTdsLaunches.Contains(launchKey)) _hiddenTdsLaunches.Remove(launchKey);
+                            else _hiddenTdsLaunches.Add(launchKey);
+                            SalvarOcultosTdsVsCodeAppData();
+                            RenderizarConteudoTdsVsCode();
+                        };
+
+                        rowBtns.Children.Add(btnHideLaunch);
                         rowBtns.Children.Add(btnEdit);
                         rowBtns.Children.Add(btnDel);
                         dp.Children.Add(rowBtns);
@@ -1546,8 +1904,15 @@ namespace TOTVSHub
                 }
             }
 
+            if (_btnTdsToggleHidden != null)
+                _btnTdsToggleHidden.Content = _tdsShowingHidden ? "👁 Ativos" : "👁 Ocultos";
             if (_tdsStatsLabel != null)
-                _tdsStatsLabel.Text = string.Format("{0} servidores • {1} debugs", totalServers, totalLaunch);
+            {
+                int hiddenTot = _hiddenTdsServers.Count + _hiddenTdsLaunches.Count;
+                _tdsStatsLabel.Text = hiddenTot > 0
+                    ? string.Format("{0} servidores • {1} debugs ({2} ocultos)", totalServers, totalLaunch, hiddenTot)
+                    : string.Format("{0} servidores • {1} debugs", totalServers, totalLaunch);
+            }
         }
 
         private Border CriarBannerTdsNaoEncontrado(string msg)
