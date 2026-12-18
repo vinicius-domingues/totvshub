@@ -862,7 +862,7 @@ namespace TOTVSHub
             };
             countPill.Child = new TextBlock
             {
-                Text = string.Format("{0} conectado(s)", consumidoresAtivos),
+                Text = string.Format("{0} {1}", consumidoresAtivos, consumidoresAtivos == 1 ? "conectado" : "conectados"),
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 10.5,
                 FontWeight = FontWeights.Bold
@@ -954,7 +954,7 @@ namespace TOTVSHub
             TextBlock badgeTxt = new TextBlock
             {
                 Text = dupEnvsCount > 0
-                    ? string.Format("⚠ {0} duplicada(s)", dupEnvsCount)
+                    ? string.Format("⚠ {0} {1}", dupEnvsCount, dupEnvsCount == 1 ? "duplicada" : "duplicadas")
                     : "✓ Todas únicas",
                 Foreground = dupEnvsCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen,
                 FontSize = 10.5,

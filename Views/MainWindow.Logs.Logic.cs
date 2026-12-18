@@ -493,14 +493,14 @@ namespace TOTVSHub
                     _logErrorCountBadge.Background = UiTheme.BrushFromHex("#7F1D1D");
                     _logErrorCountBadge.BorderBrush = UiTheme.AccentRed;
                     _logErrorCountBadgeText.Foreground = System.Windows.Media.Brushes.White;
-                    _logErrorCountBadgeText.Text = string.Format("⚠ {0} erro(s) • {1} THREAD ERROR", errCount, teCount);
+                    _logErrorCountBadgeText.Text = string.Format("⚠ {0} {1} • {2} THREAD ERROR", errCount, errCount == 1 ? "erro" : "erros", teCount);
                 }
                 else if (errCount > 0)
                 {
                     _logErrorCountBadge.Background = UiTheme.BrushFromHex("#451A03");
                     _logErrorCountBadge.BorderBrush = UiTheme.AccentAmber;
                     _logErrorCountBadgeText.Foreground = UiTheme.AccentAmber;
-                    _logErrorCountBadgeText.Text = string.Format("{0} erro(s)", errCount);
+                    _logErrorCountBadgeText.Text = string.Format("{0} {1}", errCount, errCount == 1 ? "erro" : "erros");
                 }
                 else
                 {

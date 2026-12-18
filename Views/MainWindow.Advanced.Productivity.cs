@@ -486,7 +486,7 @@ namespace TOTVSHub
             allItems.Add(new PaletteCommandItem
             {
                 Title = "Abrir Central de Alertas",
-                Subtitle = string.Format("{0} alerta(s) ativo(s)", _alertasAtivos.Count),
+                Subtitle = string.Format("{0} {1}", _alertasAtivos.Count, _alertasAtivos.Count == 1 ? "alerta ativo" : "alertas ativos"),
                 Category = "Diagnóstico",
                 SearchBlob = "alertas conflitos portas caminhos dbaccess",
                 Execute = delegate { AbrirCentralAlertas(); }

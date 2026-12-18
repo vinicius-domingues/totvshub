@@ -597,8 +597,8 @@ namespace TOTVSHub
             if (_baseEnvsStatsLabel != null)
             {
                 _baseEnvsStatsLabel.Text = _showingHiddenBaseEnvs
-                    ? string.Format("{0} oculto(s)", ocultosCount)
-                    : string.Format("{0} ambiente(s)", ativosCount);
+                    ? string.Format("{0} {1}", ocultosCount, ocultosCount == 1 ? "oculto" : "ocultos")
+                    : string.Format("{0} {1}", ativosCount, ativosCount == 1 ? "ambiente" : "ambientes");
             }
         }
 
@@ -1587,7 +1587,7 @@ namespace TOTVSHub
                     });
                 }
 
-                lblStatus.Text = string.Format("Exibindo {0} item(ns) comparados.", shown);
+                lblStatus.Text = string.Format("Exibindo {0} {1}.", shown, shown == 1 ? "item comparado" : "itens comparados");
             };
 
             Action runAsyncCompare = delegate
@@ -2192,7 +2192,7 @@ namespace TOTVSHub
                             pbClone.IsIndeterminate = false;
                             pbClone.Maximum = Math.Max(1, totalFiles);
                             pbClone.Value = 0;
-                            lblProgress.Text = string.Format("Criando pastas e copiando {0} arquivo(s)...", totalFiles);
+                            lblProgress.Text = string.Format("Criando pastas e copiando {0} {1}...", totalFiles, totalFiles == 1 ? "arquivo" : "arquivos");
                         }));
 
                         if (!Directory.Exists(normDst)) Directory.CreateDirectory(normDst);

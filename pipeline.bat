@@ -9,7 +9,7 @@ for %%a in (%*) do (
 )
 
 :: Detecta dinamicamente a versao declarada no installer.iss
-set "SETUP_VER=3.10.1"
+set "SETUP_VER=3.10.2"
 for /f "tokens=2 delims=""" %%v in ('findstr /i /c:"#define MyAppVersion" "%~dp0scripts\installer.iss"') do set "SETUP_VER=%%v"
 set "SETUP_EXE=Output\TOTVSHub_Setup_v!SETUP_VER!.exe"
 

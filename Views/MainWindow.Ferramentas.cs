@@ -515,7 +515,7 @@ namespace TOTVSHub
             DockPanel footer = new DockPanel();
             TextBlock histSummary = new TextBlock
             {
-                Text = string.Format("{0} query(ies) no histórico", _ssmsHistory.Count),
+                Text = string.Format("{0} {1} no histórico", _ssmsHistory.Count, _ssmsHistory.Count == 1 ? "query" : "queries"),
                 Foreground = UiTheme.TextMuted,
                 FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center
@@ -992,8 +992,9 @@ namespace TOTVSHub
             });
             srvTitle.Children.Add(new TextBlock
             {
-                Text = string.Format("● Conectado • {0} banco(s){1}",
+                Text = string.Format("● Conectado • {0} {1}{2}",
                     _ssmsOnlineDatabases.Count,
+                    _ssmsOnlineDatabases.Count == 1 ? "banco" : "bancos",
                     !string.IsNullOrEmpty(_ssmsServerVersion) ? (" • v" + _ssmsServerVersion) : ""),
                 Foreground = UiTheme.AccentGreen,
                 FontSize = 10,
@@ -1115,10 +1116,11 @@ namespace TOTVSHub
 
             hero.Children.Add(new TextBlock
             {
-                Text = string.Format("Conectado em {0} ({1})  •  {2} banco(s) de dados online disponíveis",
+                Text = string.Format("Conectado em {0} ({1})  •  {2} {3}",
                     _ssmsServer,
                     _ssmsUseSqlAuth ? ("SQL Auth: " + _ssmsUser) : "Autenticação do Windows",
-                    _ssmsOnlineDatabases.Count),
+                    _ssmsOnlineDatabases.Count,
+                    _ssmsOnlineDatabases.Count == 1 ? "banco de dados online disponível" : "bancos de dados online disponíveis"),
                 Foreground = UiTheme.TextSecondary,
                 FontSize = 12.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -1885,8 +1887,8 @@ namespace TOTVSHub
                     if (_ssmsBackupHistoryCountText != null)
                     {
                         _ssmsBackupHistoryCountText.Text = string.Format(
-                            "{0} backup(s) listado(s)  •  Total somado: {1}",
-                            entries.Count, FormatarPesoBackup(totalBytes));
+                            "{0} {1}  •  Total somado: {2}",
+                            entries.Count, entries.Count == 1 ? "backup listado" : "backups listados", FormatarPesoBackup(totalBytes));
                     }
 
                     if (entries.Count == 0)
@@ -3138,12 +3140,12 @@ namespace TOTVSHub
                                                 rsi.QueryIndex = qIdx + 1;
                                                 resultSets.Add(rsi);
 
-                                                msgLog.AppendLine(string.Format("({0} linha(s) retornada(s))", dt.Rows.Count));
+                                                msgLog.AppendLine(string.Format("({0} {1})", dt.Rows.Count, dt.Rows.Count == 1 ? "linha retornada" : "linhas retornadas"));
                                             }
                                             else if (rdr.RecordsAffected >= 0)
                                             {
                                                 totalRowsAffected += rdr.RecordsAffected;
-                                                msgLog.AppendLine(string.Format("({0} linha(s) afetada(s))", rdr.RecordsAffected));
+                                                msgLog.AppendLine(string.Format("({0} {1})", rdr.RecordsAffected, rdr.RecordsAffected == 1 ? "linha afetada" : "linhas afetadas"));
                                             }
                                         }
                                         while (rdr.NextResult());
@@ -3190,8 +3192,8 @@ namespace TOTVSHub
                 string summary = !overallSuccess
                     ? string.Format("Erro • {0}ms", totalSw.ElapsedMilliseconds)
                     : (resultSets.Count > 0
-                        ? string.Format("{0} linha(s) • {1}ms", totalRowsReturned, totalSw.ElapsedMilliseconds)
-                        : string.Format("{0} afetada(s) • {1}ms", totalRowsAffected, totalSw.ElapsedMilliseconds));
+                        ? string.Format("{0} {1} • {2}ms", totalRowsReturned, totalRowsReturned == 1 ? "linha" : "linhas", totalSw.ElapsedMilliseconds)
+                        : string.Format("{0} {1} • {2}ms", totalRowsAffected, totalRowsAffected == 1 ? "afetada" : "afetadas", totalSw.ElapsedMilliseconds));
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
@@ -3456,7 +3458,7 @@ namespace TOTVSHub
             }
 
             if (_ssmsHistoryCountText != null)
-                _ssmsHistoryCountText.Text = string.Format("{0} execução(ões)", visible.Count);
+                _ssmsHistoryCountText.Text = string.Format("{0} {1}", visible.Count, visible.Count == 1 ? "execução" : "execuções");
 
             if (visible.Count == 0)
             {

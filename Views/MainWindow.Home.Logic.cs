@@ -1561,7 +1561,7 @@ namespace TOTVSHub
                             {
                                 StyledDialog.Info(this,
                                     "Erro ao Atualizar Dicionário",
-                                    string.Format("Falha durante a cópia de \"bra\" para systemload ({0} arquivo(s) copiado(s) antes do erro).", copiedCount),
+                                    string.Format("Falha durante a cópia de \"bra\" para systemload ({0} {1} antes do erro).", copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"),
                                     errMsg);
                             }
                             else
@@ -1569,10 +1569,10 @@ namespace TOTVSHub
                                 double mb = totalBytes / (1024.0 * 1024.0);
                                 RegistrarUsoFuncionalidade("atualizou dicionário");
                                 NotificarWindows("Dicionário Atualizado",
-                                    string.Format("{0}: {1} arquivo(s) copiado(s) de bra para systemload.", amb.NomeIni, copiedCount));
+                                    string.Format("{0}: {1} {2} de bra para systemload.", amb.NomeIni, copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"));
                                 StyledDialog.Info(this,
                                     "Dicionário Atualizado com Sucesso",
-                                    string.Format("{0} arquivo(s) ({1:0.0} MB) foram atualizados na pasta systemload de {2}.", copiedCount, mb, amb.NomeIni),
+                                    string.Format("{0} {1} ({2:0.0} MB) {3} na pasta systemload de {4}.", copiedCount, copiedCount == 1 ? "arquivo" : "arquivos", mb, copiedCount == 1 ? "foi atualizado" : "foram atualizados", amb.NomeIni),
                                     string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\nAgora você já pode executar o UPDDISTR no ambiente.", braDir, systemLoadDir));
                             }
                         }));
@@ -2672,7 +2672,7 @@ namespace TOTVSHub
                     }
 
                     string previewNames = string.Join(", ", clientFiles.Take(6).Select(f => Path.GetFileName(f)).ToArray());
-                    if (clientFiles.Length > 6) previewNames += string.Format(" (+{0} arquivo(s))", clientFiles.Length - 6);
+                    if (clientFiles.Length > 6) { int extraF = clientFiles.Length - 6; previewNames += string.Format(" (+{0} {1})", extraF, extraF == 1 ? "arquivo" : "arquivos"); }
 
                     string runningWarn = amb.State == EnvRunState.Active
                         ? "\n\nATENÇÃO: Este AppServer está em execução. Arquivos em uso (como dbapi.dll) podem ficar bloqueados até o serviço ser parado."
@@ -2681,7 +2681,7 @@ namespace TOTVSHub
                     bool confirm = StyledDialog.AskYesNo(
                         this,
                         "Atualizar DBApi — " + amb.NomeIni,
-                        string.Format("Deseja copiar e sobrescrever {0} arquivo(s) da pasta client do DBAccess para '{1}'?", clientFiles.Length, amb.NomeIni),
+                        string.Format("Deseja copiar e sobrescrever {0} {1} da pasta client do DBAccess para '{2}'?", clientFiles.Length, clientFiles.Length == 1 ? "arquivo" : "arquivos", amb.NomeIni),
                         string.Format("• Origem: {0}\n• Destino: {1}\n• Arquivos: {2}{3}", clientDir, amb.AppDir, previewNames, runningWarn),
                         "Atualizar",
                         "Cancelar");
@@ -2693,12 +2693,12 @@ namespace TOTVSHub
                         if (amb.State == EnvRunState.Active)
                             MarcarNecessitaReinicio(amb);
 
-                        RegistrarUsoFuncionalidade("atualizou DBApi"); NotificarWindows("dbapi Atualizado", string.Format("{0} arquivo(s) da pasta client copiados para {1}.", clientFiles.Length, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou DBApi"); NotificarWindows("DBApi Atualizado", string.Format("{0} {1} da pasta client para {2}.", clientFiles.Length, clientFiles.Length == 1 ? "arquivo copiado" : "arquivos copiados", amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
                             "dbapi Atualizado com Sucesso",
-                            string.Format("{0} arquivo(s) copiados para o ambiente '{1}'!", clientFiles.Length, amb.NomeIni),
+                            string.Format("{0} {1} para o ambiente '{2}'!", clientFiles.Length, clientFiles.Length == 1 ? "arquivo copiado" : "arquivos copiados", amb.NomeIni),
                             string.Format("• Origem: {0}\n• Destino: {1}", clientDir, amb.AppDir));
                     }
                     catch (Exception ex)

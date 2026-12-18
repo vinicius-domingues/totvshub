@@ -2154,7 +2154,7 @@ namespace TOTVSHub
                     lblSrc1.ToolTip = clientDir;
 
                     TextBlock lblSrc2 = new TextBlock();
-                    lblSrc2.Text = string.Format("{0} arquivo(s) serão copiados sobrescrevendo os AppServers marcados abaixo.", clientFiles.Length);
+                    lblSrc2.Text = string.Format("{0} {1} sobrescrevendo os AppServers marcados abaixo.", clientFiles.Length, clientFiles.Length == 1 ? "arquivo será copiado" : "arquivos serão copiados");
                     lblSrc2.Foreground = UiTheme.TextSecondary;
                     lblSrc2.FontSize = 11;
                     lblSrc2.Margin = new Thickness(0, 2, 0, 0);
@@ -2185,7 +2185,7 @@ namespace TOTVSHub
                     comboHeaderDock.Children.Add(comboArrow);
 
                     TextBlock comboSummary = new TextBlock();
-                    comboSummary.Text = string.Format("Selecione os AppServers (0 de {0} selecionado(s))", destinos.Count);
+                    comboSummary.Text = string.Format("Selecione os AppServers (0 de {0} selecionados)", destinos.Count);
                     comboSummary.Foreground = UiTheme.TextPrimary;
                     comboSummary.FontSize = 12.5;
                     comboSummary.FontWeight = FontWeights.SemiBold;
@@ -2368,7 +2368,7 @@ namespace TOTVSHub
                         btnCancel.IsEnabled = false;
                         dropdownBox.IsEnabled = false;
                         txtProgress.Visibility = Visibility.Visible;
-                        txtProgress.Text = string.Format("Atualizando dbapi em {0} ambiente(s)...", selecionados.Count);
+                        txtProgress.Text = string.Format("Atualizando DBApi em {0} {1}...", selecionados.Count, selecionados.Count == 1 ? "ambiente" : "ambientes");
 
                         ThreadPool.QueueUserWorkItem(delegate
                         {
@@ -2405,11 +2405,11 @@ namespace TOTVSHub
 
                                 if (okList.Count > 0 && failList.Count == 0)
                                 {
-                                    NotificarWindows("dbapi Atualizado", string.Format("dbapi atualizado em {0} AppServer(s).", okList.Count));
+                                    NotificarWindows("DBApi Atualizado", string.Format("DBApi atualizado em {0} {1}.", okList.Count, okList.Count == 1 ? "AppServer" : "AppServers"));
                                 }
                                 else if (failList.Count > 0)
                                 {
-                                    NotificarWindows("Atualização dbapi", string.Format("{0} atualizado(s), {1} falha(s).", okList.Count, failList.Count), System.Windows.Forms.ToolTipIcon.Warning);
+                                    NotificarWindows("Atualização DBApi", string.Format("{0} {1}, {2} {3}.", okList.Count, okList.Count == 1 ? "atualizado" : "atualizados", failList.Count, failList.Count == 1 ? "falha" : "falhas"), System.Windows.Forms.ToolTipIcon.Warning);
                                 }
 
                                 StringBuilder resumo = new StringBuilder();
@@ -2431,7 +2431,7 @@ namespace TOTVSHub
                                 StyledDialog.Info(
                                     this,
                                     failList.Count == 0 ? "dbapi Atualizado com Sucesso" : "Atualização dbapi Concluída com Avisos",
-                                    string.Format("{0} de {1} ambiente(s) atualizado(s) com sucesso.", okList.Count, selecionados.Count),
+                                    string.Format("{0} de {1} {2} com sucesso.", okList.Count, selecionados.Count, selecionados.Count == 1 ? "ambiente atualizado" : "ambientes atualizados"),
                                     resumo.ToString().TrimEnd());
                             }));
                         });

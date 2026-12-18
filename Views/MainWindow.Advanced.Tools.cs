@@ -984,7 +984,7 @@ namespace TOTVSHub
             DockPanel remHead = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             TextBlock lblSelectedCount = new TextBlock
             {
-                Text = "0 selecionada(s)",
+                Text = "0 selecionadas",
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
@@ -1079,7 +1079,7 @@ namespace TOTVSHub
             Action updateSelectedCounter = delegate
             {
                 int selCount = removableItems.Count(x => x.IsSelected);
-                lblSelectedCount.Text = string.Format("{0} selecionada(s) para remover", selCount);
+                lblSelectedCount.Text = string.Format("{0} {1} para remover", selCount, selCount == 1 ? "selecionada" : "selecionadas");
             };
 
             Action renderRemovableList = delegate

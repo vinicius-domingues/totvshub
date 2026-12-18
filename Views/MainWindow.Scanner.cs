@@ -1253,7 +1253,7 @@ namespace TOTVSHub
                         amb.ThreadErrorCount += newErrors;
                         NotificarWindows(
                             "THREAD ERROR Detectado",
-                            string.Format("O ambiente '{0}' registrou {1} novo(s) THREAD ERROR no console.log.", amb.NomeIni, newErrors),
+                            string.Format("O ambiente '{0}' registrou {1} {2} THREAD ERROR no console.log.", amb.NomeIni, newErrors, newErrors == 1 ? "novo" : "novos"),
                             System.Windows.Forms.ToolTipIcon.Error);
                     }
                 }
