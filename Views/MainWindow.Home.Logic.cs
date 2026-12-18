@@ -1534,7 +1534,89 @@ namespace TOTVSHub
                     return string.Format("http://localhost:{0}/?StartProg=UPDDISTR&P=UPDDISTR", port);
                 }
 
-        private void AbrirProtheusNoUpddistr(AmbienteInfo amb)
+        private bool InativarRestEWebServicesNoIni(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrWhiteSpace(amb.IniPath) || !File.Exists(amb.IniPath))
+                        return false;
+
+                    try
+                    {
+                        Encoding enc = Encoding.Default;
+                        string[] lines = File.ReadAllLines(amb.IniPath, enc);
+                        bool modified = false;
+                        string currentSec = "";
+
+                        for (int i = 0; i < lines.Length; i++)
+                        {
+                            string line = lines[i] ?? "";
+                            string tr = line.Trim();
+                            if (string.IsNullOrEmpty(tr) || tr.StartsWith(";") || tr.StartsWith("#"))
+                                continue;
+
+                            if (tr.StartsWith("[") && tr.EndsWith("]"))
+                            {
+                                currentSec = tr.Substring(1, tr.Length - 2).Trim();
+                                continue;
+                            }
+
+                            int eq = tr.IndexOf('=');
+                            if (eq <= 0) continue;
+
+                            string k = tr.Substring(0, eq).Trim();
+                            string v = tr.Substring(eq + 1).Trim();
+                            int semiIdx = v.IndexOf(';');
+                            string vClean = (semiIdx >= 0 ? v.Substring(0, semiIdx) : v).Trim();
+
+                            bool isRestOrWsSec =
+                                string.Equals(currentSec, "HTTPV11", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(currentSec, "HTTP", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(currentSec, "HTTPREST", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(currentSec, "WEBSERVICES", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(currentSec, "WS", StringComparison.OrdinalIgnoreCase);
+
+                            if (isRestOrWsSec &&
+                                string.Equals(k, "Enable", StringComparison.OrdinalIgnoreCase) &&
+                                (string.Equals(vClean, "1", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(vClean, "true", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                lines[i] = "Enable=0";
+                                modified = true;
+                            }
+                            else if (string.Equals(currentSec, "ONSTART", StringComparison.OrdinalIgnoreCase) &&
+                                     string.Equals(k, "jobs", StringComparison.OrdinalIgnoreCase) &&
+                                     !string.IsNullOrWhiteSpace(vClean))
+                            {
+                                lines[i] = ";" + tr;
+                                modified = true;
+                            }
+                        }
+
+                        if (modified)
+                        {
+                            SalvarSnapshotIni(amb);
+                            File.WriteAllLines(amb.IniPath, lines, enc);
+
+                            string[] disableSecs = new string[] { "HTTPV11", "HTTP", "HTTPREST", "WEBSERVICES", "WS" };
+                            foreach (string sName in disableSecs)
+                            {
+                                Dictionary<string, string> secDict;
+                                if (amb.IniSectionsMap != null && amb.IniSectionsMap.TryGetValue(sName, out secDict))
+                                {
+                                    if (secDict.ContainsKey("Enable"))
+                                        secDict["Enable"] = "0";
+                                }
+                            }
+                        }
+
+                        return modified;
+                    }
+                    catch
+                    {
+                        return false;
+                    }
+                }
+
+        private void AbrirProtheusNoUpddistr(AmbienteInfo amb, bool restartIfActive)
                 {
                     if (amb == null) return;
                     string modoUsado;
@@ -1548,13 +1630,58 @@ namespace TOTVSHub
                         return;
                     }
 
-                    if (amb.State == EnvRunState.Initializing)
+                    int delay = _browserDelaySeconds;
+                    if (amb.State == EnvRunState.Active && restartIfActive)
                     {
-                        AbrirUrlNoNavegador(upddistrUrl, _browserDelaySeconds);
+                        // Reinicia o AppServer para aplicar a inativacao de REST/WebServices antes de abrir o UPDDISTR
+                        bool wasService = amb.RunningAsService && !string.IsNullOrEmpty(amb.ServiceName);
+                        bool fetchUser = _showProcessUser;
+                        amb.State = EnvRunState.Initializing;
+                        AtualizarResumoEVisualCards();
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            try
+                            {
+                                PararPorPidOuServico(amb);
+                                Thread.Sleep(700);
+                                string rErr;
+                                if (wasService) IniciarComoServicoSync(amb, out rErr);
+                                else IniciarComoConsoleSync(amb, out rErr);
+                                Thread.Sleep(1000);
+                                int waitedMs = 0;
+                                while (waitedMs < 12000)
+                                {
+                                    SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser, true);
+                                    if (amb.State == EnvRunState.Active) break;
+                                    amb.State = EnvRunState.Initializing;
+                                    Thread.Sleep(500);
+                                    waitedMs += 500;
+                                }
+                                if (amb.State == EnvRunState.Initializing)
+                                    amb.State = EnvRunState.Stopped;
+                            }
+                            catch
+                            {
+                                if (amb.State == EnvRunState.Initializing)
+                                    amb.State = EnvRunState.Stopped;
+                            }
+                            finally
+                            {
+                                Dispatcher.BeginInvoke(new Action(delegate
+                                {
+                                    AtualizarResumoEVisualCards();
+                                    if (amb.State == EnvRunState.Active)
+                                        AbrirUrlNoNavegador(upddistrUrl, delay);
+                                }));
+                            }
+                        });
+                    }
+                    else if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(upddistrUrl, delay);
                     }
                     else if (amb.State != EnvRunState.Active)
                     {
-                        int delay = _browserDelaySeconds;
                         IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(upddistrUrl, delay); });
                     }
                     else
@@ -1638,8 +1765,8 @@ namespace TOTVSHub
                     chkContent.Children.Add(new TextBlock
                     {
                         Text = !string.IsNullOrEmpty(urlPreview)
-                            ? string.Format("Ao concluir, inicia o AppServer (se parado) e abre via {0} no programa inicial UPDDISTR.", modoPreview)
-                            : "Ao concluir, inicia o AppServer (se parado) e abre o Protheus no programa inicial UPDDISTR.",
+                            ? string.Format("Ao concluir, também inativa WebServices e REST no appserver.ini para não dar erro (backup salvo), inicia/reinicia o AppServer e abre via {0} no programa inicial UPDDISTR.", modoPreview)
+                            : "Ao concluir, também inativa WebServices e REST no appserver.ini para não dar erro (backup salvo), inicia/reinicia o AppServer e abre o Protheus no programa inicial UPDDISTR.",
                         Foreground = UiTheme.TextMuted,
                         FontSize = 11,
                         TextWrapping = TextWrapping.Wrap,
@@ -1766,10 +1893,18 @@ namespace TOTVSHub
                                 NotificarWindows("Dicionário Atualizado",
                                     string.Format("{0}: {1} {2} de bra para systemload.", amb.NomeIni, copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"));
 
+                                bool iniInativouRestWs = false;
                                 if (openUpddistr)
                                 {
-                                    AbrirProtheusNoUpddistr(amb);
+                                    iniInativouRestWs = InativarRestEWebServicesNoIni(amb);
+                                    AbrirProtheusNoUpddistr(amb, iniInativouRestWs);
                                 }
+
+                                string extraMsg = openUpddistr
+                                    ? (iniInativouRestWs
+                                        ? "REST/WebServices foram inativados no appserver.ini (backup salvo no histórico do .ini), o AppServer está sendo iniciado/reiniciado e o Protheus será aberto automaticamente no UPDDISTR."
+                                        : "O AppServer está sendo iniciado (se parado) e o Protheus será aberto automaticamente no programa inicial UPDDISTR.")
+                                    : "Agora você já pode executar o UPDDISTR no ambiente.";
 
                                 StyledDialog.Info(this,
                                     "Dicionário Atualizado com Sucesso",
@@ -1777,9 +1912,7 @@ namespace TOTVSHub
                                     string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\n{2}",
                                         braDir,
                                         systemLoadDir,
-                                        openUpddistr
-                                            ? "O AppServer está sendo iniciado (se parado) e o Protheus será aberto automaticamente no programa inicial UPDDISTR."
-                                            : "Agora você já pode executar o UPDDISTR no ambiente."));
+                                        extraMsg));
                             }
                         }));
                     });
