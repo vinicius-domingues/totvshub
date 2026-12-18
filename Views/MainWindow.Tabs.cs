@@ -240,6 +240,12 @@ namespace TOTVSHub
                     case HubActiveTab.TdsVsCode:
                         RenderizarConteudoTdsVsCode();
                         break;
+                    case HubActiveTab.Central:
+                        RenderizarCardsCentral();
+                        break;
+                    case HubActiveTab.Ferramentas:
+                        if (_isInSsmsSubView) RenderizarHistoricoSsms();
+                        break;
                 }
                 return;
             }
@@ -270,6 +276,12 @@ namespace TOTVSHub
                 case HubActiveTab.TdsVsCode:
                     ShowTdsVsCodeView();
                     break;
+                case HubActiveTab.Central:
+                    ShowCentralView();
+                    break;
+                case HubActiveTab.Ferramentas:
+                    ShowFerramentasView();
+                    break;
             }
         }
 
@@ -287,7 +299,7 @@ namespace TOTVSHub
             separator.Width = 1;
             separator.Height = 22;
             separator.Background = UiTheme.BorderSubtle;
-            separator.Margin = new Thickness(18, 0, 16, 0);
+            separator.Margin = new Thickness(12, 0, 10, 0);
             separator.VerticalAlignment = VerticalAlignment.Center;
             headerStack.Children.Add(separator);
 
@@ -311,6 +323,26 @@ namespace TOTVSHub
             tabContainer.Orientation = Orientation.Horizontal;
             tabContainer.VerticalAlignment = VerticalAlignment.Bottom;
             tabContainer.Margin = new Thickness(0, 0, 0, 0);
+
+            // Tab Central (esquerda)
+            UIElement tabCentral = CreateBrowserTabItem(
+                "Central",
+                CreateTabCentralIcon(activeTab == HubActiveTab.Central ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.Central,
+                null,
+                null,
+                delegate { SwitchToTab(HubActiveTab.Central); });
+            tabContainer.Children.Add(tabCentral);
+
+            // Tab Ferramentas (esquerda, ao lado de Central)
+            UIElement tabFerramentas = CreateBrowserTabItem(
+                "Ferramentas",
+                CreateTabToolsIcon(activeTab == HubActiveTab.Ferramentas ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.Ferramentas,
+                null,
+                null,
+                delegate { SwitchToTab(HubActiveTab.Ferramentas); });
+            tabContainer.Children.Add(tabFerramentas);
 
             // Tab 1 (esquerda de AppServer): Ambientes (pastas completas protheus + tec) - apenas nao ocultos
             int baseEnvCount = ContarAmbientesNaoOcultos();
@@ -419,7 +451,7 @@ namespace TOTVSHub
             outBadgeText = null;
             Border tabBorder = new Border();
             tabBorder.Height = 36;
-            tabBorder.Padding = new Thickness(14, 0, 14, 0);
+            tabBorder.Padding = new Thickness(10, 0, 10, 0);
             tabBorder.CornerRadius = new CornerRadius(8, 8, 0, 0);
             tabBorder.VerticalAlignment = VerticalAlignment.Bottom;
 
@@ -577,6 +609,38 @@ namespace TOTVSHub
             path.StrokeEndLineCap = PenLineCap.Round;
             canvas.Children.Add(path);
             return canvas;
+        }
+
+        private static UIElement CreateTabCentralIcon(Brush strokeOrFill, double size = 14)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size };
+            Canvas canvas = new Canvas { Width = 24, Height = 24 };
+            canvas.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M12,3 L12,15 M7.5,10.5 L12,15.5 L16.5,10.5 M4,17 L4,19 A2,2 0 0 0 6,21 L18,21 A2,2 0 0 0 20,19 L20,17"),
+                Stroke = strokeOrFill,
+                StrokeThickness = 2.0,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = canvas;
+            return vb;
+        }
+
+        private static UIElement CreateTabToolsIcon(Brush strokeOrFill, double size = 14)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size };
+            Canvas canvas = new Canvas { Width = 24, Height = 24 };
+            canvas.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M14.7,6.3 A1,1 0 0 0 14.7,7.7 L16.3,9.3 A1,1 0 0 0 17.7,9.3 L21.5,5.5 A6,6 0 0 1 13.6,13.4 L6.7,20.3 A2.12,2.12 0 0 1 3.7,17.3 L10.6,10.4 A6,6 0 0 1 18.5,2.5 Z"),
+                Stroke = strokeOrFill,
+                StrokeThickness = 1.9,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = canvas;
+            return vb;
         }
     }
 }

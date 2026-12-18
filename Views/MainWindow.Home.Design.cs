@@ -1962,7 +1962,7 @@ namespace TOTVSHub
         private string AbrirModalDownloadD1(AmbienteInfo amb)
                 {
                     Window dlg = new Window();
-                    dlg.Title = "Baixar D-1 - " + amb.NomeIni;
+                    dlg.Title = amb != null ? ("Baixar D-1 - " + amb.NomeIni) : "Baixar D-1 Oficial";
                     dlg.Width = 560;
                     dlg.Height = 420;
                     dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -1990,7 +1990,7 @@ namespace TOTVSHub
                     title.Foreground = UiTheme.TextPrimary;
                     tStack.Children.Add(title);
 
-                    string detectedVersion = DetectarVersaoDiagnosticsJson(amb);
+                    string detectedVersion = amb != null ? DetectarVersaoDiagnosticsJson(amb) : null;
 
                     TextBlock sub = new TextBlock();
                     if (!string.IsNullOrEmpty(detectedVersion))

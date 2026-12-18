@@ -186,9 +186,9 @@ namespace TOTVSHub
 
             Title = "TOTVSHub";
             Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
-            Width = 1120;
-            Height = 700;
-            MinWidth = 920;
+            Width = 1260;
+            Height = 720;
+            MinWidth = 1040;
             MinHeight = 540;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WindowStyle = WindowStyle.None;
