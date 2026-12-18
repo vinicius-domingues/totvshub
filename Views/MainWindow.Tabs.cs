@@ -30,6 +30,22 @@ namespace TOTVSHub
         private readonly System.Collections.Generic.Dictionary<HubActiveTab, Button> _cachedUpdateButtons =
             new System.Collections.Generic.Dictionary<HubActiveTab, Button>();
 
+        private Border _sidebarBaseEnvBadgeBorder;
+        private TextBlock _sidebarBaseEnvBadgeText;
+        private Border _sidebarAppServerBadgeBorder;
+        private TextBlock _sidebarAppServerBadgeText;
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Border> _sidebarItemBorders =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Border> _sidebarItemIndicators =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _sidebarItemLabels =
+            new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, ContentControl> _sidebarItemIconHosts =
+            new System.Collections.Generic.Dictionary<HubActiveTab, ContentControl>();
+        private Border _sidebarSettingsItemBorder;
+        private Border _sidebarSettingsIndicator;
+        private TextBlock _sidebarSettingsLabel;
+
         public HubActiveTab CurrentTab
         {
             get { return _currentTab; }
@@ -46,6 +62,14 @@ namespace TOTVSHub
             SincronizarAlertBadgesEmCache();
             SincronizarContadoresAbasEmCache();
             SincronizarBotaoAtualizacaoEmCache();
+            _isInSettingsView = false;
+            if (_useSidebarNav && !_needsOnboarding)
+            {
+                if (_leftSidebarHost != null && _leftSidebarHost.Visibility != Visibility.Visible)
+                    ReconstruirSidebarNav();
+                else
+                    AtualizarSelecaoSidebar();
+            }
         }
 
         private void InvalidarCacheAbas()
@@ -168,6 +192,16 @@ namespace TOTVSHub
                 if (kv.Value != null)
                     kv.Value.Text = appCount.ToString();
             }
+
+            if (_sidebarBaseEnvBadgeBorder != null)
+                _sidebarBaseEnvBadgeBorder.Visibility = (!_sidebarCollapsed && baseCount > 0) ? Visibility.Visible : Visibility.Collapsed;
+            if (_sidebarBaseEnvBadgeText != null)
+                _sidebarBaseEnvBadgeText.Text = baseCount.ToString();
+
+            if (_sidebarAppServerBadgeBorder != null)
+                _sidebarAppServerBadgeBorder.Visibility = (!_sidebarCollapsed && appCount > 0) ? Visibility.Visible : Visibility.Collapsed;
+            if (_sidebarAppServerBadgeText != null)
+                _sidebarAppServerBadgeText.Text = appCount.ToString();
         }
 
         private void SincronizarAlertBadgesEmCache()
@@ -195,9 +229,17 @@ namespace TOTVSHub
                 PararTimerTransacoesSsms();
             }
 
+            _isInSettingsView = false;
             _currentTab = tab;
             _lastTabSwitchTime = DateTime.UtcNow;
             ++_tabSwitchToken;
+            if (_useSidebarNav && !_needsOnboarding)
+            {
+                if (_leftSidebarHost != null && _leftSidebarHost.Visibility != Visibility.Visible)
+                    ReconstruirSidebarNav();
+                else
+                    AtualizarSelecaoSidebar();
+            }
 
             UIElement cachedView;
             if (_cachedTabViews.TryGetValue(tab, out cachedView) && cachedView != null)
@@ -297,8 +339,575 @@ namespace TOTVSHub
             }
         }
 
+        private string ObterTituloAba(HubActiveTab tab)
+        {
+            switch (tab)
+            {
+                case HubActiveTab.HomeOverview: return "Monitoramento";
+                case HubActiveTab.Central: return "Central de Downloads";
+                case HubActiveTab.Ferramentas: return "Ferramentas";
+                case HubActiveTab.BasesAmbientes: return "Ambientes";
+                case HubActiveTab.Ambientes: return "AppServer";
+                case HubActiveTab.DbAccess: return "DBAccess";
+                case HubActiveTab.SmartView: return "SmartView";
+                case HubActiveTab.License: return "License";
+                case HubActiveTab.TdsVsCode: return "TDS VSCode";
+                default: return "TOTVSHub";
+            }
+        }
+
+        private UIElement CriarIconeAba(HubActiveTab tab, Brush brush, double size)
+        {
+            switch (tab)
+            {
+                case HubActiveTab.HomeOverview: return CreateTabHomePulseIcon(brush, size);
+                case HubActiveTab.Central: return CreateTabCentralIcon(brush, size);
+                case HubActiveTab.Ferramentas: return CreateTabToolsIcon(brush, size);
+                case HubActiveTab.BasesAmbientes: return CreateTabLayersIcon(brush, size);
+                case HubActiveTab.Ambientes: return CreateTabGridIcon(brush, size);
+                case HubActiveTab.DbAccess: return CreateTabDatabaseIcon(brush, size);
+                case HubActiveTab.SmartView: return CreateTabChartIcon(brush, size);
+                case HubActiveTab.License: return UiTheme.CreateKeyIcon(brush, size);
+                case HubActiveTab.TdsVsCode: return UiTheme.CreateVsCodeServerIcon(brush, size);
+                default: return CreateTabGridIcon(brush, size);
+            }
+        }
+
+        private static UIElement CreateTabHomePulseIcon(Brush strokeBrush, double size = 14)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            cv.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M3,12 L7,12 L10,5 L14,19 L17,12 L21,12"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.0,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = cv;
+            return vb;
+        }
+
+        private static UIElement CreateSidebarCollapseIcon(Brush strokeBrush, bool collapsed, double size = 14)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            cv.Children.Add(new Path
+            {
+                Data = Geometry.Parse(collapsed
+                    ? "M9,6 L15,12 L9,18 M4,5 L4,19"
+                    : "M15,6 L9,12 L15,18 M20,5 L20,19"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.0,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = cv;
+            return vb;
+        }
+
+        private void ReconstruirSidebarNav()
+        {
+            if (_leftSidebarHost == null) return;
+
+            if (!_useSidebarNav || _needsOnboarding)
+            {
+                _leftSidebarHost.Content = null;
+                _leftSidebarHost.Visibility = Visibility.Collapsed;
+                _sidebarItemBorders.Clear();
+                _sidebarItemIndicators.Clear();
+                _sidebarItemLabels.Clear();
+                _sidebarItemIconHosts.Clear();
+                _sidebarBaseEnvBadgeBorder = null;
+                _sidebarBaseEnvBadgeText = null;
+                _sidebarAppServerBadgeBorder = null;
+                _sidebarAppServerBadgeText = null;
+                _sidebarSettingsItemBorder = null;
+                _sidebarSettingsIndicator = null;
+                _sidebarSettingsLabel = null;
+                AgendarAtualizacaoLayoutResponsivo();
+                return;
+            }
+
+            _leftSidebarHost.Content = BuildAngularLeftSidebar();
+            _leftSidebarHost.Visibility = Visibility.Visible;
+            AtualizarSelecaoSidebar();
+            SincronizarContadoresAbasEmCache();
+            AgendarAtualizacaoLayoutResponsivo();
+        }
+
+        private void AtualizarSelecaoSidebar()
+        {
+            if (!_useSidebarNav || _sidebarItemBorders.Count == 0) return;
+
+            Brush activeBg = UiTheme.BrushFromHex(UiTheme.IsDark ? "#132035" : "#E0F2FE");
+            Brush activeBorder = UiTheme.BrushFromHex(UiTheme.IsDark ? "#1E3A5F" : "#BAE6FD");
+
+            foreach (var kv in _sidebarItemBorders)
+            {
+                HubActiveTab tab = kv.Key;
+                bool isActive = (!_isInSettingsView && _currentTab == tab);
+                Border b = kv.Value;
+                if (b != null)
+                {
+                    b.Background = isActive ? activeBg : Brushes.Transparent;
+                    b.BorderBrush = isActive ? activeBorder : Brushes.Transparent;
+                }
+
+                Border ind;
+                if (_sidebarItemIndicators.TryGetValue(tab, out ind) && ind != null)
+                    ind.Background = isActive ? UiTheme.AccentLightBlue : Brushes.Transparent;
+
+                TextBlock lbl;
+                if (_sidebarItemLabels.TryGetValue(tab, out lbl) && lbl != null)
+                {
+                    lbl.Foreground = isActive ? UiTheme.TextPrimary : UiTheme.TextSecondary;
+                    lbl.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
+                }
+
+                ContentControl iconHost;
+                if (_sidebarItemIconHosts.TryGetValue(tab, out iconHost) && iconHost != null)
+                    iconHost.Content = CriarIconeAba(tab, isActive ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 15);
+            }
+
+            if (_sidebarSettingsItemBorder != null)
+            {
+                _sidebarSettingsItemBorder.Background = _isInSettingsView ? activeBg : Brushes.Transparent;
+                _sidebarSettingsItemBorder.BorderBrush = _isInSettingsView ? activeBorder : Brushes.Transparent;
+            }
+            if (_sidebarSettingsIndicator != null)
+                _sidebarSettingsIndicator.Background = _isInSettingsView ? UiTheme.AccentLightBlue : Brushes.Transparent;
+            if (_sidebarSettingsLabel != null)
+            {
+                _sidebarSettingsLabel.Foreground = _isInSettingsView ? UiTheme.TextPrimary : UiTheme.TextSecondary;
+                _sidebarSettingsLabel.FontWeight = _isInSettingsView ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+        }
+
+        private Border BuildAngularLeftSidebar()
+        {
+            _sidebarItemBorders.Clear();
+            _sidebarItemIndicators.Clear();
+            _sidebarItemLabels.Clear();
+            _sidebarItemIconHosts.Clear();
+            _sidebarBaseEnvBadgeBorder = null;
+            _sidebarBaseEnvBadgeText = null;
+            _sidebarAppServerBadgeBorder = null;
+            _sidebarAppServerBadgeText = null;
+
+            double sidebarWidth = _sidebarCollapsed ? 62 : 216;
+
+            Border sidebar = new Border();
+            sidebar.Width = sidebarWidth;
+            sidebar.Background = UiTheme.BgHeader;
+            sidebar.BorderBrush = UiTheme.BorderSubtle;
+            sidebar.BorderThickness = new Thickness(0, 0, 1, 0);
+
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(52) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Header (Height 52 alinhado com topBar)
+            Border header = new Border();
+            header.BorderBrush = UiTheme.BorderSubtle;
+            header.BorderThickness = new Thickness(0, 0, 0, 1);
+            header.Padding = _sidebarCollapsed ? new Thickness(6, 0, 6, 0) : new Thickness(14, 0, 10, 0);
+            header.Background = Brushes.Transparent;
+            header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs ev)
+            {
+                DependencyObject dep = ev.OriginalSource as DependencyObject;
+                while (dep != null && dep != header)
+                {
+                    if (dep is Button) return;
+                    FrameworkElement fe = dep as FrameworkElement;
+                    if (fe != null && fe.Tag != null && string.Equals(fe.Tag.ToString(), "BrandClick", StringComparison.OrdinalIgnoreCase))
+                        return;
+                    dep = VisualTreeHelper.GetParent(dep);
+                }
+                if (ev.ClickCount == 2)
+                {
+                    WindowState = (WindowState == WindowState.Maximized) ? WindowState.Normal : WindowState.Maximized;
+                    ev.Handled = true;
+                    return;
+                }
+                if (ev.ClickCount == 1)
+                {
+                    try { DragMove(); } catch { }
+                }
+            };
+
+            DockPanel headerDock = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+
+            Button btnCollapse = UiTheme.CreateFramelessIconButton(
+                CreateSidebarCollapseIcon(UiTheme.TextSecondary, _sidebarCollapsed, 14),
+                _sidebarCollapsed ? "Expandir menu lateral" : "Recolher menu lateral");
+            btnCollapse.Padding = new Thickness(5);
+            btnCollapse.VerticalAlignment = VerticalAlignment.Center;
+            btnCollapse.Click += delegate
+            {
+                _sidebarCollapsed = !_sidebarCollapsed;
+                ReconstruirSidebarNav();
+            };
+
+            if (_sidebarCollapsed)
+            {
+                StackPanel miniTop = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                UIElement miniLogo = TotvsLogo.CreateTotvsWhiteSvgLogo(_cachedSvgPath, 20);
+                FrameworkElement feMini = miniLogo as FrameworkElement;
+                if (feMini != null)
+                {
+                    feMini.Cursor = Cursors.Hand;
+                    feMini.ToolTip = "TOTVSHub — Monitoramento";
+                    feMini.Tag = "BrandClick";
+                    feMini.MouseLeftButtonUp += delegate { SwitchToTab(HubActiveTab.HomeOverview); };
+                }
+                miniTop.Children.Add(miniLogo);
+                btnCollapse.Margin = new Thickness(2, 0, 0, 0);
+                miniTop.Children.Add(btnCollapse);
+                headerDock.Children.Add(miniTop);
+            }
+            else
+            {
+                DockPanel.SetDock(btnCollapse, Dock.Right);
+                headerDock.Children.Add(btnCollapse);
+
+                StackPanel brand = CreateBrandTitleHeader();
+                brand.Tag = "BrandClick";
+                headerDock.Children.Add(brand);
+            }
+
+            header.Child = headerDock;
+            Grid.SetRow(header, 0);
+            root.Children.Add(header);
+
+            // Corpo scrollavel do menu lateral (estilo Angular / PO-UI)
+            ScrollViewer menuScroll = new ScrollViewer();
+            menuScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            menuScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            menuScroll.Padding = _sidebarCollapsed ? new Thickness(6, 10, 6, 10) : new Thickness(8, 10, 8, 10);
+
+            StackPanel menuStack = new StackPanel();
+
+            // Monitoramento (Home)
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.HomeOverview, "Monitoramento", false));
+
+            menuStack.Children.Add(CreateAngularSidebarSectionTitle("GERAL"));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.Central, "Central", false));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.Ferramentas, "Ferramentas", false));
+
+            menuStack.Children.Add(CreateAngularSidebarSectionTitle("PROTHEUS & INFRA"));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.BasesAmbientes, "Ambientes", true));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.Ambientes, "AppServer", true));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.DbAccess, "DBAccess", false));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.SmartView, "SmartView", false));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.License, "License", false));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.TdsVsCode, "TDS VSCode", false));
+
+            menuScroll.Content = menuStack;
+            Grid.SetRow(menuScroll, 1);
+            root.Children.Add(menuScroll);
+
+            // Rodape fixo (Configuracoes + Versao)
+            Border footer = new Border();
+            footer.BorderBrush = UiTheme.BorderSubtle;
+            footer.BorderThickness = new Thickness(0, 1, 0, 0);
+            footer.Padding = _sidebarCollapsed ? new Thickness(6, 8, 6, 8) : new Thickness(8, 8, 8, 8);
+
+            StackPanel footerStack = new StackPanel();
+            footerStack.Children.Add(CreateAngularSidebarSettingsButton());
+
+            if (!_sidebarCollapsed)
+            {
+                TextBlock verLbl = new TextBlock
+                {
+                    Text = "TOTVSHub  •  v" + UiTheme.AppVersion,
+                    Foreground = UiTheme.TextMuted,
+                    FontSize = 10,
+                    Margin = new Thickness(12, 6, 8, 2)
+                };
+                footerStack.Children.Add(verLbl);
+            }
+
+            footer.Child = footerStack;
+            Grid.SetRow(footer, 2);
+            root.Children.Add(footer);
+
+            sidebar.Child = root;
+            return sidebar;
+        }
+
+        private UIElement CreateAngularSidebarSectionTitle(string text)
+        {
+            if (_sidebarCollapsed)
+            {
+                return new Border
+                {
+                    Height = 1,
+                    Background = UiTheme.BorderSubtle,
+                    Margin = new Thickness(8, 8, 8, 8)
+                };
+            }
+
+            return new TextBlock
+            {
+                Text = text,
+                Foreground = UiTheme.TextMuted,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(12, 12, 8, 5)
+            };
+        }
+
+        private UIElement CreateAngularSidebarItem(HubActiveTab tab, string label, bool hasDynamicBadge)
+        {
+            HubActiveTab capturedTab = tab;
+            bool isActive = (!_isInSettingsView && _currentTab == capturedTab);
+
+            Border itemBorder = new Border();
+            itemBorder.Height = 36;
+            itemBorder.CornerRadius = new CornerRadius(8);
+            itemBorder.BorderThickness = new Thickness(1);
+            itemBorder.Margin = new Thickness(0, 1, 0, 2);
+            itemBorder.Padding = _sidebarCollapsed ? new Thickness(0) : new Thickness(4, 0, 10, 0);
+            itemBorder.Cursor = Cursors.Hand;
+            itemBorder.ToolTip = _sidebarCollapsed ? label : null;
+
+            DockPanel dock = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+
+            // Barra vertical de destaque Angular a esquerda
+            Border indicator = new Border();
+            indicator.Width = 3;
+            indicator.Height = 18;
+            indicator.CornerRadius = new CornerRadius(1.5);
+            indicator.Margin = _sidebarCollapsed ? new Thickness(2, 0, 0, 0) : new Thickness(2, 0, 8, 0);
+            indicator.VerticalAlignment = VerticalAlignment.Center;
+            indicator.Background = isActive ? UiTheme.AccentLightBlue : Brushes.Transparent;
+            DockPanel.SetDock(indicator, Dock.Left);
+            dock.Children.Add(indicator);
+
+            if (hasDynamicBadge && !_sidebarCollapsed)
+            {
+                Border badge = new Border();
+                badge.Background = UiTheme.TagBg;
+                badge.CornerRadius = new CornerRadius(8);
+                badge.Padding = new Thickness(6, 1, 6, 1);
+                badge.VerticalAlignment = VerticalAlignment.Center;
+                badge.Margin = new Thickness(6, 0, 0, 0);
+
+                TextBlock badgeTxt = new TextBlock();
+                badgeTxt.FontSize = 10;
+                badgeTxt.FontWeight = FontWeights.Bold;
+                badgeTxt.Foreground = UiTheme.AccentLightBlue;
+                badge.Child = badgeTxt;
+                DockPanel.SetDock(badge, Dock.Right);
+                dock.Children.Add(badge);
+
+                if (capturedTab == HubActiveTab.BasesAmbientes)
+                {
+                    _sidebarBaseEnvBadgeBorder = badge;
+                    _sidebarBaseEnvBadgeText = badgeTxt;
+                }
+                else if (capturedTab == HubActiveTab.Ambientes)
+                {
+                    _sidebarAppServerBadgeBorder = badge;
+                    _sidebarAppServerBadgeText = badgeTxt;
+                }
+            }
+
+            StackPanel leftContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = _sidebarCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left
+            };
+
+            ContentControl iconHost = new ContentControl
+            {
+                Width = 18,
+                Height = 18,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Content = CriarIconeAba(capturedTab, isActive ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 15)
+            };
+            if (!_sidebarCollapsed)
+                iconHost.Margin = new Thickness(0, 0, 10, 0);
+            leftContent.Children.Add(iconHost);
+
+            TextBlock lbl = null;
+            if (!_sidebarCollapsed)
+            {
+                lbl = new TextBlock
+                {
+                    Text = label,
+                    FontSize = 12.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                leftContent.Children.Add(lbl);
+            }
+
+            dock.Children.Add(leftContent);
+            itemBorder.Child = dock;
+
+            _sidebarItemBorders[capturedTab] = itemBorder;
+            _sidebarItemIndicators[capturedTab] = indicator;
+            if (lbl != null) _sidebarItemLabels[capturedTab] = lbl;
+            _sidebarItemIconHosts[capturedTab] = iconHost;
+
+            itemBorder.MouseEnter += delegate
+            {
+                if (_isInSettingsView || _currentTab != capturedTab)
+                {
+                    itemBorder.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#1E293B" : "#E2E8F0");
+                    if (lbl != null) lbl.Foreground = UiTheme.TextPrimary;
+                }
+            };
+            itemBorder.MouseLeave += delegate
+            {
+                if (_isInSettingsView || _currentTab != capturedTab)
+                {
+                    itemBorder.Background = Brushes.Transparent;
+                    if (lbl != null) lbl.Foreground = UiTheme.TextSecondary;
+                }
+            };
+
+            Button btn = new Button();
+            btn.Background = Brushes.Transparent;
+            btn.BorderThickness = new Thickness(0);
+            btn.Padding = new Thickness(0);
+            btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            tpl.VisualTree = new FrameworkElementFactory(typeof(ContentPresenter));
+            btn.Template = tpl;
+            btn.Content = itemBorder;
+            btn.Click += delegate { SwitchToTab(capturedTab); };
+            return btn;
+        }
+
+        private UIElement CreateAngularSidebarSettingsButton()
+        {
+            Border itemBorder = new Border();
+            itemBorder.Height = 36;
+            itemBorder.CornerRadius = new CornerRadius(8);
+            itemBorder.BorderThickness = new Thickness(1);
+            itemBorder.Padding = _sidebarCollapsed ? new Thickness(0) : new Thickness(4, 0, 10, 0);
+            itemBorder.Cursor = Cursors.Hand;
+            itemBorder.ToolTip = _sidebarCollapsed ? "Configurações" : null;
+
+            DockPanel dock = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+
+            Border indicator = new Border();
+            indicator.Width = 3;
+            indicator.Height = 18;
+            indicator.CornerRadius = new CornerRadius(1.5);
+            indicator.Margin = _sidebarCollapsed ? new Thickness(2, 0, 0, 0) : new Thickness(2, 0, 8, 0);
+            indicator.VerticalAlignment = VerticalAlignment.Center;
+            indicator.Background = _isInSettingsView ? UiTheme.AccentLightBlue : Brushes.Transparent;
+            DockPanel.SetDock(indicator, Dock.Left);
+            dock.Children.Add(indicator);
+
+            StackPanel inner = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = _sidebarCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left
+            };
+
+            UIElement gear = UiTheme.CreateServiceGearIcon(_isInSettingsView ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 15);
+            FrameworkElement feGear = gear as FrameworkElement;
+            if (feGear != null && !_sidebarCollapsed) feGear.Margin = new Thickness(0, 0, 10, 0);
+            inner.Children.Add(gear);
+
+            TextBlock lbl = null;
+            if (!_sidebarCollapsed)
+            {
+                lbl = new TextBlock
+                {
+                    Text = "Configurações",
+                    FontSize = 12.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = _isInSettingsView ? UiTheme.TextPrimary : UiTheme.TextSecondary
+                };
+                inner.Children.Add(lbl);
+            }
+
+            dock.Children.Add(inner);
+            itemBorder.Child = dock;
+
+            _sidebarSettingsItemBorder = itemBorder;
+            _sidebarSettingsIndicator = indicator;
+            _sidebarSettingsLabel = lbl;
+
+            itemBorder.MouseEnter += delegate
+            {
+                if (!_isInSettingsView)
+                {
+                    itemBorder.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#1E293B" : "#E2E8F0");
+                    if (lbl != null) lbl.Foreground = UiTheme.TextPrimary;
+                }
+            };
+            itemBorder.MouseLeave += delegate
+            {
+                if (!_isInSettingsView)
+                {
+                    itemBorder.Background = Brushes.Transparent;
+                    if (lbl != null) lbl.Foreground = UiTheme.TextSecondary;
+                }
+            };
+
+            Button btn = new Button();
+            btn.Background = Brushes.Transparent;
+            btn.BorderThickness = new Thickness(0);
+            btn.Padding = new Thickness(0);
+            btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            tpl.VisualTree = new FrameworkElementFactory(typeof(ContentPresenter));
+            btn.Template = tpl;
+            btn.Content = itemBorder;
+            btn.Click += delegate { ShowSettingsView(); };
+            return btn;
+        }
+
         public StackPanel CreateBrandHeaderWithTabs(HubActiveTab activeTab)
         {
+            if (_useSidebarNav)
+            {
+                StackPanel cleanHeader = new StackPanel();
+                cleanHeader.Tag = "NoTabs";
+                cleanHeader.Orientation = Orientation.Horizontal;
+                cleanHeader.VerticalAlignment = VerticalAlignment.Center;
+
+                UIElement tabIcon = CriarIconeAba(activeTab, UiTheme.AccentLightBlue, 16);
+                FrameworkElement feIcon = tabIcon as FrameworkElement;
+                if (feIcon != null)
+                {
+                    feIcon.Margin = new Thickness(0, 0, 9, 0);
+                    feIcon.VerticalAlignment = VerticalAlignment.Center;
+                }
+                cleanHeader.Children.Add(tabIcon);
+
+                TextBlock sectionTitle = new TextBlock();
+                sectionTitle.Text = ObterTituloAba(activeTab);
+                sectionTitle.Foreground = UiTheme.TextPrimary;
+                sectionTitle.FontSize = 15;
+                sectionTitle.FontWeight = FontWeights.Bold;
+                sectionTitle.VerticalAlignment = VerticalAlignment.Center;
+                cleanHeader.Children.Add(sectionTitle);
+
+                return cleanHeader;
+            }
+
             StackPanel headerStack = new StackPanel();
             headerStack.Tag = "BrandWithTabs";
             headerStack.Orientation = Orientation.Horizontal;

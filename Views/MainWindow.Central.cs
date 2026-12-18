@@ -624,7 +624,7 @@ namespace TOTVSHub
             searchBoxBorder.BorderThickness = new Thickness(1);
             searchBoxBorder.CornerRadius = new CornerRadius(8);
             searchBoxBorder.Height = 34;
-            searchBoxBorder.Width = 260;
+            searchBoxBorder.Width = 215;
             searchBoxBorder.Padding = new Thickness(10, 0, 10, 0);
             searchBoxBorder.Margin = new Thickness(0, 0, 8, 0);
             searchBoxBorder.VerticalAlignment = VerticalAlignment.Center;

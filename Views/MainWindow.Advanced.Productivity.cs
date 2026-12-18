@@ -916,6 +916,7 @@ namespace TOTVSHub
                 profile["smartViewPath"] = _smartViewDetectedFolder ?? "";
                 profile["licensePath"] = _licenseLocalFolder ?? "";
                 profile["isDark"] = UiTheme.IsDark;
+                profile["useSidebarNav"] = _useSidebarNav;
                 profile["pollIntervalSeconds"] = _pollIntervalSeconds;
                 profile["scanBasesMinutes"] = _scanBasesMinutes;
                 profile["browserDelaySeconds"] = _browserDelaySeconds;
@@ -1057,6 +1058,12 @@ namespace TOTVSHub
                 {
                     _showIniComments = Convert.ToBoolean(profile["showIniComments"]);
                     File.WriteAllText(_showCommentsPrefPath, _showIniComments ? "1" : "0", Encoding.UTF8);
+                }
+                if (profile.ContainsKey("useSidebarNav"))
+                {
+                    _useSidebarNav = Convert.ToBoolean(profile["useSidebarNav"]);
+                    File.WriteAllText(_navModePrefPath, _useSidebarNav ? "sidebar" : "browser", Encoding.UTF8);
+                    ReconstruirSidebarNav();
                 }
                 if (profile.ContainsKey("windowsNotificationsEnabled"))
                 {

@@ -38,6 +38,8 @@ namespace TOTVSHub
             _showIniComments = false;
             _windowsNotificationsEnabled = false;
             _ignoreSameSubfolderConflicts = true;
+            _useSidebarNav = false;
+            _sidebarCollapsed = false;
             _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
             _conflictRules = ObterRegrasPadrao();
             _customLinks.Clear();
@@ -47,6 +49,7 @@ namespace TOTVSHub
             File.WriteAllText(_startupPrefPath, "1", Encoding.UTF8);
             AplicarRegistroWindowsStartup(true);
             File.WriteAllText(_themePrefPath, "dark", Encoding.UTF8);
+            File.WriteAllText(_navModePrefPath, "browser", Encoding.UTF8);
             File.WriteAllText(_ignoreOldPrefPath, "1", Encoding.UTF8);
             File.WriteAllText(_showUserPrefPath, "1", Encoding.UTF8);
             File.WriteAllText(_showCommentsPrefPath, "0", Encoding.UTF8);
@@ -59,6 +62,7 @@ namespace TOTVSHub
             UiTheme.ApplyTheme(true);
             Background = UiTheme.BgWindow;
             InvalidarCacheAbas();
+            ReconstruirSidebarNav();
 
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
             _basesRefreshTimer.Interval = TimeSpan.FromMinutes(_scanBasesMinutes);
@@ -82,6 +86,7 @@ namespace TOTVSHub
             string rawScanMin,
             string rawBrowserSec,
             bool tempDark,
+            bool tempUseSidebarNav,
             bool tempAutoStart,
             bool tempIgnoreOld,
             bool tempShowUser,
@@ -137,7 +142,9 @@ namespace TOTVSHub
             File.WriteAllText(_startupPrefPath, tempAutoStart ? "1" : "0", Encoding.UTF8);
             AplicarRegistroWindowsStartup(tempAutoStart);
 
+            _useSidebarNav = tempUseSidebarNav;
             File.WriteAllText(_themePrefPath, tempDark ? "dark" : "light", Encoding.UTF8);
+            File.WriteAllText(_navModePrefPath, _useSidebarNav ? "sidebar" : "browser", Encoding.UTF8);
             File.WriteAllText(_ignoreOldPrefPath, _ignoreOldFolders ? "1" : "0", Encoding.UTF8);
             File.WriteAllText(_showUserPrefPath, _showProcessUser ? "1" : "0", Encoding.UTF8);
             File.WriteAllText(_showCommentsPrefPath, _showIniComments ? "1" : "0", Encoding.UTF8);
@@ -149,6 +156,8 @@ namespace TOTVSHub
             UiTheme.ApplyTheme(tempDark);
             Background = UiTheme.BgWindow;
             InvalidarCacheAbas();
+            _isInSettingsView = false;
+            ReconstruirSidebarNav();
 
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
             _basesRefreshTimer.Interval = TimeSpan.FromMinutes(_scanBasesMinutes);
@@ -160,7 +169,7 @@ namespace TOTVSHub
             }
             else
             {
-                ShowDashboardView();
+                SwitchToTab(_currentTab);
                 if (oldIgnoreChanged || rootChanged)
                 {
                     CarregarAmbientesAsync(true);

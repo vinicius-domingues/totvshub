@@ -27,6 +27,9 @@ namespace TOTVSHub
         private bool _showIniComments = false; // Padrao desmarcado
         private bool _windowsNotificationsEnabled = false; // Padrao desativado
         private bool _ignoreSameSubfolderConflicts = true; // Desconsiderar duplicidade entre ambientes da mesma subpasta (padrao ativado)
+        private bool _useSidebarNav = false; // Padrao: abas no topo (navegador)
+        private bool _sidebarCollapsed = false;
+        private bool _isInSettingsView = false;
         private string _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
 
         private readonly string _appDataDir;
@@ -36,6 +39,7 @@ namespace TOTVSHub
         private readonly string _notesFilePath;
         private readonly string _startupPrefPath;
         private readonly string _themePrefPath;
+        private readonly string _navModePrefPath;
         private readonly string _timersPrefPath;
         private readonly string _ignoreOldPrefPath;
         private readonly string _showUserPrefPath;
@@ -99,6 +103,7 @@ namespace TOTVSHub
         private List<AlertaConflito> _alertasAtivos = new List<AlertaConflito>();
 
         private Border _mainShellBorder;
+        private ContentControl _leftSidebarHost;
         private ContentControl _pageHost;
         private ScrollViewer _cardsScrollViewer;
         private Panel _cardsContainer;
@@ -152,6 +157,7 @@ namespace TOTVSHub
             _notesFilePath = Path.Combine(_appDataDir, "notas.txt");
             _startupPrefPath = Path.Combine(_appDataDir, "startup.txt");
             _themePrefPath = Path.Combine(_appDataDir, "theme.txt");
+            _navModePrefPath = Path.Combine(_appDataDir, "nav_mode.txt");
             _timersPrefPath = Path.Combine(_appDataDir, "timers.txt");
             _ignoreOldPrefPath = Path.Combine(_appDataDir, "ignore_old.txt");
             _showUserPrefPath = Path.Combine(_appDataDir, "show_pid_user.txt");
@@ -315,7 +321,13 @@ namespace TOTVSHub
         {
             try
             {
-                int targetCols = (ActualWidth >= 1080) ? 2 : 1;
+                double sidebarW = (_useSidebarNav && !_needsOnboarding && _leftSidebarHost != null && _leftSidebarHost.Visibility == Visibility.Visible)
+                    ? (_sidebarCollapsed ? 62.0 : 216.0)
+                    : 0.0;
+                double contentWidth = (_pageHost != null && _pageHost.ActualWidth > 120)
+                    ? _pageHost.ActualWidth
+                    : Math.Max(400.0, ActualWidth - sidebarW);
+                int targetCols = (contentWidth >= 1020) ? 2 : 1;
 
                 System.Windows.Controls.Primitives.UniformGrid ambGrid = _cardsContainer as System.Windows.Controls.Primitives.UniformGrid;
                 if (ambGrid != null && ambGrid.Columns != targetCols)
@@ -515,6 +527,12 @@ namespace TOTVSHub
                 string themeVal = File.ReadAllText(_themePrefPath, Encoding.UTF8).Trim();
                 bool isDark = !string.Equals(themeVal, "light", StringComparison.OrdinalIgnoreCase);
                 UiTheme.ApplyTheme(isDark);
+            }
+
+            if (File.Exists(_navModePrefPath))
+            {
+                string navVal = File.ReadAllText(_navModePrefPath, Encoding.UTF8).Trim();
+                _useSidebarNav = string.Equals(navVal, "sidebar", StringComparison.OrdinalIgnoreCase);
             }
 
             if (File.Exists(_timersPrefPath))
@@ -837,9 +855,23 @@ namespace TOTVSHub
             mainShell.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(12);
             _mainShellBorder = mainShell;
 
+            Grid shellGrid = new Grid();
+            shellGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            shellGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            _leftSidebarHost = new ContentControl();
+            _leftSidebarHost.Visibility = Visibility.Collapsed;
+            Grid.SetColumn(_leftSidebarHost, 0);
+            shellGrid.Children.Add(_leftSidebarHost);
+
             _pageHost = new ContentControl();
-            mainShell.Child = _pageHost;
+            Grid.SetColumn(_pageHost, 1);
+            shellGrid.Children.Add(_pageHost);
+
+            mainShell.Child = shellGrid;
             Content = mainShell;
+
+            ReconstruirSidebarNav();
 
             if (_needsOnboarding)
             {
@@ -1065,7 +1097,7 @@ namespace TOTVSHub
             }
 
             StackPanel sp = leftContent as StackPanel;
-            if (sp != null && !HasBrowserTabs(sp))
+            if (!_useSidebarNav && sp != null && !HasBrowserTabs(sp))
             {
                 // Limita largura de pilulas de caminho (ex: no IniEditor) para acomodar as abas
                 foreach (UIElement child in sp.Children)

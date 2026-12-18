@@ -14,8 +14,11 @@ namespace TOTVSHub
         private void ShowSettingsView()
         {
             _isInDashboardView = false;
+            _isInSettingsView = true;
+            AtualizarSelecaoSidebar();
 
             bool tempDark = UiTheme.IsDark;
+            bool tempUseSidebarNav = _useSidebarNav;
             bool tempAutoStart = IsStartupEnabled();
             bool tempIgnoreOld = _ignoreOldFolders;
             bool tempShowUser = _showProcessUser;
@@ -44,16 +47,19 @@ namespace TOTVSHub
             topLeft.Orientation = Orientation.Horizontal;
             topLeft.VerticalAlignment = VerticalAlignment.Center;
 
-            StackPanel brand = CreateBrandTitleHeader();
-            topLeft.Children.Add(brand);
+            if (!_useSidebarNav)
+            {
+                StackPanel brand = CreateBrandTitleHeader();
+                topLeft.Children.Add(brand);
 
-            Border separator = new Border();
-            separator.Width = 1;
-            separator.Height = 22;
-            separator.Background = UiTheme.BorderSubtle;
-            separator.Margin = new Thickness(18, 0, 16, 0);
-            separator.VerticalAlignment = VerticalAlignment.Center;
-            topLeft.Children.Add(separator);
+                Border separator = new Border();
+                separator.Width = 1;
+                separator.Height = 22;
+                separator.Background = UiTheme.BorderSubtle;
+                separator.Margin = new Thickness(18, 0, 16, 0);
+                separator.VerticalAlignment = VerticalAlignment.Center;
+                topLeft.Children.Add(separator);
+            }
 
             StackPanel settingsGroup = new StackPanel();
             settingsGroup.Orientation = Orientation.Horizontal;
@@ -114,6 +120,21 @@ namespace TOTVSHub
             themeRow.Children.Add(toggleTheme);
             themeRow.Children.Add(themeLabels);
             genStack.Children.Add(themeRow);
+
+            DockPanel navModeRow = new DockPanel();
+            navModeRow.Margin = new Thickness(0, 0, 0, 14);
+            UIElement toggleNavMode = UiTheme.CreateModernToggleSwitch(tempUseSidebarNav, "Menu lateral", "Navegador", delegate(bool val)
+            {
+                tempUseSidebarNav = val;
+            });
+            DockPanel.SetDock(toggleNavMode, Dock.Right);
+
+            StackPanel navModeLabels = new StackPanel();
+            navModeLabels.Children.Add(CreateSettingsTitle("Modo de Visualização das Abas"));
+            navModeLabels.Children.Add(CreateSettingsDesc("Alterne entre abas no topo (estilo navegador, padrão) e menu lateral fixo à esquerda (estilo Angular)"));
+            navModeRow.Children.Add(toggleNavMode);
+            navModeRow.Children.Add(navModeLabels);
+            genStack.Children.Add(navModeRow);
 
             DockPanel startRow = new DockPanel();
             startRow.Margin = new Thickness(0, 0, 0, 14);
@@ -877,6 +898,7 @@ namespace TOTVSHub
                     txtScanMin.Text,
                     txtBrowserSec.Text,
                     tempDark,
+                    tempUseSidebarNav,
                     tempAutoStart,
                     tempIgnoreOld,
                     tempShowUser,

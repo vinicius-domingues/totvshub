@@ -11,6 +11,7 @@ namespace TOTVSHub
         private void ShowOnboardingView()
         {
             _isInDashboardView = false;
+            if (_leftSidebarHost != null) _leftSidebarHost.Visibility = Visibility.Collapsed;
 
             Grid rootGrid = new Grid();
             RowDefinition rowTop = new RowDefinition(); rowTop.Height = GridLength.Auto;
