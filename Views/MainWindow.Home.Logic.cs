@@ -1486,6 +1486,203 @@ namespace TOTVSHub
                     return null;
                 }
 
+        private bool _abrirUpddistrAposDicionario = false;
+
+        private string ResolverUrlProtheusParaUpddistr(AmbienteInfo amb, out string modoUsado)
+                {
+                    modoUsado = "Protheus (webapp)";
+                    if (amb == null) return null;
+
+                    // Usa o botao de acessar Protheus mais recente usado; se nunca foi usado, usa o primeiro (Protheus webapp)
+                    string savedMode = null;
+                    if (!string.IsNullOrEmpty(amb.AppDir))
+                        _protheusModePrefs.TryGetValue(amb.AppDir, out savedMode);
+
+                    string port = null;
+                    if (string.Equals(savedMode, "tcp", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(amb.TcpPort))
+                    {
+                        port = amb.TcpPort.Trim();
+                        modoUsado = "Protheus (tcp)";
+                    }
+                    else if (string.Equals(savedMode, "webapp", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(amb.WebAppPort))
+                    {
+                        port = amb.WebAppPort.Trim();
+                        modoUsado = "Protheus (webapp)";
+                    }
+                    else
+                    {
+                        // Nunca foi usado: prioriza o primeiro botao do card (Protheus webapp), com fallback para TCP
+                        if (!string.IsNullOrWhiteSpace(amb.WebAppPort))
+                        {
+                            port = amb.WebAppPort.Trim();
+                            modoUsado = "Protheus (webapp)";
+                        }
+                        else if (!string.IsNullOrWhiteSpace(amb.TcpPort))
+                        {
+                            port = amb.TcpPort.Trim();
+                            modoUsado = "Protheus (tcp)";
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(port))
+                        return null;
+
+                    string envParam = !string.IsNullOrWhiteSpace(amb.NomeIni) ? Uri.EscapeDataString(amb.NomeIni.Trim()) : "";
+                    if (!string.IsNullOrEmpty(envParam))
+                        return string.Format("http://localhost:{0}/?StartProg=UPDDISTR&Env={1}&P=UPDDISTR&E={1}", port, envParam);
+
+                    return string.Format("http://localhost:{0}/?StartProg=UPDDISTR&P=UPDDISTR", port);
+                }
+
+        private void AbrirProtheusNoUpddistr(AmbienteInfo amb)
+                {
+                    if (amb == null) return;
+                    string modoUsado;
+                    string upddistrUrl = ResolverUrlProtheusParaUpddistr(amb, out modoUsado);
+                    if (string.IsNullOrEmpty(upddistrUrl))
+                    {
+                        StyledDialog.Info(this,
+                            "Porta Protheus não configurada",
+                            string.Format("O ambiente {0} não possui porta WebApp nem porta TCP configurada no appserver.ini.", amb.NomeIni),
+                            "Configure [WEBAPP] ou [TCP] para abrir o UPDDISTR automaticamente.");
+                        return;
+                    }
+
+                    if (amb.State == EnvRunState.Initializing)
+                    {
+                        AbrirUrlNoNavegador(upddistrUrl, _browserDelaySeconds);
+                    }
+                    else if (amb.State != EnvRunState.Active)
+                    {
+                        int delay = _browserDelaySeconds;
+                        IniciarAmbienteAsync(amb, delegate { AbrirUrlNoNavegador(upddistrUrl, delay); });
+                    }
+                    else
+                    {
+                        AbrirUrlNoNavegador(upddistrUrl, 0);
+                    }
+                }
+
+        private bool ConfirmarAtualizarDicionarioComFlag(AmbienteInfo amb, string systemLoadDir, out bool openUpddistr)
+                {
+                    openUpddistr = _abrirUpddistrAposDicionario;
+                    bool confirmed = false;
+
+                    string modoPreview;
+                    string urlPreview = ResolverUrlProtheusParaUpddistr(amb, out modoPreview);
+
+                    Window dlg = new Window();
+                    dlg.Title = "Atualizar Dicionário — Expedição Contínua";
+                    dlg.Owner = this;
+                    dlg.Width = 540;
+                    dlg.SizeToContent = SizeToContent.Height;
+                    dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+
+                    Border body = new Border { Background = UiTheme.BgWindow, Padding = new Thickness(20) };
+                    StackPanel stack = new StackPanel();
+
+                    stack.Children.Add(new TextBlock
+                    {
+                        Text = string.Format("Selecione a pasta da Expedição Contínua para atualizar o dicionário de {0}.", amb.NomeIni),
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 13.5,
+                        FontWeight = FontWeights.Bold,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+
+                    Border infoBox = new Border
+                    {
+                        Background = UiTheme.BgCard,
+                        BorderBrush = UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 12, 0, 12)
+                    };
+                    infoBox.Child = new TextBlock
+                    {
+                        Text = string.Format("• O TOTVSHub localizará automaticamente a pasta \"bra\" dentro da pasta selecionada.\n• Todo o conteúdo de \"bra\" será copiado (sobrescrevendo arquivos existentes) para:\n  {0}", systemLoadDir),
+                        Foreground = UiTheme.TextSecondary,
+                        FontSize = 11.5,
+                        TextWrapping = TextWrapping.Wrap,
+                        LineHeight = 18
+                    };
+                    stack.Children.Add(infoBox);
+
+                    // Flag: Abrir Protheus UPDDISTR
+                    Border flagCard = new Border
+                    {
+                        Background = UiTheme.BgHeader,
+                        BorderBrush = UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 0, 0, 16)
+                    };
+                    CheckBox chkUpddistr = new CheckBox
+                    {
+                        IsChecked = _abrirUpddistrAposDicionario,
+                        Foreground = UiTheme.TextPrimary,
+                        VerticalContentAlignment = VerticalAlignment.Top,
+                        Cursor = Cursors.Hand
+                    };
+                    StackPanel chkContent = new StackPanel { Margin = new Thickness(4, -1, 0, 0) };
+                    chkContent.Children.Add(new TextBlock
+                    {
+                        Text = "Abrir Protheus UPDDISTR",
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 12.5,
+                        FontWeight = FontWeights.SemiBold
+                    });
+                    chkContent.Children.Add(new TextBlock
+                    {
+                        Text = !string.IsNullOrEmpty(urlPreview)
+                            ? string.Format("Ao concluir, inicia o AppServer (se parado) e abre via {0} no programa inicial UPDDISTR.", modoPreview)
+                            : "Ao concluir, inicia o AppServer (se parado) e abre o Protheus no programa inicial UPDDISTR.",
+                        Foreground = UiTheme.TextMuted,
+                        FontSize = 11,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 2, 0, 0)
+                    });
+                    chkUpddistr.Content = chkContent;
+                    flagCard.Child = chkUpddistr;
+                    stack.Children.Add(flagCard);
+
+                    StackPanel footer = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right
+                    };
+
+                    Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+                    btnCancel.Height = 32;
+                    btnCancel.Padding = new Thickness(14, 0, 14, 0);
+                    btnCancel.Margin = new Thickness(0, 0, 8, 0);
+                    btnCancel.Click += delegate { dlg.Close(); };
+
+                    Button btnProceed = UiTheme.CreateActionButton("Selecionar pasta", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                    btnProceed.Height = 32;
+                    btnProceed.Padding = new Thickness(16, 0, 16, 0);
+                    btnProceed.Click += delegate
+                    {
+                        _abrirUpddistrAposDicionario = (chkUpddistr.IsChecked == true);
+                        confirmed = true;
+                        dlg.Close();
+                    };
+
+                    footer.Children.Add(btnCancel);
+                    footer.Children.Add(btnProceed);
+                    stack.Children.Add(footer);
+
+                    body.Child = stack;
+                    dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, body);
+                    dlg.ShowDialog();
+
+                    openUpddistr = _abrirUpddistrAposDicionario;
+                    return confirmed;
+                }
+
         private void AtualizarDicionarioExpedicaoContinua(AmbienteInfo amb)
                 {
                     if (amb == null) return;
@@ -1500,11 +1697,9 @@ namespace TOTVSHub
                         return;
                     }
 
-                    bool confirm = StyledDialog.AskYesNo(this,
-                        "Atualizar Dicionário — Expedição Contínua",
-                        string.Format("Selecione a pasta da Expedição Contínua para atualizar o dicionário de {0}.", amb.NomeIni),
-                        string.Format("• O TOTVSHub localizará automaticamente a pasta \"bra\" dentro da pasta selecionada.\n• Todo o conteúdo de \"bra\" será copiado (sobrescrevendo arquivos existentes) para a pasta systemload deste AppServer:\n  {0}\n\nDeseja selecionar a pasta da Expedição Contínua agora?", systemLoadDir));
-                    if (!confirm) return;
+                    bool openUpddistr;
+                    if (!ConfirmarAtualizarDicionarioComFlag(amb, systemLoadDir, out openUpddistr))
+                        return;
 
                     IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
                     string initialDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -1570,10 +1765,21 @@ namespace TOTVSHub
                                 RegistrarUsoFuncionalidade("atualizou dicionário");
                                 NotificarWindows("Dicionário Atualizado",
                                     string.Format("{0}: {1} {2} de bra para systemload.", amb.NomeIni, copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"));
+
+                                if (openUpddistr)
+                                {
+                                    AbrirProtheusNoUpddistr(amb);
+                                }
+
                                 StyledDialog.Info(this,
                                     "Dicionário Atualizado com Sucesso",
                                     string.Format("{0} {1} ({2:0.0} MB) {3} na pasta systemload de {4}.", copiedCount, copiedCount == 1 ? "arquivo" : "arquivos", mb, copiedCount == 1 ? "foi atualizado" : "foram atualizados", amb.NomeIni),
-                                    string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\nAgora você já pode executar o UPDDISTR no ambiente.", braDir, systemLoadDir));
+                                    string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\n{2}",
+                                        braDir,
+                                        systemLoadDir,
+                                        openUpddistr
+                                            ? "O AppServer está sendo iniciado (se parado) e o Protheus será aberto automaticamente no programa inicial UPDDISTR."
+                                            : "Agora você já pode executar o UPDDISTR no ambiente."));
                             }
                         }));
                     });
