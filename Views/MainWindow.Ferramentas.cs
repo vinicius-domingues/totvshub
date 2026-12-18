@@ -868,71 +868,67 @@ namespace TOTVSHub
 
             toolsWrap.Children.Add(ssmsCard);
 
-            // Card 2: Visual Studio Code
-            if (!_hiddenBuiltInTools.Contains("tool_vscode"))
-            {
-                Border vsCodeCard = CriarCardFerramentaAtalho(
-                    "Visual Studio Code",
-                    "IDE • TDS-VSCode & ADVPL / TLPP",
-                    "Abra o Visual Studio Code diretamente pelo TOTVSHub para editar, compilar e depurar fontes Protheus.",
-                    "IDE",
-                    "#007ACC",
-                    UiTheme.IsDark ? "#0C1E33" : "#EFF6FF",
-                    "#007ACC",
-                    CriarIconeOficialVsCode(34),
-                    "Aplicativo local",
-                    "Abrir VS Code →",
-                    delegate { AbrirVsCodePorFerramentas(); },
-                    null,
-                    delegate
-                    {
-                        if (StyledDialog.AskYesNo(this, "Remover Atalho",
-                            "Deseja remover o card Visual Studio Code de Ferramentas?",
-                            "Você poderá recuperá-lo clicando em \"Restaurar padrão\" no topo da aba."))
-                        {
-                            _hiddenBuiltInTools.Add("tool_vscode");
-                            SalvarFerramentasCustomizadas();
-                            ShowFerramentasView();
-                        }
-                    },
-                    null);
-                toolsWrap.Children.Add(vsCodeCard);
-            }
+            // Card 2: Visual Studio Code (ferramenta nativa — nao removivel)
+            Border vsCodeCard = CriarCardFerramentaAtalho(
+                "Visual Studio Code",
+                "IDE • TDS-VSCode & ADVPL / TLPP",
+                "Abra o Visual Studio Code diretamente pelo TOTVSHub para editar, compilar e depurar fontes Protheus.",
+                "IDE",
+                "#007ACC",
+                UiTheme.IsDark ? "#0C1E33" : "#EFF6FF",
+                "#007ACC",
+                CriarIconeOficialVsCode(34),
+                "Aplicativo local",
+                "Abrir VS Code →",
+                delegate { AbrirVsCodePorFerramentas(); },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(vsCodeCard);
 
-            // Card 3: Azure DevOps (Protheus Padrão)
-            if (!_hiddenBuiltInTools.Contains("tool_azure"))
-            {
-                Border azureCard = CriarCardFerramentaAtalho(
-                    "Azure DevOps",
-                    "Protheus Padrão • Repositórios & Boards",
-                    "Acesse o portal Azure DevOps do Protheus Padrão (totvstfs.visualstudio.com/Protheus_Padrao) no navegador.",
-                    "Cloud / Git",
-                    "#0078D4",
-                    UiTheme.IsDark ? "#0A1E36" : "#E0F2FE",
-                    "#0078D4",
-                    CriarIconeOficialAzure(34),
-                    "totvstfs.visualstudio.com",
-                    "Abrir Azure →",
-                    delegate
-                    {
-                        RegistrarUsoFuncionalidade("abriu Azure DevOps por Ferramentas");
-                        AbrirNavegadorPadraoDoSistema("https://totvstfs.visualstudio.com/Protheus_Padrao/");
-                    },
-                    null,
-                    delegate
-                    {
-                        if (StyledDialog.AskYesNo(this, "Remover Atalho",
-                            "Deseja remover o card Azure DevOps de Ferramentas?",
-                            "Você poderá recuperá-lo clicando em \"Restaurar padrão\" no topo da aba."))
-                        {
-                            _hiddenBuiltInTools.Add("tool_azure");
-                            SalvarFerramentasCustomizadas();
-                            ShowFerramentasView();
-                        }
-                    },
-                    null);
-                toolsWrap.Children.Add(azureCard);
-            }
+            // Card 3: Azure DevOps (Protheus Padrao — ferramenta nativa — nao removivel)
+            Border azureCard = CriarCardFerramentaAtalho(
+                "Azure DevOps",
+                "Protheus Padrão • Repositórios & Boards",
+                "Acesse o portal Azure DevOps do Protheus Padrão (totvstfs.visualstudio.com/Protheus_Padrao) no navegador.",
+                "Cloud / Git",
+                "#0078D4",
+                UiTheme.IsDark ? "#0A1E36" : "#E0F2FE",
+                "#0078D4",
+                CriarIconeOficialAzure(34),
+                "totvstfs.visualstudio.com",
+                "Abrir Azure →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu Azure DevOps por Ferramentas");
+                    AbrirNavegadorPadraoDoSistema("https://totvstfs.visualstudio.com/Protheus_Padrao/");
+                },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(azureCard);
+
+            // Card 4: TOTVS ContentMaker (ferramenta nativa — nao removivel)
+            Border contentMakerCard = CriarCardFerramentaAtalho(
+                "TOTVS ContentMaker",
+                "Documentação • Conteúdo TOTVS",
+                "Acesse o TOTVS ContentMaker (contentmaker.totvs.io) diretamente no navegador.",
+                "TOTVS",
+                "#00C8EE",
+                UiTheme.IsDark ? "#07212E" : "#ECFEFF",
+                "#00C8EE",
+                CriarIconeTotvsContentMaker(36),
+                "contentmaker.totvs.io",
+                "Abrir ContentMaker →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu TOTVS ContentMaker por Ferramentas");
+                    AbrirNavegadorPadraoDoSistema("http://contentmaker.totvs.io/");
+                },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(contentMakerCard);
 
             // Cards personalizados adicionados pelo usuario (executaveis do Windows / links)
             foreach (CustomToolEntry ct in _customTools)
@@ -4661,7 +4657,7 @@ namespace TOTVSHub
             bool ok = StyledDialog.AskYesNo(this,
                 "Restaurar Ferramentas",
                 "Deseja restaurar a aba Ferramentas para o padrão original?",
-                "Todos os cards padrão (SSMS, Visual Studio Code e Azure DevOps) voltarão a ser exibidos e as ferramentas personalizadas serão removidas.");
+                "As ferramentas nativas (SSMS, Visual Studio Code, Azure DevOps e TOTVS ContentMaker) serão mantidas e todas as ferramentas personalizadas serão removidas.");
             if (!ok) return;
 
             try
@@ -5359,6 +5355,30 @@ namespace TOTVSHub
 
             vb.Child = cv;
             return vb;
+        }
+
+        // Icone oficial TOTVS ContentMaker (quadrado ciano arredondado com simbolo TOTVS preto)
+        private UIElement CriarIconeTotvsContentMaker(double size)
+        {
+            Border bg = new Border();
+            bg.Width = size;
+            bg.Height = size;
+            bg.CornerRadius = new CornerRadius(size * 0.26);
+            bg.Background = new LinearGradientBrush(
+                Color.FromRgb(12, 212, 245),
+                Color.FromRgb(0, 185, 224),
+                45);
+            bg.HorizontalAlignment = HorizontalAlignment.Center;
+            bg.VerticalAlignment = VerticalAlignment.Center;
+
+            UIElement totvsSym = TotvsLogo.CreateTotvsWhiteSvgLogo(_cachedSvgPath, size * 0.68);
+            System.Windows.Shapes.Path symPath = totvsSym as System.Windows.Shapes.Path;
+            if (symPath != null)
+            {
+                symPath.Fill = Brushes.Black;
+            }
+            bg.Child = totvsSym;
+            return bg;
         }
 
         private static UIElement CriarIconeOficialSsms(double size)
