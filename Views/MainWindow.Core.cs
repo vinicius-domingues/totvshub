@@ -116,6 +116,9 @@ namespace TOTVSHub
         private string _availableUpdateDownloadUrl = "";
         private string _availableUpdateChangelog = "";
         private string _availableUpdateSource = "";
+        private bool _startupUpdateCheckDispatched = false;
+        private bool _startupUpdatePopupShown = false;
+        private HubActiveTab _previousTabBeforeUpdateGuide = HubActiveTab.HomeOverview;
         private System.Windows.Shapes.Path _refreshIconPath;
 
         private Grid _loadingTrackGrid;
@@ -218,7 +221,14 @@ namespace TOTVSHub
             InicializarBandejaWindows();
             BuildShellAndDashboard();
             RegistrarUsoFuncionalidade("abriu TOTVSHub");
-            VerificarAtualizacaoComManifestoAsync(true);
+            ContentRendered += delegate
+            {
+                if (!_startupUpdateCheckDispatched)
+                {
+                    _startupUpdateCheckDispatched = true;
+                    VerificarAtualizacaoComManifestoAsync(true);
+                }
+            };
 
             _monitorTimer = new DispatcherTimer();
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
@@ -829,10 +839,7 @@ namespace TOTVSHub
                 : "Baixar nova versão no Google Drive";
             _topBarUpdateBtn.Click += delegate
             {
-                string target = !string.IsNullOrWhiteSpace(_availableUpdateDownloadUrl)
-                    ? _availableUpdateDownloadUrl
-                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
-                AbrirNavegadorPadraoDoSistema(target);
+                IniciarDownloadEGuiaAtualizacao(_availableUpdateVersion, _availableUpdateDownloadUrl);
             };
             topIcons.Children.Add(_topBarUpdateBtn);
 

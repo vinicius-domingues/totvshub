@@ -1455,8 +1455,9 @@ namespace TOTVSHub
                         NotificarWindows("Nova Versão Disponível",
                             string.Format("TOTVSHub v{0} disponível (atual: v{1}).", cleanLatest, UiTheme.AppVersion));
 
-                        if (!silencioso)
+                        if (!silencioso || !_startupUpdatePopupShown)
                         {
+                            _startupUpdatePopupShown = true;
                             ExibirModalAtualizacaoDisponivel(cleanLatest, finalDriveUrl, expectedSha256, changelog, sourceLabel);
                         }
                     }
@@ -1484,10 +1485,17 @@ namespace TOTVSHub
         {
             Window dlg = new Window();
             dlg.Title = "Nova Versão Disponível";
-            dlg.Owner = this;
+            if (IsVisible)
+            {
+                dlg.Owner = this;
+                dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
             dlg.Width = 580;
             dlg.Height = 440;
-            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
 
             Border shell = new Border();
@@ -1574,14 +1582,13 @@ namespace TOTVSHub
             btnClose.Margin = new Thickness(0, 0, 8, 0);
             btnClose.Click += delegate { dlg.Close(); };
 
+            bool openGuideAfterClose = false;
             Button btnDownload = UiTheme.CreateActionButton("⬇ Baixar Nova Versão", "#059669", "#10B981");
-            btnDownload.ToolTip = "Abrir pasta do Google Drive para baixar a nova versão";
+            btnDownload.ToolTip = "Abrir pasta do Google Drive e ver o passo a passo de atualização";
             btnDownload.Click += delegate
             {
-                string target = !string.IsNullOrWhiteSpace(downloadUrl)
-                    ? downloadUrl
-                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
-                AbrirNavegadorPadraoDoSistema(target);
+                openGuideAfterClose = true;
+                dlg.Close();
             };
 
             rightBtns.Children.Add(btnClose);
@@ -1595,6 +1602,366 @@ namespace TOTVSHub
             shell.Child = root;
             dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
             dlg.ShowDialog();
+
+            if (openGuideAfterClose)
+            {
+                IniciarDownloadEGuiaAtualizacao(latestVersion, downloadUrl);
+            }
+        }
+
+        private void IniciarDownloadEGuiaAtualizacao(string newVersion, string downloadUrl)
+        {
+            string target = !string.IsNullOrWhiteSpace(downloadUrl)
+                ? downloadUrl.Trim()
+                : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl.Trim() : UiTheme.DefaultUpdateDriveUrl);
+
+            AbrirNavegadorPadraoDoSistema(target);
+            MostrarTelaGuiaAtualizacao(newVersion, target);
+        }
+
+        private void MostrarTelaGuiaAtualizacao(string newVersion, string downloadUrl)
+        {
+            PararOverviewTimer();
+            PararTimerLogs();
+            _isInDashboardView = false;
+            _previousTabBeforeUpdateGuide = _currentTab;
+
+            string cleanNewVer = string.IsNullOrWhiteSpace(newVersion)
+                ? (!string.IsNullOrWhiteSpace(_availableUpdateVersion) ? _availableUpdateVersion : "Nova versão")
+                : newVersion.Trim().TrimStart('v', 'V');
+
+            Grid rootGrid = new Grid();
+            rootGrid.Background = UiTheme.BgWindow;
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel titleLeft = CreateBrandHeaderWithTabs(_currentTab);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
+            Grid.SetRow(topBar, 0);
+            rootGrid.Children.Add(topBar);
+
+            // Breadcrumb bar
+            Border breadcrumbBar = new Border();
+            breadcrumbBar.Background = UiTheme.BgHeader;
+            breadcrumbBar.BorderBrush = UiTheme.BorderSubtle;
+            breadcrumbBar.BorderThickness = new Thickness(0, 0, 0, 1);
+            breadcrumbBar.Padding = new Thickness(20, 10, 20, 10);
+
+            DockPanel headDock = new DockPanel();
+
+            Button btnBack = UiTheme.CreateActionButton("← Voltar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnBack.Height = 28;
+            btnBack.Padding = new Thickness(12, 0, 12, 0);
+            btnBack.Margin = new Thickness(0, 0, 14, 0);
+            btnBack.FontSize = 11.5;
+            btnBack.FontWeight = FontWeights.SemiBold;
+            btnBack.Click += delegate { SwitchToTab(_previousTabBeforeUpdateGuide); };
+            DockPanel.SetDock(btnBack, Dock.Left);
+            headDock.Children.Add(btnBack);
+
+            Border verPill = new Border();
+            verPill.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#064E3B" : "#D1FAE5");
+            verPill.BorderBrush = UiTheme.AccentGreen;
+            verPill.BorderThickness = new Thickness(1);
+            verPill.CornerRadius = new CornerRadius(12);
+            verPill.Padding = new Thickness(10, 4, 10, 4);
+            verPill.VerticalAlignment = VerticalAlignment.Center;
+            verPill.Child = new TextBlock
+            {
+                Text = string.Format("v{0}  →  v{1}", UiTheme.AppVersion, cleanNewVer),
+                Foreground = UiTheme.IsDark ? UiTheme.BrushFromHex("#6EE7B7") : UiTheme.BrushFromHex("#047857"),
+                FontSize = 11.5,
+                FontWeight = FontWeights.Bold
+            };
+            DockPanel.SetDock(verPill, Dock.Right);
+            headDock.Children.Add(verPill);
+
+            TextBlock headTitle = new TextBlock();
+            headTitle.Text = "Como Atualizar o TOTVSHub";
+            headTitle.Foreground = UiTheme.TextPrimary;
+            headTitle.FontSize = 15;
+            headTitle.FontWeight = FontWeights.Bold;
+            headTitle.VerticalAlignment = VerticalAlignment.Center;
+            headDock.Children.Add(headTitle);
+
+            breadcrumbBar.Child = headDock;
+            Grid.SetRow(breadcrumbBar, 1);
+            rootGrid.Children.Add(breadcrumbBar);
+
+            // Body scrollable
+            ScrollViewer scroll = new ScrollViewer();
+            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            scroll.Padding = new Thickness(28, 24, 28, 28);
+
+            StackPanel centerStack = new StackPanel();
+            centerStack.MaxWidth = 820;
+            centerStack.HorizontalAlignment = HorizontalAlignment.Center;
+
+            // Banner de introducao
+            Border hero = new Border();
+            hero.Background = UiTheme.BgCard;
+            hero.BorderBrush = UiTheme.AccentGreen;
+            hero.BorderThickness = new Thickness(1);
+            hero.CornerRadius = new CornerRadius(12);
+            hero.Padding = new Thickness(20, 16, 20, 16);
+            hero.Margin = new Thickness(0, 0, 0, 18);
+
+            StackPanel heroSp = new StackPanel();
+            heroSp.Children.Add(new TextBlock
+            {
+                Text = string.Format("Atualização para a versão v{0}", cleanNewVer),
+                Foreground = UiTheme.AccentGreen,
+                FontSize = 18,
+                FontWeight = FontWeights.Bold
+            });
+            heroSp.Children.Add(new TextBlock
+            {
+                Text = "A pasta do Google Drive foi aberta no seu navegador. Siga os 3 passos abaixo para atualizar o TOTVSHub com segurança:",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+            hero.Child = heroSp;
+            centerStack.Children.Add(hero);
+
+            // Passo 1 - Botao direito na bandeja encerrando o aplicativo
+            centerStack.Children.Add(CriarCardPassoAtualizacao(
+                1,
+                "Encerrar o aplicativo pela bandeja",
+                "Clique com o botão direito no ícone do TOTVSHub na bandeja do Windows (próximo ao relógio, no canto inferior direito) e selecione \"Encerrar\".",
+                CriarIconePassoBandejaEncerrar(UiTheme.BrushFromHex("#F87171"), 26),
+                "#EF4444",
+                UiTheme.IsDark ? "#2A1215" : "#FEF2F2"));
+
+            // Passo 2 - Baixar o novo na Area de Trabalho
+            centerStack.Children.Add(CriarCardPassoAtualizacao(
+                2,
+                "Baixar a nova versão na Área de Trabalho",
+                string.Format("Na pasta do Google Drive aberta no navegador, baixe o arquivo da versão v{0} e salve-o diretamente na sua Área de Trabalho.", cleanNewVer),
+                CriarIconePassoDownloadDesktop(UiTheme.BrushFromHex("#38BDF8"), 26),
+                "#0284C7",
+                UiTheme.IsDark ? "#0C2239" : "#EFF6FF"));
+
+            // Passo 3 - Executar o novo aplicativo
+            centerStack.Children.Add(CriarCardPassoAtualizacao(
+                3,
+                "Executar o novo aplicativo",
+                "Dê um duplo clique no novo arquivo baixado na Área de Trabalho para abrir o TOTVSHub já atualizado. Todas as suas configurações serão mantidas automaticamente.",
+                CriarIconePassoExecutar(UiTheme.BrushFromHex("#34D399"), 26),
+                "#10B981",
+                UiTheme.IsDark ? "#062C22" : "#ECFDF5"));
+
+            // Rodape de acoes
+            Border actionBar = new Border();
+            actionBar.Background = UiTheme.BgCard;
+            actionBar.BorderBrush = UiTheme.BorderSubtle;
+            actionBar.BorderThickness = new Thickness(1);
+            actionBar.CornerRadius = new CornerRadius(10);
+            actionBar.Padding = new Thickness(16, 12, 16, 12);
+            actionBar.Margin = new Thickness(0, 6, 0, 0);
+
+            DockPanel footerDock = new DockPanel();
+
+            Button btnExitNow = UiTheme.CreateActionButton("Encerrar aplicativo agora", "#DC2626", "#EF4444");
+            btnExitNow.Height = 34;
+            btnExitNow.Padding = new Thickness(14, 0, 14, 0);
+            btnExitNow.ToolTip = "Encerra o TOTVSHub completamente (equivalente ao passo 1 na bandeja)";
+            btnExitNow.Click += delegate
+            {
+                _isRealExit = true;
+                DescartarBandeja();
+                Application.Current.Shutdown();
+            };
+            DockPanel.SetDock(btnExitNow, Dock.Left);
+            footerDock.Children.Add(btnExitNow);
+
+            StackPanel rightActions = new StackPanel();
+            rightActions.Orientation = Orientation.Horizontal;
+            rightActions.HorizontalAlignment = HorizontalAlignment.Right;
+
+            Button btnReopenDrive = UiTheme.CreateActionButton("⬇ Abrir Google Drive novamente", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnReopenDrive.Height = 34;
+            btnReopenDrive.Padding = new Thickness(14, 0, 14, 0);
+            btnReopenDrive.Margin = new Thickness(0, 0, 8, 0);
+            btnReopenDrive.Click += delegate
+            {
+                string target = !string.IsNullOrWhiteSpace(downloadUrl) ? downloadUrl : UiTheme.DefaultUpdateDriveUrl;
+                AbrirNavegadorPadraoDoSistema(target);
+            };
+            rightActions.Children.Add(btnReopenDrive);
+
+            Button btnReturn = UiTheme.CreateActionButton("Voltar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnReturn.Height = 34;
+            btnReturn.Padding = new Thickness(16, 0, 16, 0);
+            btnReturn.Click += delegate { SwitchToTab(_previousTabBeforeUpdateGuide); };
+            rightActions.Children.Add(btnReturn);
+
+            footerDock.Children.Add(rightActions);
+            actionBar.Child = footerDock;
+            centerStack.Children.Add(actionBar);
+
+            scroll.Content = centerStack;
+            Grid.SetRow(scroll, 2);
+            rootGrid.Children.Add(scroll);
+
+            _pageHost.Content = rootGrid;
+        }
+
+        private Border CriarCardPassoAtualizacao(int stepNumber, string title, string description, UIElement stepIcon, string accentHex, string iconBgHex)
+        {
+            Border card = new Border();
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(18, 16, 18, 16);
+            card.Margin = new Thickness(0, 0, 0, 12);
+
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border iconBox = new Border();
+            iconBox.Width = 54;
+            iconBox.Height = 54;
+            iconBox.CornerRadius = new CornerRadius(12);
+            iconBox.Background = UiTheme.BrushFromHex(iconBgHex);
+            iconBox.BorderBrush = UiTheme.BrushFromHex(accentHex);
+            iconBox.BorderThickness = new Thickness(1.2);
+            iconBox.Margin = new Thickness(0, 0, 16, 0);
+            iconBox.VerticalAlignment = VerticalAlignment.Center;
+            iconBox.Child = stepIcon;
+            Grid.SetColumn(iconBox, 0);
+            g.Children.Add(iconBox);
+
+            StackPanel textCol = new StackPanel();
+            textCol.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel titleRow = new StackPanel();
+            titleRow.Orientation = Orientation.Horizontal;
+            titleRow.VerticalAlignment = VerticalAlignment.Center;
+
+            Border numBadge = new Border();
+            numBadge.Background = UiTheme.BrushFromHex(accentHex);
+            numBadge.CornerRadius = new CornerRadius(10);
+            numBadge.Padding = new Thickness(8, 2, 8, 2);
+            numBadge.Margin = new Thickness(0, 0, 10, 0);
+            numBadge.VerticalAlignment = VerticalAlignment.Center;
+            numBadge.Child = new TextBlock
+            {
+                Text = "PASSO " + stepNumber,
+                Foreground = Brushes.White,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold
+            };
+            titleRow.Children.Add(numBadge);
+
+            titleRow.Children.Add(new TextBlock
+            {
+                Text = title,
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            textCol.Children.Add(titleRow);
+
+            textCol.Children.Add(new TextBlock
+            {
+                Text = description,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+
+            Grid.SetColumn(textCol, 1);
+            g.Children.Add(textCol);
+
+            card.Child = g;
+            return card;
+        }
+
+        private static UIElement CriarIconePassoBandejaEncerrar(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            // Simbolo de power (encerrar na bandeja)
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M12,3 L12,11"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            });
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M17.5,6.5 A7.5,7.5 0 1 1 6.5,6.5"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            });
+            vb.Child = cv;
+            return vb;
+        }
+
+        private static UIElement CriarIconePassoDownloadDesktop(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            // Monitor/Area de Trabalho + seta de download
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M4,4 L20,4 A2,2 0 0 1 22,6 L22,15 A2,2 0 0 1 20,17 L4,17 A2,2 0 0 1 2,15 L2,6 A2,2 0 0 1 4,4 Z M8,21 L16,21 M12,17 L12,21"),
+                Stroke = strokeBrush,
+                StrokeThickness = 1.9,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M12,7 L12,13 M9.5,10.5 L12,13.5 L14.5,10.5"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.0,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = cv;
+            return vb;
+        }
+
+        private static UIElement CriarIconePassoExecutar(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            // Circulo com triangulo Play (executar)
+            cv.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 20,
+                Height = 20,
+                Stroke = strokeBrush,
+                StrokeThickness = 2.0
+            });
+            Canvas.SetLeft(cv.Children[0], 2);
+            Canvas.SetTop(cv.Children[0], 2);
+
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M10,8 L16.5,12 L10,16 Z"),
+                Fill = strokeBrush,
+                Stroke = strokeBrush,
+                StrokeThickness = 1.2,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            vb.Child = cv;
+            return vb;
         }
 
         private void AbrirDialogoValidarSha256(string expectedSha256)

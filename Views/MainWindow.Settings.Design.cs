@@ -808,10 +808,7 @@ namespace TOTVSHub
             _settingsDownloadUpdateBtn.ToolTip = "Abrir pasta do Google Drive para baixar a nova versão";
             _settingsDownloadUpdateBtn.Click += delegate
             {
-                string target = !string.IsNullOrWhiteSpace(_availableUpdateDownloadUrl)
-                    ? _availableUpdateDownloadUrl
-                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
-                AbrirNavegadorPadraoDoSistema(target);
+                IniciarDownloadEGuiaAtualizacao(_availableUpdateVersion, _availableUpdateDownloadUrl);
             };
 
             Button btnCheckUpdates = UiTheme.CreateActionButton("Verificar atualizações", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
