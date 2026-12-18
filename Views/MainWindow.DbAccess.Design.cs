@@ -1046,7 +1046,7 @@ namespace TOTVSHub
                     btnStartConsole.Opacity = runningAsConsole ? 0.3 : 1.0;
                     btnStartConsole.Click += delegate { IniciarDbAccessComModoAsync(false); };
 
-                    Button btnStartService = UiTheme.CreateActionButton(UiTheme.CreateServiceGearIcon(Brushes.White, 13), "#0284C7", "#0EA5E9");
+                    Button btnStartService = UiTheme.CreateActionButton(UiTheme.CreateWindowsServiceStartIcon(Brushes.White, 13), "#0284C7", "#0EA5E9");
                     btnStartService.Width = 34; btnStartService.Height = 26; btnStartService.Padding = new Thickness(0); btnStartService.Margin = new Thickness(0, 2, 0, 2);
                     btnStartService.ToolTip = runningAsConsole
                         ? "Alternar para Serviço Windows (encerra o Console e inicia o Serviço)"

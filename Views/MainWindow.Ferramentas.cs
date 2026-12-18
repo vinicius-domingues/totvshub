@@ -503,7 +503,7 @@ namespace TOTVSHub
 
             TextBlock desc = new TextBlock
             {
-                Text = "Conecte ao SQL Server com a tela oficial de logon, faça backups (.bak) com histórico e tamanho em disco, execute até 2 queries por vez com histórico e monitore transações ao vivo.",
+                Text = "Conecte ao SQL Server com a tela oficial de logon, faça backups (.bak) com histórico e tamanho em disco, execute queries SQL com histórico e monitore transações ao vivo.",
                 Foreground = UiTheme.TextSecondary,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -1137,7 +1137,7 @@ namespace TOTVSHub
             Border cardQuery = CriarCardOpcaoSsmsHub(
                 "Realizar Queries SQL",
                 "Editor SQL com histórico à esquerda",
-                "Execute até 2 queries por vez terminadas em ';' (SELECT, UPDATE, INSERT, DELETE, EXEC, CTEs) com retorno em grade, mensagens e exportação CSV.",
+                "Execute queries SQL (SELECT, UPDATE, INSERT, DELETE, EXEC, CTEs) com retorno em grade, mensagens e exportação CSV.",
                 "Abrir Editor SQL →",
                 "#0284C7",
                 UiTheme.IsDark ? "#0C2239" : "#EFF6FF",
@@ -2674,7 +2674,7 @@ namespace TOTVSHub
             _ssmsRunBtn.FontSize = 11.5;
             _ssmsRunBtn.FontWeight = FontWeights.Bold;
             _ssmsRunBtn.Margin = new Thickness(0, 0, 8, 0);
-            _ssmsRunBtn.ToolTip = "Executar até 2 queries terminadas em ';' (F5 ou Ctrl+Enter). Se houver seleção, executa apenas o trecho selecionado.";
+            _ssmsRunBtn.ToolTip = "Executar SQL (F5 ou Ctrl+Enter). Se houver seleção, executa apenas o trecho selecionado.";
             _ssmsRunBtn.Click += delegate { ExecutarQueriesSsmsAsync(); };
             tbLeft.Children.Add(_ssmsRunBtn);
 
@@ -2722,11 +2722,12 @@ namespace TOTVSHub
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 3, 10, 3),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
             };
             _ssmsQueryCountBadgeText = new TextBlock
             {
-                Text = "Máx. 2 queries por vez terminadas em ';'",
+                Text = "",
                 Foreground = UiTheme.TextSecondary,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold
@@ -2811,7 +2812,7 @@ namespace TOTVSHub
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(10),
-                Text = string.Format("Conectado em '{0}' • Banco ativo: [{1}]. Escreva até 2 queries terminadas em ';' e pressione F5.", _ssmsServer, _ssmsDatabase)
+                Text = string.Format("Conectado em '{0}' • Banco ativo: [{1}]. Digite sua query SQL e pressione F5.", _ssmsServer, _ssmsDatabase)
             };
 
             TabItem msgTab = CriarAbaResultadoSsms("Mensagens", _ssmsMessagesBox);
@@ -2916,10 +2917,79 @@ namespace TOTVSHub
                 current.Append(c);
             }
 
-            if (currentHasCode && !string.IsNullOrWhiteSpace(current.ToString()))
+            string trailing = current.ToString().Trim();
+            if (currentHasCode && !string.IsNullOrWhiteSpace(trailing))
+            {
                 result.HasUnterminatedTrailingSql = true;
+                // Se for apenas 1 query isolada (sem ';' e sem outra instrucao), permite executar sem exigir ';'
+                if (result.Statements.Count == 0 && !PareceTerMultiplasQueriesSemPontoVirgula(trailing))
+                {
+                    result.Statements.Add(trailing);
+                    result.HasUnterminatedTrailingSql = false;
+                }
+            }
 
             return result;
+        }
+
+        private static bool PareceTerMultiplasQueriesSemPontoVirgula(string sql)
+        {
+            if (string.IsNullOrWhiteSpace(sql)) return false;
+
+            // Remove comentarios e strings antes de inspecionar inicios de instrucao no nivel raiz
+            StringBuilder cleaned = new StringBuilder();
+            bool inStr = false, inLine = false, inBlock = false;
+            int parenDepth = 0;
+            int len = sql.Length;
+            for (int i = 0; i < len; i++)
+            {
+                char c = sql[i];
+                char next = (i + 1 < len) ? sql[i + 1] : '\0';
+                if (inLine) { if (c == '\n') { inLine = false; cleaned.Append('\n'); } continue; }
+                if (inBlock) { if (c == '*' && next == '/') { i++; inBlock = false; } continue; }
+                if (inStr) { if (c == '\'') { if (next == '\'') i++; else inStr = false; } continue; }
+                if (c == '-' && next == '-') { i++; inLine = true; continue; }
+                if (c == '/' && next == '*') { i++; inBlock = true; continue; }
+                if (c == '\'') { inStr = true; cleaned.Append(' '); continue; }
+                if (c == '(') { parenDepth++; continue; }
+                if (c == ')') { if (parenDepth > 0) parenDepth--; continue; }
+                if (parenDepth == 0) cleaned.Append(c);
+            }
+
+            // Conta quantas linhas comecam com comando SQL top-level (ignorando UNION/INTERSECT/EXCEPT + SELECT)
+            string[] lines = cleaned.ToString().Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            int topLevelStmts = 0;
+            bool prevWasSetOpOrCte = false;
+            Regex rxStart = new Regex(@"^\s*(SELECT|INSERT|UPDATE|DELETE|EXEC|EXECUTE|CREATE|ALTER|DROP|TRUNCATE|MERGE)\b", RegexOptions.IgnoreCase);
+            Regex rxSetOp = new Regex(@"\b(UNION(\s+ALL)?|INTERSECT|EXCEPT)\s*$", RegexOptions.IgnoreCase);
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string ln = lines[i].Trim();
+                if (string.IsNullOrEmpty(ln)) continue;
+
+                if (rxStart.IsMatch(ln))
+                {
+                    if (!prevWasSetOpOrCte)
+                        topLevelStmts++;
+                    prevWasSetOpOrCte = false;
+                }
+                else if (rxSetOp.IsMatch(ln))
+                {
+                    prevWasSetOpOrCte = true;
+                }
+                else if (ln.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase) || ln.EndsWith(","))
+                {
+                    prevWasSetOpOrCte = true;
+                }
+                else if (ln.IndexOf("VALUES", StringComparison.OrdinalIgnoreCase) < 0 &&
+                         ln.IndexOf("AS", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    prevWasSetOpOrCte = false;
+                }
+            }
+
+            return topLevelStmts > 1;
         }
 
         private void AtualizarContadorQueriesSsms()
@@ -2932,33 +3002,27 @@ namespace TOTVSHub
             int count = parsed.Statements.Count;
             string prefix = isSelection ? "[Seleção] " : "";
 
-            if (count == 0 && !parsed.HasUnterminatedTrailingSql)
+            // Nao mostra badge de bloqueio normalmente; exibe somente se houver mais de 1 query sem ';' ou se passar de 5 queries
+            if (parsed.HasUnterminatedTrailingSql)
             {
-                _ssmsQueryCountBadge.Background = UiTheme.TagBg;
-                _ssmsQueryCountBadge.BorderBrush = UiTheme.BorderSubtle;
-                _ssmsQueryCountBadgeText.Foreground = UiTheme.TextMuted;
-                _ssmsQueryCountBadgeText.Text = "0/2 queries • Termine cada query com ';'";
-            }
-            else if (parsed.HasUnterminatedTrailingSql)
-            {
+                _ssmsQueryCountBadge.Visibility = Visibility.Visible;
                 _ssmsQueryCountBadge.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#451A03" : "#FEF3C7");
                 _ssmsQueryCountBadge.BorderBrush = UiTheme.AccentAmber;
                 _ssmsQueryCountBadgeText.Foreground = UiTheme.AccentAmber;
-                _ssmsQueryCountBadgeText.Text = prefix + "Falta ';' no final da query";
+                _ssmsQueryCountBadgeText.Text = prefix + "Feche cada query com ';' quando houver mais de uma";
             }
-            else if (count > 2)
+            else if (count > 5)
             {
+                _ssmsQueryCountBadge.Visibility = Visibility.Visible;
                 _ssmsQueryCountBadge.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#450A0A" : "#FEE2E2");
                 _ssmsQueryCountBadge.BorderBrush = UiTheme.AccentRed;
                 _ssmsQueryCountBadgeText.Foreground = UiTheme.AccentRed;
-                _ssmsQueryCountBadgeText.Text = string.Format("{0}Limite excedido: {1}/2 queries (máx. 2)", prefix, count);
+                _ssmsQueryCountBadgeText.Text = string.Format("{0}Limite excedido: {1} queries (máx. 5 por execução)", prefix, count);
             }
             else
             {
-                _ssmsQueryCountBadge.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#064E3B" : "#D1FAE5");
-                _ssmsQueryCountBadge.BorderBrush = UiTheme.AccentGreen;
-                _ssmsQueryCountBadgeText.Foreground = UiTheme.IsDark ? UiTheme.BrushFromHex("#6EE7B7") : UiTheme.BrushFromHex("#047857");
-                _ssmsQueryCountBadgeText.Text = string.Format("{0}{1}/2 {2} pronta(s)", prefix, count, count == 1 ? "query" : "queries");
+                _ssmsQueryCountBadge.Visibility = Visibility.Collapsed;
+                _ssmsQueryCountBadgeText.Text = "";
             }
         }
 
@@ -2982,21 +3046,21 @@ namespace TOTVSHub
 
             if (parsed.HasUnterminatedTrailingSql)
             {
-                StyledDialog.Info(this, "SSMS — Ponto e vírgula obrigatório",
-                    "Cada query deve terminar com ';' (ponto e vírgula).",
-                    "Adicione ';' ao final da instrução SQL e tente novamente.");
+                StyledDialog.Info(this, "SSMS — Feche cada query com ';'",
+                    "Quando houver mais de uma query, finalize cada instrução com ';' (ponto e vírgula).",
+                    "Adicione ';' ao final de cada query no editor e execute novamente.");
                 return;
             }
             if (parsed.Statements.Count == 0)
             {
-                StyledDialog.Info(this, "SSMS", "Digite ao menos 1 query terminada em ';' para executar.");
+                StyledDialog.Info(this, "SSMS", "Digite ao menos 1 query SQL para executar.");
                 return;
             }
-            if (parsed.Statements.Count > 2)
+            if (parsed.Statements.Count > 5)
             {
                 StyledDialog.Info(this, "SSMS — Limite de Queries",
-                    string.Format("Apenas até 2 queries por vez são permitidas (foram detectadas {0}).", parsed.Statements.Count),
-                    "Selecione até 2 queries terminadas em ';' no editor ou remova as excedentes.");
+                    string.Format("O limite máximo é de 5 queries por execução (foram detectadas {0}).", parsed.Statements.Count),
+                    "Selecione até 5 queries no editor ou remova as excedentes e execute novamente.");
                 return;
             }
 

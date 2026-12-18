@@ -16,7 +16,7 @@ namespace TOTVSHub
 {
     public static class UiTheme
     {
-        public const string AppVersion = "3.10.0";
+        public const string AppVersion = "3.10.1";
         public const string DefaultUpdateDriveUrl = "https://drive.google.com/drive/folders/1pQg_KaK9O5BuiwxVNaCD5ZmQAKjwQTxl?hl=pt-br";
 
         // Tom azul unico padronizado para todos os botoes azuis e toggles
@@ -543,6 +543,24 @@ namespace TOTVSHub
             icon.Data = Geometry.Parse("M 3,5 C 3,3.9 3.9,3 5,3 L 19,3 C 20.1,3 21,3.9 21,5 L 21,19 C 21,20.1 20.1,21 19,21 L 5,21 C 3.9,21 3,20.1 3,19 Z M 7,9 L 11,12.5 L 7,16 M 12.5,16 L 17,16");
             icon.Stroke = strokeBrush;
             icon.StrokeThickness = 1.9;
+            icon.StrokeStartLineCap = PenLineCap.Round;
+            icon.StrokeEndLineCap = PenLineCap.Round;
+            icon.StrokeLineJoin = PenLineJoin.Round;
+            icon.Width = size;
+            icon.Height = size;
+            icon.Stretch = Stretch.Uniform;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            return icon;
+        }
+
+        // Icone dedicado para Iniciar como Servico Windows (Servidor / Daemon em pilha)
+        public static UIElement CreateWindowsServiceStartIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path icon = new System.Windows.Shapes.Path();
+            icon.Data = Geometry.Parse("M 3,4 C 3,3.4 3.4,3 4,3 L 20,3 C 20.6,3 21,3.4 21,4 L 21,9.5 C 21,10.1 20.6,10.5 20,10.5 L 4,10.5 C 3.4,10.5 3,10.1 3,9.5 Z M 3,14.5 C 3,13.9 3.4,13.5 4,13.5 L 20,13.5 C 20.6,13.5 21,13.9 21,14.5 L 21,20 C 21,20.6 20.6,21 20,21 L 4,21 C 3.4,21 3,20.6 3,20 Z M 6.8,6.75 L 7.2,6.75 M 11,6.75 L 17.5,6.75 M 6.8,17.25 L 7.2,17.25 M 11,17.25 L 17.5,17.25");
+            icon.Stroke = strokeBrush;
+            icon.StrokeThickness = 1.85;
             icon.StrokeStartLineCap = PenLineCap.Round;
             icon.StrokeEndLineCap = PenLineCap.Round;
             icon.StrokeLineJoin = PenLineJoin.Round;

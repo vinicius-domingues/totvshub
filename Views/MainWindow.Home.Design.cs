@@ -1132,7 +1132,7 @@ namespace TOTVSHub
                     amb.BtnStart = btnStart;
 
                     Button btnStartService = UiTheme.CreateActionButton(
-                        UiTheme.CreateServiceGearIcon(Brushes.White, 13),
+                        UiTheme.CreateWindowsServiceStartIcon(Brushes.White, 13),
                         "#0284C7",
                         "#0EA5E9");
                     btnStartService.Width = 34;
