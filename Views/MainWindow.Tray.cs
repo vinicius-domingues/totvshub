@@ -580,9 +580,9 @@ namespace TOTVSHub
             catch { }
         }
 
-        private void NotificarWindows(string titulo, string mensagem, System.Windows.Forms.ToolTipIcon icon = System.Windows.Forms.ToolTipIcon.Info)
+        private void NotificarWindows(string titulo, string mensagem, System.Windows.Forms.ToolTipIcon icon = System.Windows.Forms.ToolTipIcon.Info, bool forceShow = false)
         {
-            if (!_windowsNotificationsEnabled) return;
+            if (!_windowsNotificationsEnabled && !forceShow) return;
             if (string.IsNullOrWhiteSpace(mensagem)) return;
 
             try

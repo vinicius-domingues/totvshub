@@ -976,6 +976,7 @@ namespace TOTVSHub
             }
 
             AdicionarAlertasValidacaoCruzadaECaminhos(ativos);
+            AdicionarAlertasLocksSqlAtivos();
 
             if (_alertBadge != null && _alertCountText != null)
             {

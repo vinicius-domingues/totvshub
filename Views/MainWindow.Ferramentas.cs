@@ -49,6 +49,31 @@ namespace TOTVSHub
         private List<CustomToolEntry> _customTools = new List<CustomToolEntry>();
         private HashSet<string> _hiddenBuiltInTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        private class SsmsLockHistoryEntry
+        {
+            public string Timestamp { get; set; }
+            public string Server { get; set; }
+            public string Database { get; set; }
+            public int BlockedSpid { get; set; }
+            public int BlockingSpid { get; set; }
+            public string Login { get; set; }
+            public string Host { get; set; }
+            public string ProgramName { get; set; }
+            public string WaitType { get; set; }
+            public long WaitMs { get; set; }
+            public string BlockedSql { get; set; }
+            public string BlockingSql { get; set; }
+        }
+
+        private List<SsmsLockHistoryEntry> _ssmsLockHistory = new List<SsmsLockHistoryEntry>();
+        private List<AlertaConflito> _ssmsActiveLockAlerts = new List<AlertaConflito>();
+        private Dictionary<string, DateTime> _ssmsLockNotifyCooldown = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private DispatcherTimer _ssmsBgLockTimer;
+        private bool _ssmsBgLockChecking = false;
+        private TabControl _ssmsTransTabs;
+        private TabItem _ssmsLockHistTab;
+        private DataGrid _ssmsLockHistGrid;
+
         private class SsmsHistoryEntry
         {
             public string Timestamp { get; set; }
@@ -168,6 +193,11 @@ namespace TOTVSHub
             return !string.IsNullOrEmpty(_appDataDir) ? Path.Combine(_appDataDir, "ssms_history.json") : null;
         }
 
+        private string ObterCaminhoSsmsLockHistory()
+        {
+            return !string.IsNullOrEmpty(_appDataDir) ? Path.Combine(_appDataDir, "ssms_lock_history.json") : null;
+        }
+
         private static string ProtegerSenhaDpapi(string plainText)
         {
             if (string.IsNullOrEmpty(plainText)) return "";
@@ -282,6 +312,206 @@ namespace TOTVSHub
                 }
             }
             catch { }
+
+            try
+            {
+                string lockPath = ObterCaminhoSsmsLockHistory();
+                if (!string.IsNullOrEmpty(lockPath) && File.Exists(lockPath))
+                {
+                    JavaScriptSerializer js = new JavaScriptSerializer();
+                    js.MaxJsonLength = 10 * 1024 * 1024;
+                    List<SsmsLockHistoryEntry> loadedLocks = js.Deserialize<List<SsmsLockHistoryEntry>>(File.ReadAllText(lockPath, Encoding.UTF8));
+                    if (loadedLocks != null)
+                        _ssmsLockHistory = loadedLocks;
+                }
+            }
+            catch { }
+        }
+
+        private void SalvarSsmsLockHistoricoAsync()
+        {
+            List<SsmsLockHistoryEntry> snap = new List<SsmsLockHistoryEntry>(_ssmsLockHistory.Take(200));
+            string lockPath = ObterCaminhoSsmsLockHistory();
+            if (string.IsNullOrEmpty(lockPath)) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    JavaScriptSerializer js = new JavaScriptSerializer();
+                    js.MaxJsonLength = 10 * 1024 * 1024;
+                    File.WriteAllText(lockPath, js.Serialize(snap), Encoding.UTF8);
+                }
+                catch { }
+            });
+        }
+
+        private void AdicionarAlertasLocksSqlAtivos()
+        {
+            if (_ssmsActiveLockAlerts == null || _ssmsActiveLockAlerts.Count == 0) return;
+            foreach (AlertaConflito al in _ssmsActiveLockAlerts)
+            {
+                if (al != null && !_alertasAtivos.Any(x => string.Equals(x.Titulo, al.Titulo, StringComparison.OrdinalIgnoreCase)))
+                    _alertasAtivos.Add(al);
+            }
+        }
+
+        private void IniciarMonitorLocksBackgroundSsms()
+        {
+            if (_ssmsBgLockTimer != null) return;
+            _ssmsBgLockTimer = new DispatcherTimer();
+            _ssmsBgLockTimer.Interval = TimeSpan.FromSeconds(15);
+            _ssmsBgLockTimer.Tick += delegate
+            {
+                if (_ssmsConnected && !_ssmsBgLockChecking && !(_currentTab == HubActiveTab.Ferramentas && _ssmsViewMode == SsmsViewMode.SsmsTransactions && _ssmsTransAutoRefresh))
+                {
+                    VerificarLocksBackgroundSsmsAsync();
+                }
+            };
+            _ssmsBgLockTimer.Start();
+        }
+
+        private void VerificarLocksBackgroundSsmsAsync()
+        {
+            if (!_ssmsConnected || _ssmsBgLockChecking) return;
+            _ssmsBgLockChecking = true;
+
+            string srv = _ssmsServer;
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<SsmsLockHistoryEntry> detected = new List<SsmsLockHistoryEntry>();
+                bool queryOk = false;
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.Open();
+                        string sql = @"
+                            SELECT TOP 50
+                                r.session_id AS BlockedSpid,
+                                r.blocking_session_id AS BlockingSpid,
+                                ISNULL(DB_NAME(ISNULL(r.database_id, s.database_id)), '-') AS Banco,
+                                ISNULL(s.login_name, '-') AS Login,
+                                ISNULL(s.host_name, '-') AS Host,
+                                ISNULL(s.program_name, '-') AS Programa,
+                                ISNULL(r.wait_type, '-') AS WaitType,
+                                ISNULL(r.wait_time, 0) AS WaitMs,
+                                ISNULL(SUBSTRING(t.text,
+                                    (CASE WHEN r.statement_start_offset > 0 THEN r.statement_start_offset / 2 + 1 ELSE 1 END),
+                                    (CASE WHEN r.statement_end_offset > 0 THEN (r.statement_end_offset - r.statement_start_offset) / 2 + 1 ELSE LEN(t.text) END)
+                                ), '') AS BlockedSql,
+                                ISNULL(bt.text, '') AS BlockingSql
+                            FROM sys.dm_exec_requests r
+                            INNER JOIN sys.dm_exec_sessions s ON r.session_id = s.session_id
+                            OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
+                            LEFT JOIN sys.dm_exec_connections bc ON bc.session_id = r.blocking_session_id
+                            OUTER APPLY sys.dm_exec_sql_text(bc.most_recent_sql_handle) bt
+                            WHERE s.is_user_process = 1
+                              AND r.blocking_session_id > 0
+                              AND r.session_id <> @@SPID;";
+
+                        using (SqlCommand cmd = new SqlCommand(sql, conn))
+                        {
+                            cmd.CommandTimeout = 6;
+                            using (SqlDataReader rdr = cmd.ExecuteReader())
+                            {
+                                string ts = DateTime.Now.ToString("dd/MM HH:mm:ss");
+                                while (rdr.Read())
+                                {
+                                    SsmsLockHistoryEntry item = new SsmsLockHistoryEntry();
+                                    item.Timestamp = ts;
+                                    item.Server = srv ?? "";
+                                    item.BlockedSpid = rdr.IsDBNull(0) ? 0 : Convert.ToInt32(rdr.GetValue(0));
+                                    item.BlockingSpid = rdr.IsDBNull(1) ? 0 : Convert.ToInt32(rdr.GetValue(1));
+                                    item.Database = rdr.IsDBNull(2) ? "-" : Convert.ToString(rdr.GetValue(2));
+                                    item.Login = rdr.IsDBNull(3) ? "-" : Convert.ToString(rdr.GetValue(3));
+                                    item.Host = rdr.IsDBNull(4) ? "-" : Convert.ToString(rdr.GetValue(4));
+                                    item.ProgramName = rdr.IsDBNull(5) ? "-" : Convert.ToString(rdr.GetValue(5));
+                                    item.WaitType = rdr.IsDBNull(6) ? "-" : Convert.ToString(rdr.GetValue(6));
+                                    item.WaitMs = rdr.IsDBNull(7) ? 0 : Convert.ToInt64(rdr.GetValue(7));
+                                    item.BlockedSql = rdr.IsDBNull(8) ? "" : Convert.ToString(rdr.GetValue(8)).Trim();
+                                    item.BlockingSql = rdr.IsDBNull(9) ? "" : Convert.ToString(rdr.GetValue(9)).Trim();
+                                    detected.Add(item);
+                                }
+                            }
+                        }
+                        queryOk = true;
+                    }
+                }
+                catch { }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _ssmsBgLockChecking = false;
+                    if (queryOk)
+                        ProcessarLocksDetectadosSsms(detected);
+                }));
+            });
+        }
+
+        private void ProcessarLocksDetectadosSsms(List<SsmsLockHistoryEntry> detected)
+        {
+            if (detected == null) detected = new List<SsmsLockHistoryEntry>();
+            DateTime nowUtc = DateTime.UtcNow;
+
+            bool hadActiveAlerts = (_ssmsActiveLockAlerts.Count > 0);
+            _ssmsActiveLockAlerts.Clear();
+
+            bool historyChanged = false;
+            List<SsmsLockHistoryEntry> newlyNotified = new List<SsmsLockHistoryEntry>();
+
+            foreach (SsmsLockHistoryEntry lk in detected)
+            {
+                if (lk == null || lk.BlockingSpid <= 0) continue;
+
+                string key = string.Format("{0}|{1}|{2}|{3}", lk.Server, lk.Database, lk.BlockedSpid, lk.BlockingSpid);
+                DateTime lastNotified;
+                bool isNewOrExpired = (!_ssmsLockNotifyCooldown.TryGetValue(key, out lastNotified) || (nowUtc - lastNotified).TotalSeconds >= 60);
+
+                AlertaConflito al = new AlertaConflito();
+                al.Categoria = "SqlLock";
+                al.Titulo = string.Format("Lock SQL Server: SPID {0} bloqueado por SPID {1}", lk.BlockedSpid, lk.BlockingSpid);
+                string sqlPreview = !string.IsNullOrWhiteSpace(lk.BlockedSql)
+                    ? (lk.BlockedSql.Length > 140 ? lk.BlockedSql.Substring(0, 140) + "..." : lk.BlockedSql)
+                    : "(sem SQL capturado)";
+                al.Descricao = string.Format("Servidor: {0} • Banco: [{1}] • Wait: {2} ({3} ms) • Login: {4} • Programa: {5}\nSQL bloqueado: {6}",
+                    lk.Server, lk.Database, lk.WaitType, lk.WaitMs, lk.Login, lk.ProgramName, sqlPreview);
+                _ssmsActiveLockAlerts.Add(al);
+
+                if (isNewOrExpired)
+                {
+                    _ssmsLockNotifyCooldown[key] = nowUtc;
+                    _ssmsLockHistory.Insert(0, lk);
+                    if (_ssmsLockHistory.Count > 200)
+                        _ssmsLockHistory.RemoveRange(200, _ssmsLockHistory.Count - 200);
+                    historyChanged = true;
+                    newlyNotified.Add(lk);
+                }
+            }
+
+            if (historyChanged)
+            {
+                SalvarSsmsLockHistoricoAsync();
+                AtualizarGridHistoricoLocksSsms();
+            }
+
+            if (_ssmsActiveLockAlerts.Count > 0 || hadActiveAlerts)
+            {
+                RecalcularAlertas();
+            }
+
+            if (newlyNotified.Count > 0)
+            {
+                SsmsLockHistoryEntry first = newlyNotified[0];
+                string msg = newlyNotified.Count == 1
+                    ? string.Format("SPID {0} bloqueado por SPID {1} em [{2}] ({3} • {4} ms).",
+                        first.BlockedSpid, first.BlockingSpid, first.Database, first.WaitType, first.WaitMs)
+                    : string.Format("{0} locks ativos detectados (ex: SPID {1} bloqueado por SPID {2} em [{3}]).",
+                        newlyNotified.Count, first.BlockedSpid, first.BlockingSpid, first.Database);
+
+                NotificarWindows("⚠ Lock Detectado no SQL Server", msg, System.Windows.Forms.ToolTipIcon.Warning, true);
+            }
         }
 
         private void SalvarSsmsConexaoPref()
@@ -912,6 +1142,7 @@ namespace TOTVSHub
                     }
 
                     AtualizarBadgeCardSsmsHome(false);
+                    IniciarMonitorLocksBackgroundSsms();
                     if (onSuccess != null) onSuccess();
                 }));
             });
@@ -1301,6 +1532,7 @@ namespace TOTVSHub
                         }
 
                         SalvarSsmsConexaoPref();
+                        IniciarMonitorLocksBackgroundSsms();
                         RegistrarUsoFuncionalidade("conectou no SSMS integrado");
                         connectedOk = true;
                         dlg.Close();
@@ -2548,13 +2780,13 @@ namespace TOTVSHub
             mainSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
             mainSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.9, GridUnitType.Star), MinHeight = 110 });
 
-            Border gridWrap = new Border
+            _ssmsTransTabs = new TabControl
             {
                 Background = UiTheme.BgCard,
                 BorderBrush = UiTheme.BorderSubtle,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8)
+                BorderThickness = new Thickness(1)
             };
+
             _ssmsTransGrid = CriarDataGridBaseSsms();
             _ssmsTransGrid.SelectionMode = DataGridSelectionMode.Single;
             _ssmsTransGrid.SelectionUnit = DataGridSelectionUnit.FullRow;
@@ -2574,11 +2806,19 @@ namespace TOTVSHub
                     }
                     string qText = "";
                     try { qText = Convert.ToString(drv["QueryAtual"]); } catch { }
+                    string blkSql = "";
+                    try { if (drv.Row.Table.Columns.Contains("QueryBloqueador")) blkSql = Convert.ToString(drv["QueryBloqueador"]); } catch { }
                     if (_ssmsTransSqlDetailBox != null)
                     {
-                        _ssmsTransSqlDetailBox.Text = !string.IsNullOrWhiteSpace(qText)
-                            ? qText
-                            : "-- Sessão SPID " + spid + " sem SQL em execução no momento.";
+                        StringBuilder detailSb = new StringBuilder();
+                        detailSb.AppendLine(!string.IsNullOrWhiteSpace(qText) ? qText : ("-- Sessão SPID " + spid + " sem SQL em execução no momento."));
+                        if (!string.IsNullOrWhiteSpace(blkSql))
+                        {
+                            detailSb.AppendLine();
+                            detailSb.AppendLine("-- === SQL DA SESSÃO BLOQUEADORA ===");
+                            detailSb.AppendLine(blkSql);
+                        }
+                        _ssmsTransSqlDetailBox.Text = detailSb.ToString().TrimEnd();
                     }
                 }
                 else
@@ -2592,9 +2832,87 @@ namespace TOTVSHub
                     }
                 }
             };
-            gridWrap.Child = _ssmsTransGrid;
-            Grid.SetRow(gridWrap, 0);
-            mainSplit.Children.Add(gridWrap);
+            TabItem liveTab = CriarAbaResultadoSsms("Sessões e Transações ao Vivo", _ssmsTransGrid);
+            _ssmsTransTabs.Items.Add(liveTab);
+
+            // Aba 2: Historico de Locks
+            Grid lockTabGrid = new Grid();
+            lockTabGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            lockTabGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            Border lockBar = new Border
+            {
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(10, 6, 10, 6)
+            };
+            DockPanel lockBarDock = new DockPanel();
+            StackPanel lockBtns = new StackPanel { Orientation = Orientation.Horizontal };
+
+            Button btnExportLocks = UiTheme.CreateActionButton("Exportar CSV", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnExportLocks.Height = 24; btnExportLocks.FontSize = 10.5; btnExportLocks.Padding = new Thickness(9, 0, 9, 0); btnExportLocks.Margin = new Thickness(0, 0, 6, 0);
+            btnExportLocks.Click += delegate { ExportarHistoricoLocksCsv(); };
+            lockBtns.Children.Add(btnExportLocks);
+
+            Button btnClearLocks = UiTheme.CreateActionButton("Limpar histórico", UiTheme.NeutralBtnHex, "#DC2626");
+            btnClearLocks.Height = 24; btnClearLocks.FontSize = 10.5; btnClearLocks.Padding = new Thickness(9, 0, 9, 0);
+            btnClearLocks.Click += delegate
+            {
+                if (_ssmsLockHistory.Count == 0) return;
+                if (StyledDialog.AskYesNo(this, "Limpar Histórico de Locks", "Deseja limpar todos os registros do histórico de locks?"))
+                {
+                    _ssmsLockHistory.Clear();
+                    SalvarSsmsLockHistoricoAsync();
+                    AtualizarGridHistoricoLocksSsms();
+                }
+            };
+            lockBtns.Children.Add(btnClearLocks);
+            DockPanel.SetDock(lockBtns, Dock.Right);
+            lockBarDock.Children.Add(lockBtns);
+
+            lockBarDock.Children.Add(new TextBlock
+            {
+                Text = "Locks registrados automaticamente (também geram aviso na Central de Alertas e Notificação do Windows)",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            lockBar.Child = lockBarDock;
+            Grid.SetRow(lockBar, 0);
+            lockTabGrid.Children.Add(lockBar);
+
+            _ssmsLockHistGrid = CriarDataGridBaseSsms();
+            _ssmsLockHistGrid.SelectionChanged += delegate
+            {
+                DataRowView drv = _ssmsLockHistGrid.SelectedItem as DataRowView;
+                if (drv != null && _ssmsTransSqlDetailBox != null)
+                {
+                    string bSql = Convert.ToString(drv["SQL Bloqueado"]);
+                    string blkSql = Convert.ToString(drv["SQL Bloqueador"]);
+                    StringBuilder sb = new StringBuilder();
+                    sb.AppendLine(string.Format("-- LOCK {0} | Banco: [{1}] | SPID {2} bloqueado por SPID {3} ({4} • {5} ms)",
+                        drv["Data/Hora"], drv["Banco"], drv["SPID Bloqueado"], drv["Bloqueador"], drv["WaitType"], drv["Espera (ms)"]));
+                    sb.AppendLine();
+                    sb.AppendLine("-- === SQL BLOQUEADO ===");
+                    sb.AppendLine(string.IsNullOrWhiteSpace(bSql) ? "(não capturado)" : bSql);
+                    sb.AppendLine();
+                    sb.AppendLine("-- === SQL BLOQUEADOR ===");
+                    sb.AppendLine(string.IsNullOrWhiteSpace(blkSql) ? "(não capturado)" : blkSql);
+                    _ssmsTransSqlDetailBox.Text = sb.ToString().TrimEnd();
+                }
+            };
+            Grid.SetRow(_ssmsLockHistGrid, 1);
+            lockTabGrid.Children.Add(_ssmsLockHistGrid);
+
+            _ssmsLockHistTab = CriarAbaResultadoSsms(string.Format("Histórico de Locks ({0})", _ssmsLockHistory.Count), lockTabGrid);
+            _ssmsTransTabs.Items.Add(_ssmsLockHistTab);
+            _ssmsTransTabs.SelectedItem = liveTab;
+
+            AtualizarGridHistoricoLocksSsms();
+
+            Grid.SetRow(_ssmsTransTabs, 0);
+            mainSplit.Children.Add(_ssmsTransTabs);
 
             GridSplitter transSplitter = new GridSplitter
             {
@@ -2762,10 +3080,13 @@ namespace TOTVSHub
                                 ISNULL(SUBSTRING(t.text,
                                     (CASE WHEN r.statement_start_offset > 0 THEN r.statement_start_offset / 2 + 1 ELSE 1 END),
                                     (CASE WHEN r.statement_end_offset > 0 THEN (r.statement_end_offset - r.statement_start_offset) / 2 + 1 ELSE LEN(t.text) END)
-                                ), '') AS QueryAtual
+                                ), '') AS QueryAtual,
+                                ISNULL(bt.text, '') AS QueryBloqueador
                             FROM sys.dm_exec_sessions s
                             LEFT JOIN sys.dm_exec_requests r ON s.session_id = r.session_id
                             OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
+                            LEFT JOIN sys.dm_exec_connections bc ON bc.session_id = r.blocking_session_id AND ISNULL(r.blocking_session_id, 0) > 0
+                            OUTER APPLY sys.dm_exec_sql_text(bc.most_recent_sql_handle) bt
                             WHERE s.is_user_process = 1
                               AND s.session_id <> @@SPID" + filterClause + dbClause + @"
                             ORDER BY
@@ -2786,18 +3107,63 @@ namespace TOTVSHub
                         }
                     }
 
+                    List<SsmsLockHistoryEntry> detectedLocks = new List<SsmsLockHistoryEntry>();
+                    string tsNow = DateTime.Now.ToString("dd/MM HH:mm:ss");
+                    string srvSnap = _ssmsServer ?? "";
+
                     if (dt != null)
                     {
                         foreach (DataRow row in dt.Rows)
                         {
                             string cmdStr = Convert.ToString(row["Comando"]);
+                            int spidRow = 0; int.TryParse(Convert.ToString(row["SPID"]), out spidRow);
                             int blk = 0; int.TryParse(Convert.ToString(row["BloqueadoPor"]), out blk);
                             int tr = 0; int.TryParse(Convert.ToString(row["TransAbertas"]), out tr);
                             if (!string.Equals(cmdStr, "IDLE", StringComparison.OrdinalIgnoreCase)) activeCount++;
-                            if (blk > 0) blockedCount++;
+                            if (blk > 0)
+                            {
+                                blockedCount++;
+                                long wMs = 0; long.TryParse(Convert.ToString(row["WaitMs"]), out wMs);
+                                SsmsLockHistoryEntry le = new SsmsLockHistoryEntry();
+                                le.Timestamp = tsNow;
+                                le.Server = srvSnap;
+                                le.Database = Convert.ToString(row["Banco"]);
+                                le.BlockedSpid = spidRow;
+                                le.BlockingSpid = blk;
+                                le.Login = Convert.ToString(row["Login"]);
+                                le.Host = Convert.ToString(row["Host"]);
+                                le.ProgramName = Convert.ToString(row["Programa"]);
+                                le.WaitType = Convert.ToString(row["WaitType"]);
+                                le.WaitMs = wMs;
+                                le.BlockedSql = Convert.ToString(row["QueryAtual"]).Trim();
+                                le.BlockingSql = dt.Columns.Contains("QueryBloqueador") ? Convert.ToString(row["QueryBloqueador"]).Trim() : "";
+                                detectedLocks.Add(le);
+                            }
                             if (tr > 0) openTransCount++;
                         }
                     }
+
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        _ssmsTransLoading = false;
+
+                        if (_ssmsTransActiveCountTxt != null) _ssmsTransActiveCountTxt.Text = activeCount.ToString();
+                        if (_ssmsTransBlockedCountTxt != null)
+                        {
+                            _ssmsTransBlockedCountTxt.Text = blockedCount.ToString();
+                            _ssmsTransBlockedCountTxt.Foreground = blockedCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen;
+                        }
+                        if (_ssmsTransOpenCountTxt != null) _ssmsTransOpenCountTxt.Text = openTransCount.ToString();
+                        if (_ssmsTransLastUpdateTxt != null) _ssmsTransLastUpdateTxt.Text = DateTime.Now.ToString("HH:mm:ss");
+
+                        if (_ssmsTransGrid != null && dt != null)
+                        {
+                            PreencherColunasDataGridSsms(_ssmsTransGrid, dt);
+                        }
+
+                        ProcessarLocksDetectadosSsms(detectedLocks);
+                    }));
+                    return;
                 }
                 catch (Exception ex)
                 {
@@ -2807,27 +3173,8 @@ namespace TOTVSHub
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
                     _ssmsTransLoading = false;
-
-                    if (!string.IsNullOrEmpty(err))
-                    {
-                        if (_ssmsTransSqlDetailBox != null)
-                            _ssmsTransSqlDetailBox.Text = "Erro ao consultar DMVs de transações (verifique permissão VIEW SERVER STATE):\r\n" + err;
-                        return;
-                    }
-
-                    if (_ssmsTransActiveCountTxt != null) _ssmsTransActiveCountTxt.Text = activeCount.ToString();
-                    if (_ssmsTransBlockedCountTxt != null)
-                    {
-                        _ssmsTransBlockedCountTxt.Text = blockedCount.ToString();
-                        _ssmsTransBlockedCountTxt.Foreground = blockedCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen;
-                    }
-                    if (_ssmsTransOpenCountTxt != null) _ssmsTransOpenCountTxt.Text = openTransCount.ToString();
-                    if (_ssmsTransLastUpdateTxt != null) _ssmsTransLastUpdateTxt.Text = DateTime.Now.ToString("HH:mm:ss");
-
-                    if (_ssmsTransGrid != null && dt != null)
-                    {
-                        PreencherColunasDataGridSsms(_ssmsTransGrid, dt);
-                    }
+                    if (!string.IsNullOrEmpty(err) && _ssmsTransSqlDetailBox != null)
+                        _ssmsTransSqlDetailBox.Text = "Erro ao consultar DMVs de transações (verifique permissão VIEW SERVER STATE):\r\n" + err;
                 }));
             });
         }
@@ -2908,18 +3255,37 @@ namespace TOTVSHub
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0)
             });
-            _ssmsDbCombo = new ComboBox { Width = 180, Height = 28, FontSize = 11.5, IsEditable = true };
-            foreach (string db in _ssmsOnlineDatabases) _ssmsDbCombo.Items.Add(db);
-            if (_ssmsDbCombo.Items.Count == 0) _ssmsDbCombo.Items.Add(_ssmsDatabase);
-            _ssmsDbCombo.Text = _ssmsDatabase;
-            _ssmsDbCombo.SelectionChanged += delegate
+            _ssmsDbCombo = new ComboBox { Width = 190, Height = 28, FontSize = 11.5, IsEditable = true };
+            string matchedDbItem = null;
+            foreach (string db in _ssmsOnlineDatabases)
             {
-                if (_ssmsDbCombo.SelectedItem != null)
+                _ssmsDbCombo.Items.Add(db);
+                if (string.Equals(db, _ssmsDatabase, StringComparison.OrdinalIgnoreCase))
+                    matchedDbItem = db;
+            }
+            if (_ssmsDbCombo.Items.Count == 0 && !string.IsNullOrWhiteSpace(_ssmsDatabase))
+            {
+                _ssmsDbCombo.Items.Add(_ssmsDatabase);
+                matchedDbItem = _ssmsDatabase;
+            }
+            if (matchedDbItem != null)
+                _ssmsDbCombo.SelectedItem = matchedDbItem;
+            else
+                _ssmsDbCombo.Text = _ssmsDatabase;
+
+            Action persistSelectedDbAsync = delegate
+            {
+                string chosen = _ssmsDbCombo.SelectedItem != null
+                    ? _ssmsDbCombo.SelectedItem.ToString()
+                    : (_ssmsDbCombo.Text ?? "").Trim();
+                if (!string.IsNullOrWhiteSpace(chosen) && !string.Equals(chosen, _ssmsDatabase, StringComparison.OrdinalIgnoreCase))
                 {
-                    _ssmsDatabase = _ssmsDbCombo.SelectedItem.ToString();
-                    SalvarSsmsConexaoPref();
+                    _ssmsDatabase = chosen;
+                    ThreadPool.QueueUserWorkItem(delegate { SalvarSsmsConexaoPref(); });
                 }
             };
+            _ssmsDbCombo.SelectionChanged += delegate { persistSelectedDbAsync(); };
+            _ssmsDbCombo.LostFocus += delegate { persistSelectedDbAsync(); };
             dbRightExtra.Children.Add(_ssmsDbCombo);
 
             Border subNav = CriarBarraNavegacaoSsms(SsmsViewMode.SsmsQueries, dbRightExtra);
@@ -3462,10 +3828,10 @@ namespace TOTVSHub
                 return;
             }
 
-            _ssmsDatabase = (_ssmsDbCombo != null && !string.IsNullOrWhiteSpace(_ssmsDbCombo.Text))
-                ? _ssmsDbCombo.Text.Trim()
-                : _ssmsDatabase;
-            SalvarSsmsConexaoPref();
+            string selectedDb = (_ssmsDbCombo != null && _ssmsDbCombo.SelectedItem != null)
+                ? _ssmsDbCombo.SelectedItem.ToString().Trim()
+                : ((_ssmsDbCombo != null && !string.IsNullOrWhiteSpace(_ssmsDbCombo.Text)) ? _ssmsDbCombo.Text.Trim() : _ssmsDatabase);
+            _ssmsDatabase = string.IsNullOrWhiteSpace(selectedDb) ? "master" : selectedDb;
 
             string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, _ssmsDatabase, _ssmsEncryptionMode, _ssmsTrustServerCert);
             List<string> statementsToRun = new List<string>(parsed.Statements);
@@ -3476,6 +3842,11 @@ namespace TOTVSHub
             _ssmsExecuting = true;
             if (_ssmsRunBtn != null) { _ssmsRunBtn.IsEnabled = false; _ssmsRunBtn.Content = "Executando..."; }
             if (_ssmsCancelBtn != null) { _ssmsCancelBtn.IsEnabled = true; _ssmsCancelBtn.Opacity = 1.0; }
+            if (_ssmsMessagesBox != null)
+                _ssmsMessagesBox.Text = string.Format("Executando {0} {1} em [{2}]...", statementsToRun.Count, statementsToRun.Count == 1 ? "query" : "queries", capturedDb);
+
+            // Salva o ultimo banco usado em background sem travar a UI
+            ThreadPool.QueueUserWorkItem(delegate { SalvarSsmsConexaoPref(); });
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -3597,11 +3968,14 @@ namespace TOTVSHub
                     if (_ssmsRunBtn != null) { _ssmsRunBtn.IsEnabled = true; _ssmsRunBtn.Content = "▶ Executar (F5)"; }
                     if (_ssmsCancelBtn != null) { _ssmsCancelBtn.IsEnabled = false; _ssmsCancelBtn.Opacity = 0.45; }
 
-                    if (overallSuccess)
+                    if (overallSuccess && !string.IsNullOrWhiteSpace(capturedDb))
                     {
+                        bool dbChanged = !string.Equals(_ssmsDatabase, capturedDb, StringComparison.OrdinalIgnoreCase);
                         _ssmsDatabase = capturedDb;
                         if (_ssmsDbCombo != null && !string.Equals(_ssmsDbCombo.Text, capturedDb, StringComparison.OrdinalIgnoreCase))
                             _ssmsDbCombo.Text = capturedDb;
+                        if (dbChanged)
+                            ThreadPool.QueueUserWorkItem(delegate { SalvarSsmsConexaoPref(); });
                     }
 
                     _ssmsLastResults = resultSets;
@@ -3640,8 +4014,9 @@ namespace TOTVSHub
                     entry.Success = overallSuccess;
                     entry.Summary = summary;
                     _ssmsHistory.Insert(0, entry);
-                    SalvarSsmsHistorico();
+                    if (_ssmsHistory.Count > 100) _ssmsHistory.RemoveRange(100, _ssmsHistory.Count - 100);
                     RenderizarHistoricoSsms();
+                    ThreadPool.QueueUserWorkItem(delegate { SalvarSsmsHistorico(); });
 
                     if (overallSuccess)
                         RegistrarUsoFuncionalidade("executou query no SSMS integrado");
@@ -3718,6 +4093,186 @@ namespace TOTVSHub
             return dt;
         }
 
+        private void AtualizarGridHistoricoLocksSsms()
+        {
+            if (_ssmsLockHistTab != null)
+            {
+                TextBlock hdr = _ssmsLockHistTab.Header as TextBlock;
+                if (hdr != null)
+                    hdr.Text = string.Format("Histórico de Locks ({0})", _ssmsLockHistory.Count);
+            }
+            if (_ssmsLockHistGrid == null) return;
+
+            DataTable dt = new DataTable();
+            dt.Columns.Add("Data/Hora", typeof(string));
+            dt.Columns.Add("Banco", typeof(string));
+            dt.Columns.Add("SPID Bloqueado", typeof(string));
+            dt.Columns.Add("Bloqueador", typeof(string));
+            dt.Columns.Add("WaitType", typeof(string));
+            dt.Columns.Add("Espera (ms)", typeof(string));
+            dt.Columns.Add("Login", typeof(string));
+            dt.Columns.Add("Programa", typeof(string));
+            dt.Columns.Add("SQL Bloqueado", typeof(string));
+            dt.Columns.Add("SQL Bloqueador", typeof(string));
+
+            foreach (SsmsLockHistoryEntry e in _ssmsLockHistory)
+            {
+                dt.Rows.Add(
+                    e.Timestamp ?? "",
+                    e.Database ?? "-",
+                    e.BlockedSpid.ToString(),
+                    e.BlockingSpid.ToString(),
+                    e.WaitType ?? "-",
+                    e.WaitMs.ToString(),
+                    e.Login ?? "-",
+                    e.ProgramName ?? "-",
+                    e.BlockedSql ?? "",
+                    e.BlockingSql ?? "");
+            }
+            PreencherColunasDataGridSsms(_ssmsLockHistGrid, dt);
+        }
+
+        private void ExportarHistoricoLocksCsv()
+        {
+            if (_ssmsLockHistory == null || _ssmsLockHistory.Count == 0)
+            {
+                StyledDialog.Info(this, "Exportar Histórico de Locks", "Nenhum lock registrado no histórico ainda.");
+                return;
+            }
+            SaveFileDialog sfd = new SaveFileDialog();
+            sfd.FileName = string.Format("ssms_historico_locks_{0:yyyyMMdd_HHmmss}.csv", DateTime.Now);
+            sfd.Filter = "CSV (*.csv)|*.csv";
+            if (sfd.ShowDialog(this) != true) return;
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("DataHora;Servidor;Banco;SPID_Bloqueado;SPID_Bloqueador;WaitType;EsperaMs;Login;Host;Programa;SQL_Bloqueado;SQL_Bloqueador");
+                foreach (SsmsLockHistoryEntry e in _ssmsLockHistory)
+                {
+                    sb.AppendLine(string.Join(";", new string[]
+                    {
+                        EscaparCelulaCsvSsms(e.Timestamp),
+                        EscaparCelulaCsvSsms(e.Server),
+                        EscaparCelulaCsvSsms(e.Database),
+                        e.BlockedSpid.ToString(),
+                        e.BlockingSpid.ToString(),
+                        EscaparCelulaCsvSsms(e.WaitType),
+                        e.WaitMs.ToString(),
+                        EscaparCelulaCsvSsms(e.Login),
+                        EscaparCelulaCsvSsms(e.Host),
+                        EscaparCelulaCsvSsms(e.ProgramName),
+                        EscaparCelulaCsvSsms(e.BlockedSql),
+                        EscaparCelulaCsvSsms(e.BlockingSql)
+                    }));
+                }
+                File.WriteAllText(sfd.FileName, "\uFEFF" + sb.ToString(), Encoding.UTF8);
+                StyledDialog.Info(this, "CSV Exportado", "Histórico de locks exportado com sucesso!", sfd.FileName);
+            }
+            catch (Exception ex)
+            {
+                StyledDialog.Info(this, "Erro ao Exportar", ex.Message);
+            }
+        }
+
+        private static void CopiarSelecaoDataGridSsms(DataGrid dg, bool includeHeaders, bool trimValues, bool fullRows)
+        {
+            if (dg == null) return;
+            try
+            {
+                Dictionary<DataRowView, SortedDictionary<int, string>> rowMap = new Dictionary<DataRowView, SortedDictionary<int, string>>();
+                List<DataRowView> orderedRows = new List<DataRowView>();
+                SortedSet<int> usedColIndices = new SortedSet<int>();
+
+                if (fullRows)
+                {
+                    HashSet<DataRowView> seen = new HashSet<DataRowView>();
+                    if (dg.SelectedItems != null && dg.SelectedItems.Count > 0)
+                    {
+                        foreach (object obj in dg.SelectedItems)
+                        {
+                            DataRowView drv = obj as DataRowView;
+                            if (drv != null && seen.Add(drv)) orderedRows.Add(drv);
+                        }
+                    }
+                    if (dg.SelectedCells != null)
+                    {
+                        foreach (DataGridCellInfo ci in dg.SelectedCells)
+                        {
+                            DataRowView drv = ci.Item as DataRowView;
+                            if (drv != null && seen.Add(drv)) orderedRows.Add(drv);
+                        }
+                    }
+                    for (int c = 0; c < dg.Columns.Count; c++) usedColIndices.Add(c);
+                    foreach (DataRowView drv in orderedRows)
+                    {
+                        SortedDictionary<int, string> cols = new SortedDictionary<int, string>();
+                        for (int c = 0; c < dg.Columns.Count && c < drv.Row.ItemArray.Length; c++)
+                        {
+                            string v = Convert.ToString(drv.Row[c]) ?? "";
+                            if (trimValues) v = v.Trim();
+                            cols[c] = v;
+                        }
+                        rowMap[drv] = cols;
+                    }
+                }
+                else if (dg.SelectedCells != null && dg.SelectedCells.Count > 0)
+                {
+                    foreach (DataGridCellInfo ci in dg.SelectedCells)
+                    {
+                        DataRowView drv = ci.Item as DataRowView;
+                        if (drv == null || ci.Column == null) continue;
+                        int colIdx = dg.Columns.IndexOf(ci.Column);
+                        if (colIdx < 0 || colIdx >= drv.Row.ItemArray.Length) continue;
+
+                        if (!rowMap.ContainsKey(drv))
+                        {
+                            rowMap[drv] = new SortedDictionary<int, string>();
+                            orderedRows.Add(drv);
+                        }
+                        string v = Convert.ToString(drv.Row[colIdx]) ?? "";
+                        if (trimValues) v = v.Trim();
+                        rowMap[drv][colIdx] = v;
+                        usedColIndices.Add(colIdx);
+                    }
+                }
+
+                if (orderedRows.Count == 0 || usedColIndices.Count == 0)
+                    return;
+
+                StringBuilder sb = new StringBuilder();
+                if (includeHeaders)
+                {
+                    bool firstH = true;
+                    foreach (int c in usedColIndices)
+                    {
+                        if (!firstH) sb.Append('\t');
+                        firstH = false;
+                        sb.Append(c < dg.Columns.Count ? Convert.ToString(dg.Columns[c].Header) : "");
+                    }
+                    sb.AppendLine();
+                }
+
+                for (int r = 0; r < orderedRows.Count; r++)
+                {
+                    SortedDictionary<int, string> cols = rowMap[orderedRows[r]];
+                    bool firstC = true;
+                    foreach (int c in usedColIndices)
+                    {
+                        if (!firstC) sb.Append('\t');
+                        firstC = false;
+                        string v;
+                        if (cols.TryGetValue(c, out v))
+                            sb.Append(v);
+                    }
+                    if (r < orderedRows.Count - 1)
+                        sb.AppendLine();
+                }
+
+                Clipboard.SetText(sb.ToString());
+            }
+            catch { }
+        }
+
         private DataGrid CriarDataGridBaseSsms()
         {
             DataGrid dg = new DataGrid();
@@ -3727,9 +4282,19 @@ namespace TOTVSHub
             dg.CanUserDeleteRows = false;
             dg.CanUserResizeColumns = true;
             dg.CanUserSortColumns = true;
+            dg.SelectionMode = DataGridSelectionMode.Extended;
             dg.SelectionUnit = DataGridSelectionUnit.CellOrRowHeader;
+            dg.ClipboardCopyMode = DataGridClipboardCopyMode.ExcludeHeader;
             dg.HeadersVisibility = DataGridHeadersVisibility.All;
             dg.GridLinesVisibility = DataGridGridLinesVisibility.All;
+
+            // Virtualizacao estrita: elimina 100% do travamento em tabelas Protheus com dezenas/centenas de colunas
+            dg.EnableRowVirtualization = true;
+            dg.EnableColumnVirtualization = true;
+            dg.RowHeight = 24;
+            VirtualizingStackPanel.SetIsVirtualizing(dg, true);
+            VirtualizingStackPanel.SetVirtualizationMode(dg, VirtualizationMode.Recycling);
+
             dg.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#080D16" : "#FFFFFF");
             dg.RowBackground = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0B1220" : "#FFFFFF");
             dg.AlternatingRowBackground = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0F172A" : "#F8FAFC");
@@ -3750,23 +4315,68 @@ namespace TOTVSHub
             dg.ColumnHeaderStyle = colHeaderStyle;
 
             Style cellStyle = new Style(typeof(DataGridCell));
-            cellStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 3, 6, 3)));
+            cellStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 2, 6, 2)));
             cellStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
             dg.CellStyle = cellStyle;
+
+            // Atalhos de copia: Ctrl+C copia SOMENTE os valores das celulas (sem nome da coluna); Ctrl+Shift+C copia com cabecalhos
+            dg.PreviewKeyDown += delegate(object s, KeyEventArgs ev)
+            {
+                if (ev.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    bool withHeaders = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                    CopiarSelecaoDataGridSsms(dg, withHeaders, false, false);
+                    ev.Handled = true;
+                }
+            };
+
+            // Menu de contexto rico nas celulas de resultado
+            ContextMenu cm = UiTheme.CreateDarkContextMenu();
+            cm.Items.Add(UiTheme.CreateDarkMenuItem("Copiar célula(s) — só valores (Ctrl+C)", UiTheme.CreateCopyIcon(UiTheme.AccentLightBlue, 13), delegate
+            {
+                CopiarSelecaoDataGridSsms(dg, false, false, false);
+            }));
+            cm.Items.Add(UiTheme.CreateDarkMenuItem("Copiar só valores sem espaços (Trim)", UiTheme.CreateCopyIcon(UiTheme.AccentGreen, 13), delegate
+            {
+                CopiarSelecaoDataGridSsms(dg, false, true, false);
+            }));
+            cm.Items.Add(UiTheme.CreateDarkMenuItem("Copiar com nome das colunas (Ctrl+Shift+C)", UiTheme.CreateCopyIcon(UiTheme.TextSecondary, 13), delegate
+            {
+                CopiarSelecaoDataGridSsms(dg, true, false, false);
+            }));
+            cm.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
+            cm.Items.Add(UiTheme.CreateDarkMenuItem("Copiar linha inteira (só valores)", UiTheme.CreateSourcesListIcon(UiTheme.TextSecondary, 13), delegate
+            {
+                CopiarSelecaoDataGridSsms(dg, false, false, true);
+            }));
+            dg.ContextMenu = cm;
 
             return dg;
         }
 
         private static void PreencherColunasDataGridSsms(DataGrid dg, DataTable dt)
         {
+            dg.ItemsSource = null;
             dg.Columns.Clear();
+
+            int sampleRows = Math.Min(dt.Rows.Count, 25);
             for (int i = 0; i < dt.Columns.Count; i++)
             {
+                string colName = dt.Columns[i].ColumnName ?? "";
+                int maxLen = colName.Length;
+                for (int r = 0; r < sampleRows; r++)
+                {
+                    string val = Convert.ToString(dt.Rows[r][i]) ?? "";
+                    if (val.Length > maxLen) maxLen = val.Length;
+                }
+                double calcWidth = Math.Max(76.0, Math.Min(300.0, maxLen * 7.4 + 24.0));
+
                 DataGridTextColumn col = new DataGridTextColumn();
-                col.Header = dt.Columns[i].ColumnName;
+                col.Header = colName;
                 col.Binding = new Binding(string.Format("[{0}]", i));
-                col.MinWidth = 65;
-                col.MaxWidth = 420;
+                col.Width = new DataGridLength(calcWidth);
+                col.MinWidth = 60;
+                col.MaxWidth = 460;
                 dg.Columns.Add(col);
             }
             dg.ItemsSource = dt.DefaultView;

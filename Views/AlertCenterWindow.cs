@@ -150,6 +150,11 @@ namespace TOTVSHub
                         catHex = "#8B5CF6";
                         catLabel = "Porta Externa";
                     }
+                    else if (string.Equals(cat, "SqlLock", StringComparison.OrdinalIgnoreCase))
+                    {
+                        catHex = "#EF4444";
+                        catLabel = "SQL Lock";
+                    }
 
                     Border catPill = new Border();
                     catPill.Background = UiTheme.TagBg;
