@@ -5,7 +5,9 @@ using System.Data.SqlClient;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -14,6 +16,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Path = System.IO.Path;
 
@@ -21,6 +24,15 @@ namespace TOTVSHub
 {
     public partial class MainWindow : Window
     {
+        private enum SsmsViewMode
+        {
+            ToolsHome = 0,
+            SsmsMenu = 1,
+            SsmsQueries = 2,
+            SsmsBackup = 3,
+            SsmsTransactions = 4
+        }
+
         private class SsmsHistoryEntry
         {
             public string Timestamp { get; set; }
@@ -29,6 +41,18 @@ namespace TOTVSHub
             public string Sql { get; set; }
             public bool Success { get; set; }
             public string Summary { get; set; }
+        }
+
+        private class SsmsBackupHistoryEntry
+        {
+            public string Timestamp { get; set; }
+            public string Database { get; set; }
+            public string FileName { get; set; }
+            public string FullPath { get; set; }
+            public long SizeBytes { get; set; }
+            public string BackupType { get; set; }
+            public string Source { get; set; }
+            public DateTime SortDate { get; set; }
         }
 
         private class SsmsParsedBatch
@@ -44,14 +68,26 @@ namespace TOTVSHub
             public int QueryIndex;
         }
 
-        private bool _isInSsmsSubView = false;
-        private string _ssmsServer = "localhost";
+        private const string DefaultSqlBackupFolder = @"C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Backup";
+
+        private SsmsViewMode _ssmsViewMode = SsmsViewMode.ToolsHome;
+        private bool _ssmsPrefsLoaded = false;
+
+        private string _ssmsServer = "";
         private bool _ssmsUseSqlAuth = false;
         private string _ssmsUser = "sa";
         private string _ssmsPassword = "";
+        private bool _ssmsRememberPassword = true;
+        private string _ssmsEncryptionMode = "Obrigatório";
+        private bool _ssmsTrustServerCert = true;
         private string _ssmsDatabase = "master";
+        private string _ssmsServerVersion = "";
+        private string _ssmsBackupFolder = DefaultSqlBackupFolder;
+        private List<string> _ssmsOnlineDatabases = new List<string>();
+
         private bool _ssmsConnected = false;
         private bool _ssmsExecuting = false;
+        private bool _ssmsBackupRunning = false;
         private SqlCommand _ssmsActiveCommand = null;
         private readonly object _ssmsCmdLock = new object();
 
@@ -59,15 +95,8 @@ namespace TOTVSHub
         private List<SsmsResultSetInfo> _ssmsLastResults = new List<SsmsResultSetInfo>();
         private string _ssmsLastEditorText = "SELECT TOP 50 name, database_id, state_desc\r\nFROM sys.databases\r\nORDER BY name;";
 
-        private ComboBox _ssmsServerCombo;
-        private ComboBox _ssmsAuthCombo;
-        private StackPanel _ssmsSqlCredsPanel;
-        private TextBox _ssmsUserBox;
-        private PasswordBox _ssmsPassBox;
+        // Queries UI refs
         private ComboBox _ssmsDbCombo;
-        private Button _ssmsConnectBtn;
-        private Ellipse _ssmsStatusDot;
-        private TextBlock _ssmsStatusText;
         private TextBox _ssmsEditorBox;
         private TextBlock _ssmsQueryCountBadgeText;
         private Border _ssmsQueryCountBadge;
@@ -80,6 +109,32 @@ namespace TOTVSHub
         private StackPanel _ssmsHistoryListPanel;
         private TextBlock _ssmsHistoryCountText;
 
+        // Backup UI refs
+        private ComboBox _ssmsBackupDbCombo;
+        private TextBox _ssmsBackupFolderBox;
+        private TextBox _ssmsBackupFileNameBox;
+        private CheckBox _ssmsBackupCompressionChk;
+        private Button _ssmsBackupStartBtn;
+        private ProgressBar _ssmsBackupProgressBar;
+        private TextBlock _ssmsBackupStatusText;
+        private StackPanel _ssmsBackupHistoryListPanel;
+        private TextBlock _ssmsBackupHistoryCountText;
+
+        // Transactions UI refs
+        private DispatcherTimer _ssmsTransTimer;
+        private bool _ssmsTransAutoRefresh = true;
+        private bool _ssmsTransOnlyActive = true;
+        private bool _ssmsTransLoading = false;
+        private string _ssmsTransFilterDb = "(Todos os bancos)";
+        private DataGrid _ssmsTransGrid;
+        private TextBox _ssmsTransSqlDetailBox;
+        private TextBlock _ssmsTransActiveCountTxt;
+        private TextBlock _ssmsTransBlockedCountTxt;
+        private TextBlock _ssmsTransOpenCountTxt;
+        private TextBlock _ssmsTransLastUpdateTxt;
+        private Button _ssmsTransKillBtn;
+        private int _ssmsTransSelectedSpid = 0;
+
         private string ObterCaminhoSsmsConnPref()
         {
             return !string.IsNullOrEmpty(_appDataDir) ? Path.Combine(_appDataDir, "ssms_conn.json") : null;
@@ -90,8 +145,61 @@ namespace TOTVSHub
             return !string.IsNullOrEmpty(_appDataDir) ? Path.Combine(_appDataDir, "ssms_history.json") : null;
         }
 
+        private static string ProtegerSenhaDpapi(string plainText)
+        {
+            if (string.IsNullOrEmpty(plainText)) return "";
+            try
+            {
+                byte[] raw = Encoding.UTF8.GetBytes(plainText);
+                byte[] enc = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser);
+                return Convert.ToBase64String(enc);
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private static string DesprotegerSenhaDpapi(string protectedBase64)
+        {
+            if (string.IsNullOrEmpty(protectedBase64)) return "";
+            try
+            {
+                byte[] enc = Convert.FromBase64String(protectedBase64);
+                byte[] raw = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
+                return Encoding.UTF8.GetString(raw);
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private static string DetectarPastaBackupPadraoLocal()
+        {
+            string[] candidates = new string[]
+            {
+                @"C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Backup",
+                @"C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\Backup",
+                @"C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\Backup",
+                @"C:\Program Files\Microsoft SQL Server\MSSQL14.MSSQLSERVER\MSSQL\Backup",
+                @"C:\Program Files\Microsoft SQL Server\MSSQL16.SQLEXPRESS\MSSQL\Backup",
+                @"C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\Backup"
+            };
+            foreach (string c in candidates)
+            {
+                try { if (Directory.Exists(c)) return c; } catch { }
+            }
+            return DefaultSqlBackupFolder;
+        }
+
         private void CarregarSsmsPreferenciasEHistorico()
         {
+            if (_ssmsPrefsLoaded) return;
+            _ssmsPrefsLoaded = true;
+            _ssmsServer = Environment.MachineName;
+            _ssmsBackupFolder = DetectarPastaBackupPadraoLocal();
+
             try
             {
                 string connPath = ObterCaminhoSsmsConnPref();
@@ -102,13 +210,25 @@ namespace TOTVSHub
                     if (d != null)
                     {
                         if (d.ContainsKey("server") && d["server"] != null && !string.IsNullOrWhiteSpace(d["server"].ToString()))
+                        {
                             _ssmsServer = d["server"].ToString().Trim();
+                        }
                         if (d.ContainsKey("useSqlAuth") && d["useSqlAuth"] != null)
                             _ssmsUseSqlAuth = Convert.ToBoolean(d["useSqlAuth"]);
                         if (d.ContainsKey("user") && d["user"] != null)
                             _ssmsUser = d["user"].ToString().Trim();
+                        if (d.ContainsKey("rememberPassword") && d["rememberPassword"] != null)
+                            _ssmsRememberPassword = Convert.ToBoolean(d["rememberPassword"]);
+                        if (_ssmsRememberPassword && d.ContainsKey("passwordEnc") && d["passwordEnc"] != null)
+                            _ssmsPassword = DesprotegerSenhaDpapi(d["passwordEnc"].ToString());
+                        if (d.ContainsKey("encryption") && d["encryption"] != null && !string.IsNullOrWhiteSpace(d["encryption"].ToString()))
+                            _ssmsEncryptionMode = d["encryption"].ToString().Trim();
+                        if (d.ContainsKey("trustCert") && d["trustCert"] != null)
+                            _ssmsTrustServerCert = Convert.ToBoolean(d["trustCert"]);
                         if (d.ContainsKey("database") && d["database"] != null && !string.IsNullOrWhiteSpace(d["database"].ToString()))
                             _ssmsDatabase = d["database"].ToString().Trim();
+                        if (d.ContainsKey("backupFolder") && d["backupFolder"] != null && !string.IsNullOrWhiteSpace(d["backupFolder"].ToString()))
+                            _ssmsBackupFolder = d["backupFolder"].ToString().Trim();
                     }
                 }
             }
@@ -136,10 +256,15 @@ namespace TOTVSHub
                 string connPath = ObterCaminhoSsmsConnPref();
                 if (string.IsNullOrEmpty(connPath)) return;
                 Dictionary<string, object> d = new Dictionary<string, object>();
-                d["server"] = _ssmsServer ?? "localhost";
+                d["server"] = _ssmsServer ?? Environment.MachineName;
                 d["useSqlAuth"] = _ssmsUseSqlAuth;
                 d["user"] = _ssmsUser ?? "";
+                d["rememberPassword"] = _ssmsRememberPassword;
+                d["passwordEnc"] = (_ssmsUseSqlAuth && _ssmsRememberPassword) ? ProtegerSenhaDpapi(_ssmsPassword) : "";
+                d["encryption"] = _ssmsEncryptionMode ?? "Obrigatório";
+                d["trustCert"] = _ssmsTrustServerCert;
                 d["database"] = _ssmsDatabase ?? "master";
+                d["backupFolder"] = _ssmsBackupFolder ?? DefaultSqlBackupFolder;
                 JavaScriptSerializer js = new JavaScriptSerializer();
                 File.WriteAllText(connPath, js.Serialize(d), Encoding.UTF8);
             }
@@ -161,19 +286,97 @@ namespace TOTVSHub
             catch { }
         }
 
+        private void PararTimerTransacoesSsms()
+        {
+            if (_ssmsTransTimer != null)
+            {
+                _ssmsTransTimer.Stop();
+                _ssmsTransTimer = null;
+            }
+        }
+
+        private List<string> ObterServidoresSqlSugeridos()
+        {
+            List<string> servers = new List<string>();
+            Action<string> addUnique = delegate(string s)
+            {
+                string t = (s ?? "").Trim();
+                if (!string.IsNullOrEmpty(t) && !servers.Any(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase)))
+                    servers.Add(t);
+            };
+
+            addUnique(_ssmsServer);
+            addUnique(Environment.MachineName);
+            addUnique("localhost");
+            addUnique(@".\SQLEXPRESS");
+            addUnique("(local)");
+            addUnique("127.0.0.1");
+
+            if (_dbAccessConfig != null && _dbAccessConfig.Environments != null)
+            {
+                foreach (DbAccessEnvironment env in _dbAccessConfig.Environments)
+                {
+                    if (env != null && !string.IsNullOrWhiteSpace(env.Server))
+                        addUnique(env.Server);
+                }
+            }
+            return servers;
+        }
+
+        private string ConstruirConnectionStringSsms(string server, bool useSqlAuth, string user, string pass, string database, string encMode, bool trustCert)
+        {
+            SqlConnectionStringBuilder csb = new SqlConnectionStringBuilder();
+            csb.DataSource = string.IsNullOrWhiteSpace(server) ? Environment.MachineName : server.Trim();
+            csb.InitialCatalog = string.IsNullOrWhiteSpace(database) ? "master" : database.Trim();
+            csb.ConnectTimeout = 8;
+            csb.Encrypt = !string.Equals(encMode, "Opcional", StringComparison.OrdinalIgnoreCase);
+            csb.TrustServerCertificate = trustCert;
+            csb.ApplicationName = "TOTVSHub SSMS";
+            if (useSqlAuth)
+            {
+                csb.IntegratedSecurity = false;
+                csb.UserID = (user ?? "").Trim();
+                csb.Password = pass ?? "";
+            }
+            else
+            {
+                csb.IntegratedSecurity = true;
+            }
+            return csb.ConnectionString;
+        }
+
+        // ====================================================================
+        //  TELA PRINCIPAL DA ABA FERRAMENTAS
+        // ====================================================================
         private void ShowFerramentasView()
         {
+            PararTimerTransacoesSsms();
             _isInDashboardView = false;
             _currentTab = HubActiveTab.Ferramentas;
+            CarregarSsmsPreferenciasEHistorico();
 
-            if (_ssmsHistory.Count == 0)
-                CarregarSsmsPreferenciasEHistorico();
-
-            if (_isInSsmsSubView)
+            if (_ssmsViewMode == SsmsViewMode.SsmsMenu && _ssmsConnected)
             {
-                ShowSsmsIntegratedView();
+                ShowSsmsHubView();
                 return;
             }
+            if (_ssmsViewMode == SsmsViewMode.SsmsQueries && _ssmsConnected)
+            {
+                ShowSsmsQueriesView();
+                return;
+            }
+            if (_ssmsViewMode == SsmsViewMode.SsmsBackup && _ssmsConnected)
+            {
+                ShowSsmsBackupView();
+                return;
+            }
+            if (_ssmsViewMode == SsmsViewMode.SsmsTransactions && _ssmsConnected)
+            {
+                ShowSsmsTransactionsView();
+                return;
+            }
+
+            _ssmsViewMode = SsmsViewMode.ToolsHome;
 
             Grid rootGrid = new Grid();
             rootGrid.Background = UiTheme.BgWindow;
@@ -218,10 +421,10 @@ namespace TOTVSHub
 
             WrapPanel toolsWrap = new WrapPanel { Orientation = Orientation.Horizontal };
 
-            // Card principal: SSMS (SQL Server Management Studio integrado)
+            // Card principal: SSMS (com icone moderno SSMS 21 Fluent azul/ciano)
             Border ssmsCard = new Border();
-            ssmsCard.Width = 370;
-            ssmsCard.MinHeight = 168;
+            ssmsCard.Width = 390;
+            ssmsCard.MinHeight = 176;
             ssmsCard.Background = UiTheme.BgCard;
             ssmsCard.BorderBrush = UiTheme.BorderSubtle;
             ssmsCard.BorderThickness = new Thickness(1);
@@ -230,7 +433,7 @@ namespace TOTVSHub
             ssmsCard.Margin = new Thickness(0, 0, 14, 14);
             ssmsCard.Cursor = Cursors.Hand;
 
-            Brush ssmsAccent = UiTheme.BrushFromHex("#F59E0B");
+            Brush ssmsAccent = UiTheme.BrushFromHex("#38BDF8");
             ssmsCard.MouseEnter += delegate
             {
                 ssmsCard.BorderBrush = ssmsAccent;
@@ -250,14 +453,14 @@ namespace TOTVSHub
             DockPanel topRow = new DockPanel();
 
             Border iconBox = new Border();
-            iconBox.Width = 48;
-            iconBox.Height = 48;
-            iconBox.CornerRadius = new CornerRadius(10);
-            iconBox.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#1E1B14" : "#FFFBEB");
-            iconBox.BorderBrush = ssmsAccent;
+            iconBox.Width = 52;
+            iconBox.Height = 52;
+            iconBox.CornerRadius = new CornerRadius(12);
+            iconBox.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0D1526" : "#EFF6FF");
+            iconBox.BorderBrush = UiTheme.BrushFromHex("#2563EB");
             iconBox.BorderThickness = new Thickness(1.2);
             iconBox.Margin = new Thickness(0, 0, 14, 0);
-            iconBox.Child = CriarIconeOficialSsms(30);
+            iconBox.Child = CriarIconeOficialSsms(34);
             DockPanel.SetDock(iconBox, Dock.Left);
             topRow.Children.Add(iconBox);
 
@@ -271,7 +474,7 @@ namespace TOTVSHub
             statusBadge.Child = new TextBlock
             {
                 Text = _ssmsConnected ? "● Conectado" : "SQL Server",
-                Foreground = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.AccentAmber,
+                Foreground = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.AccentLightBlue,
                 FontSize = 10,
                 FontWeight = FontWeights.Bold
             };
@@ -281,15 +484,15 @@ namespace TOTVSHub
             StackPanel titleCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titleCol.Children.Add(new TextBlock
             {
-                Text = "SSMS — SQL Query Studio",
+                Text = "SQL Server (SSMS)",
                 Foreground = UiTheme.TextPrimary,
-                FontSize = 15,
+                FontSize = 15.5,
                 FontWeight = FontWeights.Bold
             });
             titleCol.Children.Add(new TextBlock
             {
-                Text = "Microsoft SQL Server integrado",
-                Foreground = UiTheme.AccentAmber,
+                Text = _ssmsConnected ? ("Conectado em " + _ssmsServer) : "Queries • Backup (.bak) • Transações",
+                Foreground = UiTheme.AccentLightBlue,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 2, 0, 0)
@@ -300,7 +503,7 @@ namespace TOTVSHub
 
             TextBlock desc = new TextBlock
             {
-                Text = "Conecte diretamente ao banco de dados SQL Server, execute até 2 queries por vez terminadas em ';' (SELECT, UPDATE, INSERT, DELETE, EXEC, DDL, CTEs) com retorno em grade, mensagens e histórico à esquerda.",
+                Text = "Conecte ao SQL Server com a tela oficial de logon, faça backups (.bak) com histórico e tamanho em disco, execute até 2 queries por vez com histórico e monitore transações ao vivo.",
                 Foreground = UiTheme.TextSecondary,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -322,7 +525,7 @@ namespace TOTVSHub
 
             TextBlock openTxt = new TextBlock
             {
-                Text = "Abrir SSMS →",
+                Text = _ssmsConnected ? "Abrir SSMS →" : "Conectar ao Servidor →",
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
@@ -338,8 +541,7 @@ namespace TOTVSHub
             ssmsCard.Child = cardGrid;
             ssmsCard.MouseLeftButtonUp += delegate
             {
-                _isInSsmsSubView = true;
-                ShowSsmsIntegratedView();
+                AbrirFluxoSsms(false);
             };
 
             toolsWrap.Children.Add(ssmsCard);
@@ -351,234 +553,1966 @@ namespace TOTVSHub
             RegistrarAbaEmCache(HubActiveTab.Ferramentas, rootGrid);
         }
 
-        private List<string> ObterServidoresSqlSugeridos()
+        private void AbrirFluxoSsms(bool forceLoginDialog)
         {
-            List<string> servers = new List<string>();
-            Action<string> addUnique = delegate(string s)
+            CarregarSsmsPreferenciasEHistorico();
+            if (_ssmsConnected && !forceLoginDialog)
             {
-                string t = (s ?? "").Trim();
-                if (!string.IsNullOrEmpty(t) && !servers.Any(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase)))
-                    servers.Add(t);
+                ShowSsmsHubView();
+                return;
+            }
+
+            bool ok = AbrirModalConectarSqlServer();
+            if (ok)
+            {
+                ShowSsmsHubView();
+            }
+        }
+
+        // ====================================================================
+        //  MODAL "CONECTAR AO SERVIDOR" (ESTILO OFICIAL SSMS)
+        // ====================================================================
+        private bool AbrirModalConectarSqlServer()
+        {
+            CarregarSsmsPreferenciasEHistorico();
+
+            Window dlg = new Window();
+            dlg.Title = "Conectar ao Servidor";
+            dlg.Owner = this;
+            dlg.Width = 500;
+            dlg.Height = 520;
+            dlg.MinWidth = 460;
+            dlg.MinHeight = 480;
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+
+            Border shell = new Border { Background = UiTheme.BgWindow };
+
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Banner "SQL Server"
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Faixa laranja/azul
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Form
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Status
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
+
+            // Banner "SQL Server" com icone SSMS 21
+            Border banner = new Border
+            {
+                Background = UiTheme.BgCard,
+                Padding = new Thickness(20, 16, 20, 14)
+            };
+            StackPanel bannerCenter = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            UIElement bannerIcon = CriarIconeOficialSsms(36);
+            FrameworkElement feBi = bannerIcon as FrameworkElement;
+            if (feBi != null) feBi.Margin = new Thickness(0, 0, 12, 0);
+            bannerCenter.Children.Add(bannerIcon);
+            bannerCenter.Children.Add(new TextBlock
+            {
+                Text = "SQL Server",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 24,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            banner.Child = bannerCenter;
+            Grid.SetRow(banner, 0);
+            root.Children.Add(banner);
+
+            // Linha degradê caracteristica do SSMS (laranja -> azul)
+            Border accentStripe = new Border
+            {
+                Height = 3,
+                Background = new LinearGradientBrush(Color.FromRgb(249, 115, 22), Color.FromRgb(56, 189, 248), 0)
+            };
+            Grid.SetRow(accentStripe, 1);
+            root.Children.Add(accentStripe);
+
+            // Formulario Logon + Seguranca de Conexao
+            ScrollViewer formScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(22, 16, 22, 10)
             };
 
-            addUnique(_ssmsServer);
-            addUnique("localhost");
-            addUnique(@".\SQLEXPRESS");
-            addUnique("(local)");
-            addUnique("127.0.0.1");
+            StackPanel formStack = new StackPanel();
 
-            if (_dbAccessConfig != null && _dbAccessConfig.Environments != null)
+            // Helper de titulo de secao com linha horizontal
+            Func<string, UIElement> makeSectionLine = delegate(string secTitle)
             {
-                foreach (DbAccessEnvironment env in _dbAccessConfig.Environments)
+                Grid sg = new Grid { Margin = new Thickness(0, 4, 0, 10) };
+                sg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                sg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                TextBlock tb = new TextBlock
                 {
-                    if (env != null && !string.IsNullOrWhiteSpace(env.Server))
-                        addUnique(env.Server);
+                    Text = secTitle,
+                    Foreground = UiTheme.AccentLightBlue,
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 0, 10, 0)
+                };
+                Border line = new Border
+                {
+                    Height = 1,
+                    Background = UiTheme.BorderSubtle,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(tb, 0);
+                Grid.SetColumn(line, 1);
+                sg.Children.Add(tb);
+                sg.Children.Add(line);
+                return sg;
+            };
+
+            Func<string, UIElement, UIElement> makeFormRow = delegate(string labelText, UIElement ctrl)
+            {
+                Grid rg = new Grid { Margin = new Thickness(0, 0, 0, 9) };
+                rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(155) });
+                rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                TextBlock lbl = new TextBlock
+                {
+                    Text = labelText,
+                    Foreground = UiTheme.TextSecondary,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 10, 0)
+                };
+                Grid.SetColumn(lbl, 0);
+                Grid.SetColumn(ctrl, 1);
+                rg.Children.Add(lbl);
+                rg.Children.Add(ctrl);
+                return rg;
+            };
+
+            formStack.Children.Add(makeSectionLine("Servidor"));
+
+            ComboBox cbServerType = new ComboBox { Height = 28, FontSize = 12, IsEnabled = false };
+            cbServerType.Items.Add("Mecanismo de Banco de Dados");
+            cbServerType.SelectedIndex = 0;
+            formStack.Children.Add(makeFormRow("Tipo de servidor:", cbServerType));
+
+            ComboBox cbServerName = new ComboBox { Height = 28, FontSize = 12, IsEditable = true };
+            foreach (string s in ObterServidoresSqlSugeridos())
+                cbServerName.Items.Add(s);
+            cbServerName.Text = !string.IsNullOrWhiteSpace(_ssmsServer) ? _ssmsServer : Environment.MachineName;
+            formStack.Children.Add(makeFormRow("Nome do servidor:", cbServerName));
+
+            ComboBox cbAuth = new ComboBox { Height = 28, FontSize = 12 };
+            cbAuth.Items.Add("Autenticação do Windows");
+            cbAuth.Items.Add("Autenticação do SQL Server");
+            cbAuth.SelectedIndex = _ssmsUseSqlAuth ? 1 : 0;
+            formStack.Children.Add(makeFormRow("Autenticação:", cbAuth));
+
+            TextBox txtLogon = new TextBox
+            {
+                Height = 28,
+                FontSize = 12,
+                Text = _ssmsUser ?? "",
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.AccentLightBlue,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 4, 8, 4),
+                IsEnabled = _ssmsUseSqlAuth
+            };
+            formStack.Children.Add(makeFormRow("   Logon:", txtLogon));
+
+            PasswordBox txtSenha = new PasswordBox
+            {
+                Height = 28,
+                FontSize = 12,
+                Password = _ssmsPassword ?? "",
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.AccentLightBlue,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 4, 8, 4),
+                IsEnabled = _ssmsUseSqlAuth
+            };
+            formStack.Children.Add(makeFormRow("   Senha:", txtSenha));
+
+            CheckBox chkRemember = new CheckBox
+            {
+                Content = "Lembrar senha",
+                IsChecked = _ssmsRememberPassword,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                IsEnabled = _ssmsUseSqlAuth,
+                Margin = new Thickness(155, 0, 0, 12)
+            };
+            formStack.Children.Add(chkRemember);
+
+            cbAuth.SelectionChanged += delegate
+            {
+                bool isSql = (cbAuth.SelectedIndex == 1);
+                txtLogon.IsEnabled = isSql;
+                txtSenha.IsEnabled = isSql;
+                chkRemember.IsEnabled = isSql;
+            };
+
+            formStack.Children.Add(makeSectionLine("Segurança de Conexão"));
+
+            ComboBox cbEncrypt = new ComboBox { Height = 28, FontSize = 12 };
+            cbEncrypt.Items.Add("Obrigatório");
+            cbEncrypt.Items.Add("Opcional");
+            cbEncrypt.SelectedIndex = string.Equals(_ssmsEncryptionMode, "Opcional", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            formStack.Children.Add(makeFormRow("Criptografia:", cbEncrypt));
+
+            CheckBox chkTrustCert = new CheckBox
+            {
+                Content = "Certificado do Servidor Confiável",
+                IsChecked = _ssmsTrustServerCert,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                Margin = new Thickness(155, 2, 0, 6)
+            };
+            formStack.Children.Add(chkTrustCert);
+
+            formScroll.Content = formStack;
+            Grid.SetRow(formScroll, 2);
+            root.Children.Add(formScroll);
+
+            // Status de conexao no modal
+            TextBlock txtConnStatus = new TextBlock
+            {
+                Text = "",
+                Foreground = UiTheme.AccentLightBlue,
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(22, 2, 22, 8),
+                Visibility = Visibility.Collapsed
+            };
+            Grid.SetRow(txtConnStatus, 3);
+            root.Children.Add(txtConnStatus);
+
+            // Footer
+            Border footerBar = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(20, 12, 20, 12)
+            };
+            StackPanel btnRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            bool connectedOk = false;
+            bool isConnecting = false;
+
+            Button btnConnect = UiTheme.CreateActionButton("Conectar", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnConnect.Height = 32;
+            btnConnect.Padding = new Thickness(20, 0, 20, 0);
+            btnConnect.Margin = new Thickness(0, 0, 8, 0);
+
+            Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnCancel.Height = 32;
+            btnCancel.Padding = new Thickness(16, 0, 16, 0);
+            btnCancel.Click += delegate { dlg.Close(); };
+
+            Action doConnect = delegate
+            {
+                if (isConnecting) return;
+                string srv = (cbServerName.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(srv)) srv = Environment.MachineName;
+                bool useSql = (cbAuth.SelectedIndex == 1);
+                string usr = (txtLogon.Text ?? "").Trim();
+                string pwd = txtSenha.Password ?? "";
+                bool remember = (chkRemember.IsChecked == true);
+                string encMode = cbEncrypt.SelectedItem != null ? cbEncrypt.SelectedItem.ToString() : "Obrigatório";
+                bool trust = (chkTrustCert.IsChecked == true);
+
+                isConnecting = true;
+                btnConnect.IsEnabled = false;
+                btnConnect.Content = "Conectando...";
+                txtConnStatus.Text = "Testando conexão com " + srv + "...";
+                txtConnStatus.Foreground = UiTheme.AccentLightBlue;
+                txtConnStatus.Visibility = Visibility.Visible;
+
+                string connStr = ConstruirConnectionStringSsms(srv, useSql, usr, pwd, "master", encMode, trust);
+
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    List<string> dbs = new List<string>();
+                    string ver = "";
+                    string defaultBackupDir = null;
+                    string err = null;
+
+                    try
+                    {
+                        using (SqlConnection conn = new SqlConnection(connStr))
+                        {
+                            conn.Open();
+                            ver = conn.ServerVersion;
+                            using (SqlCommand cmd = new SqlCommand("SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name", conn))
+                            {
+                                cmd.CommandTimeout = 10;
+                                using (SqlDataReader rdr = cmd.ExecuteReader())
+                                {
+                                    while (rdr.Read())
+                                    {
+                                        if (!rdr.IsDBNull(0)) dbs.Add(rdr.GetString(0));
+                                    }
+                                }
+                            }
+                            try
+                            {
+                                using (SqlCommand cmdB = new SqlCommand("SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS NVARCHAR(500))", conn))
+                                {
+                                    cmdB.CommandTimeout = 5;
+                                    object bObj = cmdB.ExecuteScalar();
+                                    if (bObj != null && bObj != DBNull.Value && !string.IsNullOrWhiteSpace(bObj.ToString()))
+                                        defaultBackupDir = bObj.ToString().Trim();
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        err = ex.Message;
+                    }
+
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        isConnecting = false;
+                        btnConnect.IsEnabled = true;
+                        btnConnect.Content = "Conectar";
+
+                        if (!string.IsNullOrEmpty(err))
+                        {
+                            txtConnStatus.Text = "Erro: " + err;
+                            txtConnStatus.Foreground = UiTheme.AccentRed;
+                            txtConnStatus.Visibility = Visibility.Visible;
+                            return;
+                        }
+
+                        _ssmsServer = srv;
+                        _ssmsUseSqlAuth = useSql;
+                        _ssmsUser = usr;
+                        _ssmsPassword = pwd;
+                        _ssmsRememberPassword = remember;
+                        _ssmsEncryptionMode = encMode;
+                        _ssmsTrustServerCert = trust;
+                        _ssmsServerVersion = ver;
+                        _ssmsOnlineDatabases = dbs;
+                        _ssmsConnected = true;
+
+                        if (!string.IsNullOrEmpty(defaultBackupDir) && string.Equals(_ssmsBackupFolder, DefaultSqlBackupFolder, StringComparison.OrdinalIgnoreCase))
+                            _ssmsBackupFolder = defaultBackupDir;
+
+                        if (string.IsNullOrEmpty(_ssmsDatabase) || !dbs.Any(x => string.Equals(x, _ssmsDatabase, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            _ssmsDatabase = dbs.FirstOrDefault(x =>
+                                !string.Equals(x, "master", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(x, "tempdb", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(x, "model", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(x, "msdb", StringComparison.OrdinalIgnoreCase))
+                                ?? dbs.FirstOrDefault()
+                                ?? "master";
+                        }
+
+                        SalvarSsmsConexaoPref();
+                        RegistrarUsoFuncionalidade("conectou no SSMS integrado");
+                        connectedOk = true;
+                        dlg.Close();
+                    }));
+                });
+            };
+
+            btnConnect.Click += delegate { doConnect(); };
+            txtSenha.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) doConnect(); };
+            cbServerName.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) doConnect(); };
+
+            btnRow.Children.Add(btnConnect);
+            btnRow.Children.Add(btnCancel);
+            footerBar.Child = btnRow;
+            Grid.SetRow(footerBar, 4);
+            root.Children.Add(footerBar);
+
+            shell.Child = root;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, shell);
+            dlg.ShowDialog();
+            return connectedOk;
+        }
+
+        // ====================================================================
+        //  SUB-BARRA DE NAVEGACAO COMUM DO SSMS (MENU / QUERIES / BACKUP / TRANSACOES)
+        // ====================================================================
+        private Border CriarBarraNavegacaoSsms(SsmsViewMode activeMode, UIElement rightExtra)
+        {
+            Border bar = new Border
+            {
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(16, 8, 16, 8)
+            };
+
+            DockPanel dock = new DockPanel();
+
+            StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            Button btnTools = UiTheme.CreateActionButton("← Ferramentas", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnTools.Height = 28;
+            btnTools.Padding = new Thickness(10, 0, 10, 0);
+            btnTools.FontSize = 11;
+            btnTools.Margin = new Thickness(0, 0, 12, 0);
+            btnTools.Click += delegate
+            {
+                PararTimerTransacoesSsms();
+                _ssmsViewMode = SsmsViewMode.ToolsHome;
+                ShowFerramentasView();
+            };
+            left.Children.Add(btnTools);
+
+            UIElement icon = CriarIconeOficialSsms(22);
+            FrameworkElement feIcon = icon as FrameworkElement;
+            if (feIcon != null)
+            {
+                feIcon.Margin = new Thickness(0, 0, 7, 0);
+                feIcon.VerticalAlignment = VerticalAlignment.Center;
+            }
+            left.Children.Add(icon);
+
+            StackPanel srvTitle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+            srvTitle.Children.Add(new TextBlock
+            {
+                Text = "SSMS — " + (_ssmsServer ?? "SQL Server"),
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 13,
+                FontWeight = FontWeights.Bold
+            });
+            srvTitle.Children.Add(new TextBlock
+            {
+                Text = string.Format("● Conectado • {0} banco(s){1}",
+                    _ssmsOnlineDatabases.Count,
+                    !string.IsNullOrEmpty(_ssmsServerVersion) ? (" • v" + _ssmsServerVersion) : ""),
+                Foreground = UiTheme.AccentGreen,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold
+            });
+            left.Children.Add(srvTitle);
+
+            Action<string, SsmsViewMode, Action> addNavPill = delegate(string label, SsmsViewMode mode, Action onClick)
+            {
+                bool active = (activeMode == mode);
+                Button b = UiTheme.CreateActionButton(
+                    label,
+                    active ? UiTheme.PrimaryBlueHex : UiTheme.NeutralBtnHex,
+                    active ? UiTheme.PrimaryBlueHoverHex : UiTheme.NeutralBtnHoverHex);
+                b.Height = 28;
+                b.Padding = new Thickness(12, 0, 12, 0);
+                b.FontSize = 11.5;
+                b.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+                b.Margin = new Thickness(0, 0, 6, 0);
+                b.Click += delegate { if (!active) onClick(); };
+                left.Children.Add(b);
+            };
+
+            addNavPill("Início", SsmsViewMode.SsmsMenu, delegate { ShowSsmsHubView(); });
+            addNavPill("Queries SQL", SsmsViewMode.SsmsQueries, delegate { ShowSsmsQueriesView(); });
+            addNavPill("Backup (.bak)", SsmsViewMode.SsmsBackup, delegate { ShowSsmsBackupView(); });
+            addNavPill("Transações", SsmsViewMode.SsmsTransactions, delegate { ShowSsmsTransactionsView(); });
+
+            DockPanel.SetDock(left, Dock.Left);
+            dock.Children.Add(left);
+
+            StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            if (rightExtra != null)
+            {
+                FrameworkElement feR = rightExtra as FrameworkElement;
+                if (feR != null) feR.Margin = new Thickness(0, 0, 8, 0);
+                right.Children.Add(rightExtra);
+            }
+
+            Button btnChangeConn = UiTheme.CreateActionButton("Alterar conexão", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnChangeConn.Height = 28;
+            btnChangeConn.Padding = new Thickness(11, 0, 11, 0);
+            btnChangeConn.FontSize = 11;
+            btnChangeConn.ToolTip = "Abrir tela 'Conectar ao Servidor' para trocar servidor, usuário ou autenticação";
+            btnChangeConn.Click += delegate
+            {
+                PararTimerTransacoesSsms();
+                if (AbrirModalConectarSqlServer())
+                {
+                    if (activeMode == SsmsViewMode.SsmsQueries) ShowSsmsQueriesView();
+                    else if (activeMode == SsmsViewMode.SsmsBackup) ShowSsmsBackupView();
+                    else if (activeMode == SsmsViewMode.SsmsTransactions) ShowSsmsTransactionsView();
+                    else ShowSsmsHubView();
                 }
-            }
-            return servers;
+            };
+            right.Children.Add(btnChangeConn);
+
+            DockPanel.SetDock(right, Dock.Right);
+            dock.Children.Add(right);
+
+            bar.Child = dock;
+            return bar;
         }
 
-        private string ConstruirConnectionStringSsms(string server, bool useSqlAuth, string user, string pass, string database)
+        // ====================================================================
+        //  TELA INTERMEDIARIA DO SSMS (ESCOLHER: QUERIES, BACKUP OU TRANSACOES)
+        // ====================================================================
+        private void ShowSsmsHubView()
         {
-            SqlConnectionStringBuilder csb = new SqlConnectionStringBuilder();
-            csb.DataSource = string.IsNullOrWhiteSpace(server) ? "localhost" : server.Trim();
-            csb.InitialCatalog = string.IsNullOrWhiteSpace(database) ? "master" : database.Trim();
-            csb.ConnectTimeout = 8;
-            csb.TrustServerCertificate = true;
-            csb.ApplicationName = "TOTVSHub SSMS";
-            if (useSqlAuth)
-            {
-                csb.IntegratedSecurity = false;
-                csb.UserID = (user ?? "").Trim();
-                csb.Password = pass ?? "";
-            }
-            else
-            {
-                csb.IntegratedSecurity = true;
-            }
-            return csb.ConnectionString;
-        }
-
-        private void ShowSsmsIntegratedView()
-        {
+            PararTimerTransacoesSsms();
             _isInDashboardView = false;
             _currentTab = HubActiveTab.Ferramentas;
-            _isInSsmsSubView = true;
-
-            CarregarSsmsPreferenciasEHistorico();
+            _ssmsViewMode = SsmsViewMode.SsmsMenu;
 
             Grid rootGrid = new Grid();
             rootGrid.Background = UiTheme.BgWindow;
-            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: TopBar
-            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Connection Bar
-            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 2: Workspace
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.Ferramentas);
             Border topBar = BuildTopWindowBar(titleLeft, null);
             Grid.SetRow(topBar, 0);
             rootGrid.Children.Add(topBar);
 
-            // Barra de conexao SSMS
-            Border connBar = new Border();
-            connBar.Background = UiTheme.BgHeader;
-            connBar.BorderBrush = UiTheme.BorderSubtle;
-            connBar.BorderThickness = new Thickness(0, 0, 0, 1);
-            connBar.Padding = new Thickness(16, 8, 16, 8);
+            Border subNav = CriarBarraNavegacaoSsms(SsmsViewMode.SsmsMenu, null);
+            Grid.SetRow(subNav, 1);
+            rootGrid.Children.Add(subNav);
 
-            WrapPanel connWrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-            Button btnBackTools = UiTheme.CreateActionButton("← Ferramentas", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
-            btnBackTools.Height = 28;
-            btnBackTools.Padding = new Thickness(10, 0, 10, 0);
-            btnBackTools.Margin = new Thickness(0, 2, 12, 2);
-            btnBackTools.FontSize = 11;
-            btnBackTools.Click += delegate
+            ScrollViewer scroll = new ScrollViewer
             {
-                _isInSsmsSubView = false;
-                if (_ssmsEditorBox != null) _ssmsLastEditorText = _ssmsEditorBox.Text;
-                ShowFerramentasView();
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(28, 30, 28, 28)
             };
-            connWrap.Children.Add(btnBackTools);
 
-            StackPanel ssmsTitleMini = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 14, 2) };
-            UIElement miniIcon = CriarIconeOficialSsms(20);
-            FrameworkElement feMini = miniIcon as FrameworkElement;
-            if (feMini != null) feMini.Margin = new Thickness(0, 0, 6, 0);
-            ssmsTitleMini.Children.Add(miniIcon);
-            ssmsTitleMini.Children.Add(new TextBlock
+            StackPanel center = new StackPanel
             {
-                Text = "SSMS",
+                MaxWidth = 980,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+
+            // Hero header
+            StackPanel hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 26) };
+            StackPanel heroRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            UIElement bigIcon = CriarIconeOficialSsms(44);
+            FrameworkElement feBig = bigIcon as FrameworkElement;
+            if (feBig != null) feBig.Margin = new Thickness(0, 0, 14, 0);
+            heroRow.Children.Add(bigIcon);
+            heroRow.Children.Add(new TextBlock
+            {
+                Text = "O que você deseja fazer no SQL Server?",
                 Foreground = UiTheme.TextPrimary,
-                FontSize = 13.5,
+                FontSize = 22,
                 FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center
             });
-            connWrap.Children.Add(ssmsTitleMini);
+            hero.Children.Add(heroRow);
 
-            // Servidor
-            connWrap.Children.Add(new TextBlock
+            hero.Children.Add(new TextBlock
             {
-                Text = "Servidor:",
-                Foreground = UiTheme.TextMuted,
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 2, 5, 2)
+                Text = string.Format("Conectado em {0} ({1})  •  {2} banco(s) de dados online disponíveis",
+                    _ssmsServer,
+                    _ssmsUseSqlAuth ? ("SQL Auth: " + _ssmsUser) : "Autenticação do Windows",
+                    _ssmsOnlineDatabases.Count),
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 8, 0, 0)
             });
-            _ssmsServerCombo = new ComboBox();
-            _ssmsServerCombo.IsEditable = true;
-            _ssmsServerCombo.Width = 170;
-            _ssmsServerCombo.Height = 28;
-            _ssmsServerCombo.FontSize = 11.5;
-            _ssmsServerCombo.Margin = new Thickness(0, 2, 10, 2);
-            foreach (string srv in ObterServidoresSqlSugeridos())
-                _ssmsServerCombo.Items.Add(srv);
-            _ssmsServerCombo.Text = _ssmsServer;
-            connWrap.Children.Add(_ssmsServerCombo);
+            center.Children.Add(hero);
 
-            // Autenticacao
-            connWrap.Children.Add(new TextBlock
-            {
-                Text = "Auth:",
-                Foreground = UiTheme.TextMuted,
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 2, 5, 2)
-            });
-            _ssmsAuthCombo = new ComboBox();
-            _ssmsAuthCombo.Width = 118;
-            _ssmsAuthCombo.Height = 28;
-            _ssmsAuthCombo.FontSize = 11.5;
-            _ssmsAuthCombo.Margin = new Thickness(0, 2, 10, 2);
-            _ssmsAuthCombo.Items.Add("Windows Auth");
-            _ssmsAuthCombo.Items.Add("SQL Server");
-            _ssmsAuthCombo.SelectedIndex = _ssmsUseSqlAuth ? 1 : 0;
-            connWrap.Children.Add(_ssmsAuthCombo);
+            // 3 cards principais fluidos
+            Grid cardsGrid = new Grid();
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            cardsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Credenciais SQL
-            _ssmsSqlCredsPanel = new StackPanel
+            Border cardQuery = CriarCardOpcaoSsmsHub(
+                "Realizar Queries SQL",
+                "Editor SQL com histórico à esquerda",
+                "Execute até 2 queries por vez terminadas em ';' (SELECT, UPDATE, INSERT, DELETE, EXEC, CTEs) com retorno em grade, mensagens e exportação CSV.",
+                "Abrir Editor SQL →",
+                "#0284C7",
+                UiTheme.IsDark ? "#0C2239" : "#EFF6FF",
+                CriarIconeQueryHub(UiTheme.BrushFromHex("#38BDF8"), 28),
+                delegate { ShowSsmsQueriesView(); });
+            Grid.SetColumn(cardQuery, 0);
+            cardsGrid.Children.Add(cardQuery);
+
+            Border cardBackup = CriarCardOpcaoSsmsHub(
+                "Backup do Banco (.bak)",
+                "Backup completo + histórico e tamanho",
+                "Escolha o banco e a pasta de destino (.bak), acompanhe o progresso em tempo real e consulte o peso e histórico de todos os backups.",
+                "Realizar Backup →",
+                "#10B981",
+                UiTheme.IsDark ? "#062C22" : "#ECFDF5",
+                CriarIconeBackupHub(UiTheme.BrushFromHex("#34D399"), 28),
+                delegate { ShowSsmsBackupView(); });
+            Grid.SetColumn(cardBackup, 2);
+            cardsGrid.Children.Add(cardBackup);
+
+            Border cardTrans = CriarCardOpcaoSsmsHub(
+                "Transações ao Vivo",
+                "Monitor de atividade e locks",
+                "Acompanhe em tempo real o que o SQL Server está executando no momento: queries ativas, locks/bloqueios, CPU, leituras e transações abertas.",
+                "Monitorar Transações →",
+                "#8B5CF6",
+                UiTheme.IsDark ? "#1E1636" : "#F5F3FF",
+                CriarIconeTransacoesHub(UiTheme.BrushFromHex("#A78BFA"), 28),
+                delegate { ShowSsmsTransactionsView(); });
+            Grid.SetColumn(cardTrans, 4);
+            cardsGrid.Children.Add(cardTrans);
+
+            center.Children.Add(cardsGrid);
+
+            scroll.Content = center;
+            Grid.SetRow(scroll, 2);
+            rootGrid.Children.Add(scroll);
+
+            _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.Ferramentas, rootGrid);
+        }
+
+        private Border CriarCardOpcaoSsmsHub(string title, string subtitle, string description, string ctaText, string accentHex, string iconBgHex, UIElement icon, Action onClick)
+        {
+            Brush accent = UiTheme.BrushFromHex(accentHex);
+
+            Border card = new Border
             {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                Visibility = _ssmsUseSqlAuth ? Visibility.Visible : Visibility.Collapsed,
-                Margin = new Thickness(0, 2, 10, 2)
-            };
-            _ssmsSqlCredsPanel.Children.Add(new TextBlock
-            {
-                Text = "Usuário:",
-                Foreground = UiTheme.TextMuted,
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0)
-            });
-            _ssmsUserBox = new TextBox
-            {
-                Width = 90,
-                Height = 26,
-                FontSize = 11.5,
-                Text = _ssmsUser,
-                Background = UiTheme.BgInput,
-                Foreground = UiTheme.TextPrimary,
-                CaretBrush = UiTheme.AccentLightBlue,
+                Background = UiTheme.BgCard,
                 BorderBrush = UiTheme.BorderSubtle,
-                Padding = new Thickness(6, 3, 6, 3),
-                Margin = new Thickness(0, 0, 8, 0)
+                BorderThickness = new Thickness(1.2),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(20, 20, 20, 18),
+                MinHeight = 235,
+                Cursor = Cursors.Hand
             };
-            _ssmsSqlCredsPanel.Children.Add(_ssmsUserBox);
 
-            _ssmsSqlCredsPanel.Children.Add(new TextBlock
+            card.MouseEnter += delegate
             {
-                Text = "Senha:",
+                card.BorderBrush = accent;
+                card.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#131C2E" : "#F8FAFC");
+            };
+            card.MouseLeave += delegate
+            {
+                card.BorderBrush = UiTheme.BorderSubtle;
+                card.Background = UiTheme.BgCard;
+            };
+
+            Grid g = new Grid();
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            StackPanel head = new StackPanel();
+            Border iconBox = new Border
+            {
+                Width = 54,
+                Height = 54,
+                CornerRadius = new CornerRadius(12),
+                Background = UiTheme.BrushFromHex(iconBgHex),
+                BorderBrush = accent,
+                BorderThickness = new Thickness(1.2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 14),
+                Child = icon
+            };
+            head.Children.Add(iconBox);
+
+            head.Children.Add(new TextBlock
+            {
+                Text = title,
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 16.5,
+                FontWeight = FontWeights.Bold
+            });
+            head.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                Foreground = accent,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+            Grid.SetRow(head, 0);
+            g.Children.Add(head);
+
+            TextBlock desc = new TextBlock
+            {
+                Text = description,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 16)
+            };
+            Grid.SetRow(desc, 1);
+            g.Children.Add(desc);
+
+            Border ctaPill = new Border
+            {
+                Background = accent,
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(14, 7, 14, 7),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            ctaPill.Child = new TextBlock
+            {
+                Text = ctaText,
+                Foreground = Brushes.White,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            Grid.SetRow(ctaPill, 2);
+            g.Children.Add(ctaPill);
+
+            card.Child = g;
+            card.MouseLeftButtonUp += delegate { if (onClick != null) onClick(); };
+            return card;
+        }
+
+        // ====================================================================
+        //  TELA 1: BACKUP DE BANCO (.BAK) + PESO E HISTORICO
+        // ====================================================================
+        private void ShowSsmsBackupView()
+        {
+            PararTimerTransacoesSsms();
+            _isInDashboardView = false;
+            _currentTab = HubActiveTab.Ferramentas;
+            _ssmsViewMode = SsmsViewMode.SsmsBackup;
+
+            Grid rootGrid = new Grid();
+            rootGrid.Background = UiTheme.BgWindow;
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.Ferramentas);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
+            Grid.SetRow(topBar, 0);
+            rootGrid.Children.Add(topBar);
+
+            Border subNav = CriarBarraNavegacaoSsms(SsmsViewMode.SsmsBackup, null);
+            Grid.SetRow(subNav, 1);
+            rootGrid.Children.Add(subNav);
+
+            // Layout 2 colunas: Esquerda (Formulario de Backup) | Direita (Historico + Peso de cada Backup)
+            Grid body = new Grid { Margin = new Thickness(20, 16, 20, 20) };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(430), MinWidth = 360 });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            // ESQUERDA: Card de configuracao e execucao do backup
+            Border formCard = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(18, 16, 18, 18),
+                VerticalAlignment = VerticalAlignment.Top
+            };
+
+            StackPanel fStack = new StackPanel();
+            fStack.Children.Add(new TextBlock
+            {
+                Text = "Novo Backup Completo (.bak)",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 15.5,
+                FontWeight = FontWeights.Bold
+            });
+            fStack.Children.Add(new TextBlock
+            {
+                Text = "Selecione o banco de dados e a pasta onde o arquivo .bak será gravado pelo SQL Server.",
                 Foreground = UiTheme.TextMuted,
                 FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0)
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 3, 0, 14)
             });
-            _ssmsPassBox = new PasswordBox
-            {
-                Width = 90,
-                Height = 26,
-                FontSize = 11.5,
-                Password = _ssmsPassword,
-                Background = UiTheme.BgInput,
-                Foreground = UiTheme.TextPrimary,
-                CaretBrush = UiTheme.AccentLightBlue,
-                BorderBrush = UiTheme.BorderSubtle,
-                Padding = new Thickness(6, 3, 6, 3)
-            };
-            _ssmsSqlCredsPanel.Children.Add(_ssmsPassBox);
-            connWrap.Children.Add(_ssmsSqlCredsPanel);
-
-            _ssmsAuthCombo.SelectionChanged += delegate
-            {
-                _ssmsUseSqlAuth = (_ssmsAuthCombo.SelectedIndex == 1);
-                _ssmsSqlCredsPanel.Visibility = _ssmsUseSqlAuth ? Visibility.Visible : Visibility.Collapsed;
-            };
-
-            // Botao Conectar
-            _ssmsConnectBtn = UiTheme.CreateActionButton("Conectar", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-            _ssmsConnectBtn.Height = 28;
-            _ssmsConnectBtn.Padding = new Thickness(12, 0, 12, 0);
-            _ssmsConnectBtn.FontSize = 11.5;
-            _ssmsConnectBtn.Margin = new Thickness(0, 2, 12, 2);
-            _ssmsConnectBtn.Click += delegate { ConectarBancoSsmsAsync(); };
-            connWrap.Children.Add(_ssmsConnectBtn);
 
             // Banco de dados
-            connWrap.Children.Add(new TextBlock
+            fStack.Children.Add(new TextBlock
+            {
+                Text = "Banco de Dados:",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+            _ssmsBackupDbCombo = new ComboBox { Height = 32, FontSize = 12, IsEditable = true, Margin = new Thickness(0, 0, 0, 12) };
+            foreach (string db in _ssmsOnlineDatabases)
+                _ssmsBackupDbCombo.Items.Add(db);
+            _ssmsBackupDbCombo.Text = _ssmsDatabase;
+            fStack.Children.Add(_ssmsBackupDbCombo);
+
+            // Pasta de destino
+            fStack.Children.Add(new TextBlock
+            {
+                Text = "Pasta onde salvar o backup:",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+            DockPanel folderDock = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            Button btnPickBackupFolder = UiTheme.CreateActionButton("📁 Pasta", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnPickBackupFolder.Height = 32;
+            btnPickBackupFolder.Padding = new Thickness(10, 0, 10, 0);
+            btnPickBackupFolder.Margin = new Thickness(8, 0, 0, 0);
+            btnPickBackupFolder.ToolTip = "Escolher pasta para salvar os backups (.bak)";
+            DockPanel.SetDock(btnPickBackupFolder, Dock.Right);
+            folderDock.Children.Add(btnPickBackupFolder);
+
+            _ssmsBackupFolderBox = new TextBox
+            {
+                Height = 32,
+                FontSize = 11.5,
+                Text = _ssmsBackupFolder ?? DefaultSqlBackupFolder,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.AccentLightBlue,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 4)
+            };
+            folderDock.Children.Add(_ssmsBackupFolderBox);
+            fStack.Children.Add(folderDock);
+
+            fStack.Children.Add(new TextBlock
+            {
+                Text = @"Padrão comum: C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Backup\",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 10.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            // Nome do arquivo
+            fStack.Children.Add(new TextBlock
+            {
+                Text = "Nome do arquivo (.bak):",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+            _ssmsBackupFileNameBox = new TextBox
+            {
+                Height = 32,
+                FontSize = 12,
+                Text = GerarNomeSugeridoBackup(_ssmsDatabase),
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.AccentLightBlue,
+                BorderBrush = UiTheme.BorderSubtle,
+                Padding = new Thickness(8, 6, 8, 4),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            fStack.Children.Add(_ssmsBackupFileNameBox);
+
+            _ssmsBackupDbCombo.SelectionChanged += delegate
+            {
+                if (_ssmsBackupDbCombo.SelectedItem != null)
+                {
+                    string dbSel = _ssmsBackupDbCombo.SelectedItem.ToString();
+                    _ssmsDatabase = dbSel;
+                    _ssmsBackupFileNameBox.Text = GerarNomeSugeridoBackup(dbSel);
+                }
+            };
+
+            btnPickBackupFolder.Click += delegate
+            {
+                IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                string initial = Directory.Exists(_ssmsBackupFolderBox.Text) ? _ssmsBackupFolderBox.Text : DetectarPastaBackupPadraoLocal();
+                string picked = NativeWin32.PickFolderModern(hwnd, "Selecionar pasta de backup do SQL Server", initial);
+                if (!string.IsNullOrEmpty(picked))
+                {
+                    _ssmsBackupFolderBox.Text = picked;
+                    _ssmsBackupFolder = picked;
+                    SalvarSsmsConexaoPref();
+                    CarregarHistoricoBackupsSsmsAsync();
+                }
+            };
+
+            _ssmsBackupCompressionChk = new CheckBox
+            {
+                Content = "Usar compressão (WITH COMPRESSION — reduz bastante o peso do .bak)",
+                IsChecked = true,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+            fStack.Children.Add(_ssmsBackupCompressionChk);
+
+            _ssmsBackupStartBtn = UiTheme.CreateActionButton("💾 Iniciar Backup (.bak)", "#059669", "#10B981");
+            _ssmsBackupStartBtn.Height = 36;
+            _ssmsBackupStartBtn.FontSize = 13;
+            _ssmsBackupStartBtn.FontWeight = FontWeights.Bold;
+            _ssmsBackupStartBtn.Click += delegate { ExecutarBackupBancoSsmsAsync(); };
+            fStack.Children.Add(_ssmsBackupStartBtn);
+
+            _ssmsBackupProgressBar = new ProgressBar
+            {
+                Height = 10,
+                Minimum = 0,
+                Maximum = 100,
+                Value = 0,
+                Foreground = UiTheme.AccentGreen,
+                Margin = new Thickness(0, 12, 0, 6),
+                Visibility = Visibility.Collapsed
+            };
+            fStack.Children.Add(_ssmsBackupProgressBar);
+
+            _ssmsBackupStatusText = new TextBlock
+            {
+                Text = "Pronto para iniciar o backup.",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            fStack.Children.Add(_ssmsBackupStatusText);
+
+            formCard.Child = fStack;
+            Grid.SetColumn(formCard, 0);
+            body.Children.Add(formCard);
+
+            // DIREITA: Historico de Backups + Peso de cada arquivo
+            Border histCard = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16, 14, 16, 14)
+            };
+
+            Grid histGrid = new Grid();
+            histGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            histGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            DockPanel histTop = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            StackPanel histActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            Button btnOpenBackupDir = UiTheme.CreateActionButton("Abrir pasta", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnOpenBackupDir.Height = 26;
+            btnOpenBackupDir.FontSize = 11;
+            btnOpenBackupDir.Padding = new Thickness(10, 0, 10, 0);
+            btnOpenBackupDir.Margin = new Thickness(0, 0, 6, 0);
+            btnOpenBackupDir.Click += delegate
+            {
+                string dir = (_ssmsBackupFolderBox != null ? _ssmsBackupFolderBox.Text.Trim() : _ssmsBackupFolder);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                    AbrirNoExplorer(dir);
+                else
+                    StyledDialog.Info(this, "Pasta não encontrada", "A pasta informada ainda não existe nesta máquina.", dir);
+            };
+            histActions.Children.Add(btnOpenBackupDir);
+
+            Button btnRefreshBackupHist = UiTheme.CreateActionButton("↻ Atualizar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnRefreshBackupHist.Height = 26;
+            btnRefreshBackupHist.FontSize = 11;
+            btnRefreshBackupHist.Padding = new Thickness(10, 0, 10, 0);
+            btnRefreshBackupHist.Click += delegate { CarregarHistoricoBackupsSsmsAsync(); };
+            histActions.Children.Add(btnRefreshBackupHist);
+
+            DockPanel.SetDock(histActions, Dock.Right);
+            histTop.Children.Add(histActions);
+
+            StackPanel histTitles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            histTitles.Children.Add(new TextBlock
+            {
+                Text = "Histórico de Backups & Peso (.bak)",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 14.5,
+                FontWeight = FontWeights.Bold
+            });
+            _ssmsBackupHistoryCountText = new TextBlock
+            {
+                Text = "Carregando backups da pasta e do SQL Server (msdb)...",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11
+            };
+            histTitles.Children.Add(_ssmsBackupHistoryCountText);
+            histTop.Children.Add(histTitles);
+
+            Grid.SetRow(histTop, 0);
+            histGrid.Children.Add(histTop);
+
+            ScrollViewer histScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            _ssmsBackupHistoryListPanel = new StackPanel();
+            histScroll.Content = _ssmsBackupHistoryListPanel;
+            Grid.SetRow(histScroll, 1);
+            histGrid.Children.Add(histScroll);
+
+            histCard.Child = histGrid;
+            Grid.SetColumn(histCard, 2);
+            body.Children.Add(histCard);
+
+            Grid.SetRow(body, 2);
+            rootGrid.Children.Add(body);
+
+            _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.Ferramentas, rootGrid);
+            CarregarHistoricoBackupsSsmsAsync();
+        }
+
+        private static string GerarNomeSugeridoBackup(string dbName)
+        {
+            string safe = string.IsNullOrWhiteSpace(dbName) ? "banco" : dbName.Trim();
+            foreach (char bad in Path.GetInvalidFileNameChars())
+                safe = safe.Replace(bad, '_');
+            return string.Format("{0}_{1:yyyyMMdd_HHmmss}.bak", safe, DateTime.Now);
+        }
+
+        private static string FormatarPesoBackup(long bytes)
+        {
+            if (bytes <= 0) return "0 B";
+            if (bytes < 1024L * 1024L)
+                return string.Format("{0:0.0} KB", bytes / 1024.0);
+            if (bytes < 1024L * 1024L * 1024L)
+                return string.Format("{0:0.0} MB", bytes / (1024.0 * 1024.0));
+            return string.Format("{0:0.00} GB", bytes / (1024.0 * 1024.0 * 1024.0));
+        }
+
+        private void ExecutarBackupBancoSsmsAsync()
+        {
+            if (_ssmsBackupRunning) return;
+
+            string dbName = (_ssmsBackupDbCombo != null ? _ssmsBackupDbCombo.Text : _ssmsDatabase) ?? "";
+            dbName = dbName.Trim();
+            string folder = (_ssmsBackupFolderBox != null ? _ssmsBackupFolderBox.Text : _ssmsBackupFolder) ?? "";
+            folder = folder.Trim().TrimEnd('\\');
+            string fileName = (_ssmsBackupFileNameBox != null ? _ssmsBackupFileNameBox.Text : "") ?? "";
+            fileName = fileName.Trim();
+
+            if (string.IsNullOrEmpty(dbName))
+            {
+                StyledDialog.Info(this, "Backup (.bak)", "Selecione o banco de dados para realizar o backup.");
+                return;
+            }
+            if (string.IsNullOrEmpty(folder))
+            {
+                StyledDialog.Info(this, "Backup (.bak)", "Informe a pasta onde o arquivo .bak será salvo.");
+                return;
+            }
+            if (string.IsNullOrEmpty(fileName))
+                fileName = GerarNomeSugeridoBackup(dbName);
+            if (!fileName.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+                fileName += ".bak";
+
+            _ssmsDatabase = dbName;
+            _ssmsBackupFolder = folder;
+            SalvarSsmsConexaoPref();
+
+            string fullBakPath = Path.Combine(folder, fileName);
+            bool useCompression = (_ssmsBackupCompressionChk != null && _ssmsBackupCompressionChk.IsChecked == true);
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
+
+            _ssmsBackupRunning = true;
+            if (_ssmsBackupStartBtn != null)
+            {
+                _ssmsBackupStartBtn.IsEnabled = false;
+                _ssmsBackupStartBtn.Content = "Gerando backup...";
+            }
+            if (_ssmsBackupProgressBar != null)
+            {
+                _ssmsBackupProgressBar.Visibility = Visibility.Visible;
+                _ssmsBackupProgressBar.IsIndeterminate = true;
+                _ssmsBackupProgressBar.Value = 0;
+            }
+            if (_ssmsBackupStatusText != null)
+            {
+                _ssmsBackupStatusText.Foreground = UiTheme.AccentLightBlue;
+                _ssmsBackupStatusText.Text = string.Format("Iniciando backup de [{0}] em:\n{1}", dbName, fullBakPath);
+            }
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Stopwatch sw = Stopwatch.StartNew();
+                string err = null;
+                bool compressionFallbackUsed = false;
+
+                try
+                {
+                    try { if (!Directory.Exists(folder)) Directory.CreateDirectory(folder); } catch { }
+
+                    string safeDb = dbName.Replace("]", "]]");
+                    string safePath = fullBakPath.Replace("'", "''");
+                    string sqlWithComp = string.Format(
+                        "BACKUP DATABASE [{0}] TO DISK = N'{1}' WITH COPY_ONLY, INIT, COMPRESSION, STATS = 5;",
+                        safeDb, safePath);
+                    string sqlNoComp = string.Format(
+                        "BACKUP DATABASE [{0}] TO DISK = N'{1}' WITH COPY_ONLY, INIT, STATS = 5;",
+                        safeDb, safePath);
+
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.InfoMessage += delegate(object s, SqlInfoMessageEventArgs args)
+                        {
+                            string m = args.Message ?? "";
+                            Match pm = Regex.Match(m, @"(\d{1,3})\s+percent", RegexOptions.IgnoreCase);
+                            if (pm.Success)
+                            {
+                                int pct;
+                                if (int.TryParse(pm.Groups[1].Value, out pct))
+                                {
+                                    Dispatcher.BeginInvoke(new Action(delegate
+                                    {
+                                        if (_ssmsBackupProgressBar != null)
+                                        {
+                                            _ssmsBackupProgressBar.IsIndeterminate = false;
+                                            _ssmsBackupProgressBar.Value = Math.Min(100, Math.Max(0, pct));
+                                        }
+                                        if (_ssmsBackupStatusText != null)
+                                            _ssmsBackupStatusText.Text = string.Format("Backup de [{0}] em andamento: {1}%...", dbName, pct);
+                                    }));
+                                }
+                            }
+                        };
+
+                        conn.Open();
+                        try
+                        {
+                            using (SqlCommand cmd = new SqlCommand(useCompression ? sqlWithComp : sqlNoComp, conn))
+                            {
+                                cmd.CommandTimeout = 0;
+                                cmd.ExecuteNonQuery();
+                            }
+                        }
+                        catch (SqlException sqlEx)
+                        {
+                            // Fallback automatico caso SQL Server Express nao suporte COMPRESSION
+                            if (useCompression && sqlEx.Message.IndexOf("COMPRESSION", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                compressionFallbackUsed = true;
+                                using (SqlCommand cmd2 = new SqlCommand(sqlNoComp, conn))
+                                {
+                                    cmd2.CommandTimeout = 0;
+                                    cmd2.ExecuteNonQuery();
+                                }
+                            }
+                            else
+                            {
+                                throw;
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    err = ex.Message;
+                }
+
+                sw.Stop();
+                long finalSize = 0;
+                try { if (File.Exists(fullBakPath)) finalSize = new FileInfo(fullBakPath).Length; } catch { }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _ssmsBackupRunning = false;
+                    if (_ssmsBackupStartBtn != null)
+                    {
+                        _ssmsBackupStartBtn.IsEnabled = true;
+                        _ssmsBackupStartBtn.Content = "💾 Iniciar Backup (.bak)";
+                    }
+
+                    if (!string.IsNullOrEmpty(err))
+                    {
+                        if (_ssmsBackupProgressBar != null) _ssmsBackupProgressBar.Visibility = Visibility.Collapsed;
+                        if (_ssmsBackupStatusText != null)
+                        {
+                            _ssmsBackupStatusText.Foreground = UiTheme.AccentRed;
+                            _ssmsBackupStatusText.Text = "Falha ao realizar backup: " + err;
+                        }
+                        StyledDialog.Info(this, "Erro no Backup (.bak)", "Não foi possível gerar o backup de [" + dbName + "].", err);
+                        return;
+                    }
+
+                    if (_ssmsBackupProgressBar != null)
+                    {
+                        _ssmsBackupProgressBar.IsIndeterminate = false;
+                        _ssmsBackupProgressBar.Value = 100;
+                    }
+
+                    string sizeTxt = finalSize > 0 ? (" • Peso: " + FormatarPesoBackup(finalSize)) : "";
+                    if (_ssmsBackupStatusText != null)
+                    {
+                        _ssmsBackupStatusText.Foreground = UiTheme.AccentGreen;
+                        _ssmsBackupStatusText.Text = string.Format(
+                            "✓ Backup concluído em {0:0.0}s{1}!\nArquivo: {2}{3}",
+                            sw.Elapsed.TotalSeconds,
+                            sizeTxt,
+                            fullBakPath,
+                            compressionFallbackUsed ? "\n(Executado sem compressão por limitação da edição do SQL Server)" : "");
+                    }
+
+                    if (_ssmsBackupFileNameBox != null)
+                        _ssmsBackupFileNameBox.Text = GerarNomeSugeridoBackup(dbName);
+
+                    RegistrarUsoFuncionalidade("realizou backup no SSMS integrado");
+                    NotificarWindows("Backup Concluído", string.Format("Backup de {0} concluído{1}.", dbName, sizeTxt));
+                    CarregarHistoricoBackupsSsmsAsync();
+                }));
+            });
+        }
+
+        private void CarregarHistoricoBackupsSsmsAsync()
+        {
+            string folder = (_ssmsBackupFolderBox != null ? _ssmsBackupFolderBox.Text.Trim() : _ssmsBackupFolder) ?? "";
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
+
+            if (_ssmsBackupHistoryCountText != null)
+                _ssmsBackupHistoryCountText.Text = "Carregando backups...";
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<SsmsBackupHistoryEntry> entries = new List<SsmsBackupHistoryEntry>();
+                HashSet<string> seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                // 1. Arquivos fisicos .bak na pasta selecionada
+                try
+                {
+                    if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+                    {
+                        foreach (string file in Directory.GetFiles(folder, "*.bak", SearchOption.TopDirectoryOnly))
+                        {
+                            try
+                            {
+                                FileInfo fi = new FileInfo(file);
+                                SsmsBackupHistoryEntry e = new SsmsBackupHistoryEntry();
+                                e.FileName = fi.Name;
+                                e.FullPath = fi.FullName;
+                                e.SizeBytes = fi.Length;
+                                e.SortDate = fi.LastWriteTime;
+                                e.Timestamp = fi.LastWriteTime.ToString("dd/MM/yyyy HH:mm:ss");
+                                e.BackupType = "Arquivo .bak";
+                                e.Source = "Pasta local";
+                                e.Database = Path.GetFileNameWithoutExtension(fi.Name);
+                                entries.Add(e);
+                                seenPaths.Add(NormalizePath(fi.FullName));
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+
+                // 2. Historico oficial msdb.dbo.backupset no SQL Server
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.Open();
+                        string sql = @"
+                            SELECT TOP 40
+                                bs.database_name,
+                                bs.backup_finish_date,
+                                CAST(ISNULL(bs.compressed_backup_size, bs.backup_size) AS BIGINT) AS size_bytes,
+                                bs.type,
+                                bmf.physical_device_name
+                            FROM msdb.dbo.backupset bs
+                            INNER JOIN msdb.dbo.backupmediafamily bmf ON bs.media_set_id = bmf.media_set_id
+                            WHERE bs.backup_finish_date IS NOT NULL
+                            ORDER BY bs.backup_finish_date DESC;";
+
+                        using (SqlCommand cmd = new SqlCommand(sql, conn))
+                        {
+                            cmd.CommandTimeout = 8;
+                            using (SqlDataReader rdr = cmd.ExecuteReader())
+                            {
+                                while (rdr.Read())
+                                {
+                                    string db = rdr.IsDBNull(0) ? "-" : rdr.GetString(0);
+                                    DateTime dt = rdr.IsDBNull(1) ? DateTime.MinValue : rdr.GetDateTime(1);
+                                    long sz = rdr.IsDBNull(2) ? 0L : Convert.ToInt64(rdr.GetValue(2));
+                                    string tCode = rdr.IsDBNull(3) ? "D" : rdr.GetString(3).Trim();
+                                    string devPath = rdr.IsDBNull(4) ? "" : rdr.GetString(4).Trim();
+
+                                    string typeLabel = tCode == "D" ? "Full" : (tCode == "I" ? "Diferencial" : (tCode == "L" ? "Log" : tCode));
+                                    string normDev = !string.IsNullOrEmpty(devPath) ? NormalizePath(devPath) : "";
+
+                                    if (!string.IsNullOrEmpty(normDev) && seenPaths.Contains(normDev))
+                                    {
+                                        // Enriquece item ja listado da pasta com o nome real do banco e tipo
+                                        SsmsBackupHistoryEntry existing = entries.FirstOrDefault(x => string.Equals(NormalizePath(x.FullPath), normDev, StringComparison.OrdinalIgnoreCase));
+                                        if (existing != null)
+                                        {
+                                            existing.Database = db;
+                                            existing.BackupType = typeLabel;
+                                            existing.Source = "Pasta + SQL";
+                                        }
+                                        continue;
+                                    }
+
+                                    SsmsBackupHistoryEntry e = new SsmsBackupHistoryEntry();
+                                    e.Database = db;
+                                    e.SortDate = dt;
+                                    e.Timestamp = dt > DateTime.MinValue ? dt.ToString("dd/MM/yyyy HH:mm:ss") : "-";
+                                    e.SizeBytes = sz;
+                                    e.BackupType = typeLabel;
+                                    e.FullPath = devPath;
+                                    e.FileName = !string.IsNullOrEmpty(devPath) ? Path.GetFileName(devPath) : (db + ".bak");
+                                    e.Source = "SQL (msdb)";
+                                    entries.Add(e);
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                entries = entries.OrderByDescending(x => x.SortDate).Take(60).ToList();
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_ssmsBackupHistoryListPanel == null) return;
+                    _ssmsBackupHistoryListPanel.Children.Clear();
+
+                    long totalBytes = 0;
+                    foreach (SsmsBackupHistoryEntry e in entries) totalBytes += e.SizeBytes;
+
+                    if (_ssmsBackupHistoryCountText != null)
+                    {
+                        _ssmsBackupHistoryCountText.Text = string.Format(
+                            "{0} backup(s) listado(s)  •  Total somado: {1}",
+                            entries.Count, FormatarPesoBackup(totalBytes));
+                    }
+
+                    if (entries.Count == 0)
+                    {
+                        _ssmsBackupHistoryListPanel.Children.Add(new TextBlock
+                        {
+                            Text = "Nenhum arquivo .bak encontrado na pasta selecionada ou no histórico do SQL Server.",
+                            Foreground = UiTheme.TextMuted,
+                            FontSize = 12,
+                            Margin = new Thickness(4, 12, 4, 0),
+                            TextWrapping = TextWrapping.Wrap
+                        });
+                        return;
+                    }
+
+                    foreach (SsmsBackupHistoryEntry e in entries)
+                    {
+                        SsmsBackupHistoryEntry captured = e;
+
+                        Border row = new Border
+                        {
+                            Background = UiTheme.BgWindow,
+                            BorderBrush = UiTheme.BorderSubtle,
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(8),
+                            Padding = new Thickness(12, 9, 12, 9),
+                            Margin = new Thickness(0, 0, 0, 8)
+                        };
+
+                        DockPanel dp = new DockPanel();
+
+                        // Peso em destaque a direita
+                        StackPanel rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 0, 0, 0) };
+                        Border sizePill = new Border
+                        {
+                            Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#064E3B" : "#D1FAE5"),
+                            BorderBrush = UiTheme.AccentGreen,
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(8),
+                            Padding = new Thickness(9, 3, 9, 3),
+                            HorizontalAlignment = HorizontalAlignment.Right
+                        };
+                        sizePill.Child = new TextBlock
+                        {
+                            Text = FormatarPesoBackup(captured.SizeBytes),
+                            Foreground = UiTheme.IsDark ? UiTheme.BrushFromHex("#6EE7B7") : UiTheme.BrushFromHex("#047857"),
+                            FontSize = 11.5,
+                            FontWeight = FontWeights.Bold
+                        };
+                        rightCol.Children.Add(sizePill);
+
+                        rightCol.Children.Add(new TextBlock
+                        {
+                            Text = captured.Timestamp,
+                            Foreground = UiTheme.TextMuted,
+                            FontSize = 10,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Margin = new Thickness(0, 4, 0, 0)
+                        });
+                        DockPanel.SetDock(rightCol, Dock.Right);
+                        dp.Children.Add(rightCol);
+
+                        StackPanel leftCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                        StackPanel titleLine = new StackPanel { Orientation = Orientation.Horizontal };
+                        titleLine.Children.Add(new TextBlock
+                        {
+                            Text = captured.Database,
+                            Foreground = UiTheme.TextPrimary,
+                            FontSize = 13,
+                            FontWeight = FontWeights.Bold,
+                            VerticalAlignment = VerticalAlignment.Center
+                        });
+
+                        Border typeBadge = new Border
+                        {
+                            Background = UiTheme.TagBg,
+                            CornerRadius = new CornerRadius(6),
+                            Padding = new Thickness(6, 1, 6, 1),
+                            Margin = new Thickness(8, 0, 0, 0),
+                            VerticalAlignment = VerticalAlignment.Center
+                        };
+                        typeBadge.Child = new TextBlock
+                        {
+                            Text = captured.BackupType + " • " + captured.Source,
+                            Foreground = UiTheme.AccentLightBlue,
+                            FontSize = 9.5,
+                            FontWeight = FontWeights.SemiBold
+                        };
+                        titleLine.Children.Add(typeBadge);
+                        leftCol.Children.Add(titleLine);
+
+                        leftCol.Children.Add(new TextBlock
+                        {
+                            Text = captured.FileName,
+                            Foreground = UiTheme.TextSecondary,
+                            FontSize = 11.5,
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            Margin = new Thickness(0, 3, 0, 0)
+                        });
+
+                        if (!string.IsNullOrEmpty(captured.FullPath))
+                        {
+                            leftCol.Children.Add(new TextBlock
+                            {
+                                Text = captured.FullPath,
+                                Foreground = UiTheme.TextMuted,
+                                FontSize = 10,
+                                TextTrimming = TextTrimming.CharacterEllipsis,
+                                ToolTip = captured.FullPath,
+                                Margin = new Thickness(0, 2, 0, 0)
+                            });
+                        }
+
+                        dp.Children.Add(leftCol);
+                        row.Child = dp;
+                        _ssmsBackupHistoryListPanel.Children.Add(row);
+                    }
+                }));
+            });
+        }
+
+        // ====================================================================
+        //  TELA 2: TRANSACOES AO VIVO (MONITORAMENTO DO SQL SERVER)
+        // ====================================================================
+        private void ShowSsmsTransactionsView()
+        {
+            PararTimerTransacoesSsms();
+            _isInDashboardView = false;
+            _currentTab = HubActiveTab.Ferramentas;
+            _ssmsViewMode = SsmsViewMode.SsmsTransactions;
+
+            Grid rootGrid = new Grid();
+            rootGrid.Background = UiTheme.BgWindow;
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // TopBar
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // SubNav
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // KPIs + Controls
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Grid + SQL Detail
+
+            StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.Ferramentas);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
+            Grid.SetRow(topBar, 0);
+            rootGrid.Children.Add(topBar);
+
+            Border subNav = CriarBarraNavegacaoSsms(SsmsViewMode.SsmsTransactions, null);
+            Grid.SetRow(subNav, 1);
+            rootGrid.Children.Add(subNav);
+
+            // Barra de KPIs + Filtros
+            StackPanel topSection = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
+
+            Grid kpiGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            for (int i = 0; i < 4; i++)
+            {
+                kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                if (i < 3) kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+            }
+
+            _ssmsTransActiveCountTxt = new TextBlock { Text = "0", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = UiTheme.AccentLightBlue };
+            _ssmsTransBlockedCountTxt = new TextBlock { Text = "0", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = UiTheme.AccentGreen };
+            _ssmsTransOpenCountTxt = new TextBlock { Text = "0", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = UiTheme.AccentAmber };
+            _ssmsTransLastUpdateTxt = new TextBlock { Text = "-", FontSize = 15, FontWeight = FontWeights.Bold, Foreground = UiTheme.TextPrimary };
+
+            Func<string, TextBlock, Border> makeKpi = delegate(string lbl, TextBlock val)
+            {
+                Border b = new Border
+                {
+                    Background = UiTheme.BgCard,
+                    BorderBrush = UiTheme.BorderSubtle,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(12, 8, 12, 8)
+                };
+                StackPanel sp = new StackPanel();
+                sp.Children.Add(new TextBlock { Text = lbl, Foreground = UiTheme.TextMuted, FontSize = 11 });
+                val.Margin = new Thickness(0, 2, 0, 0);
+                sp.Children.Add(val);
+                b.Child = sp;
+                return b;
+            };
+
+            Border k0 = makeKpi("Sessões em Execução", _ssmsTransActiveCountTxt); Grid.SetColumn(k0, 0); kpiGrid.Children.Add(k0);
+            Border k1 = makeKpi("Bloqueios (Locks)", _ssmsTransBlockedCountTxt); Grid.SetColumn(k1, 2); kpiGrid.Children.Add(k1);
+            Border k2 = makeKpi("Transações Abertas", _ssmsTransOpenCountTxt); Grid.SetColumn(k2, 4); kpiGrid.Children.Add(k2);
+            Border k3 = makeKpi("Última Leitura", _ssmsTransLastUpdateTxt); Grid.SetColumn(k3, 6); kpiGrid.Children.Add(k3);
+            topSection.Children.Add(kpiGrid);
+
+            DockPanel ctrlDock = new DockPanel();
+            StackPanel leftCtrl = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            Button btnRefresh = UiTheme.CreateActionButton("↻ Atualizar agora", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnRefresh.Height = 28;
+            btnRefresh.Padding = new Thickness(12, 0, 12, 0);
+            btnRefresh.FontSize = 11.5;
+            btnRefresh.Margin = new Thickness(0, 0, 10, 0);
+            btnRefresh.Click += delegate { AtualizarTransacoesSsmsAsync(); };
+            leftCtrl.Children.Add(btnRefresh);
+
+            CheckBox chkAuto = new CheckBox
+            {
+                Content = "Auto-atualizar (3s)",
+                IsChecked = _ssmsTransAutoRefresh,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 14, 0)
+            };
+            chkAuto.Checked += delegate { _ssmsTransAutoRefresh = true; IniciarTimerTransacoesSsms(); };
+            chkAuto.Unchecked += delegate { _ssmsTransAutoRefresh = false; PararTimerTransacoesSsms(); };
+            leftCtrl.Children.Add(chkAuto);
+
+            CheckBox chkOnlyAct = new CheckBox
+            {
+                Content = "Somente ativas / com transação",
+                IsChecked = _ssmsTransOnlyActive,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 14, 0)
+            };
+            chkOnlyAct.Checked += delegate { _ssmsTransOnlyActive = true; AtualizarTransacoesSsmsAsync(); };
+            chkOnlyAct.Unchecked += delegate { _ssmsTransOnlyActive = false; AtualizarTransacoesSsmsAsync(); };
+            leftCtrl.Children.Add(chkOnlyAct);
+
+            leftCtrl.Children.Add(new TextBlock
             {
                 Text = "Banco:",
                 Foreground = UiTheme.TextMuted,
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 2, 5, 2)
+                Margin = new Thickness(0, 0, 5, 0)
             });
-            _ssmsDbCombo = new ComboBox();
-            _ssmsDbCombo.IsEditable = true;
-            _ssmsDbCombo.Width = 175;
-            _ssmsDbCombo.Height = 28;
-            _ssmsDbCombo.FontSize = 11.5;
-            _ssmsDbCombo.Margin = new Thickness(0, 2, 12, 2);
-            _ssmsDbCombo.Items.Add(_ssmsDatabase);
+            ComboBox cbFilterDb = new ComboBox { Width = 175, Height = 26, FontSize = 11.5 };
+            cbFilterDb.Items.Add("(Todos os bancos)");
+            foreach (string db in _ssmsOnlineDatabases) cbFilterDb.Items.Add(db);
+            cbFilterDb.SelectedItem = cbFilterDb.Items.Contains(_ssmsTransFilterDb) ? _ssmsTransFilterDb : "(Todos os bancos)";
+            cbFilterDb.SelectionChanged += delegate
+            {
+                if (cbFilterDb.SelectedItem != null)
+                {
+                    _ssmsTransFilterDb = cbFilterDb.SelectedItem.ToString();
+                    AtualizarTransacoesSsmsAsync();
+                }
+            };
+            leftCtrl.Children.Add(cbFilterDb);
+
+            DockPanel.SetDock(leftCtrl, Dock.Left);
+            ctrlDock.Children.Add(leftCtrl);
+
+            _ssmsTransKillBtn = UiTheme.CreateActionButton("Encerrar Sessão (KILL)", "#DC2626", "#EF4444");
+            _ssmsTransKillBtn.Height = 28;
+            _ssmsTransKillBtn.Padding = new Thickness(12, 0, 12, 0);
+            _ssmsTransKillBtn.FontSize = 11;
+            _ssmsTransKillBtn.IsEnabled = false;
+            _ssmsTransKillBtn.Opacity = 0.45;
+            _ssmsTransKillBtn.Click += delegate { EncerrarSessaoSqlSelecionada(); };
+            DockPanel.SetDock(_ssmsTransKillBtn, Dock.Right);
+            ctrlDock.Children.Add(_ssmsTransKillBtn);
+
+            topSection.Children.Add(ctrlDock);
+            Grid.SetRow(topSection, 2);
+            rootGrid.Children.Add(topSection);
+
+            // Grid principal + Detalhe da Query selecionada
+            Grid mainSplit = new Grid { Margin = new Thickness(16, 0, 16, 16) };
+            mainSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.6, GridUnitType.Star), MinHeight = 160 });
+            mainSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
+            mainSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.9, GridUnitType.Star), MinHeight = 110 });
+
+            Border gridWrap = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8)
+            };
+            _ssmsTransGrid = CriarDataGridBaseSsms();
+            _ssmsTransGrid.SelectionMode = DataGridSelectionMode.Single;
+            _ssmsTransGrid.SelectionUnit = DataGridSelectionUnit.FullRow;
+            _ssmsTransGrid.SelectionChanged += delegate
+            {
+                DataRowView drv = _ssmsTransGrid.SelectedItem as DataRowView;
+                if (drv != null)
+                {
+                    int spid = 0;
+                    try { int.TryParse(Convert.ToString(drv["SPID"]), out spid); } catch { }
+                    _ssmsTransSelectedSpid = spid;
+                    if (_ssmsTransKillBtn != null)
+                    {
+                        _ssmsTransKillBtn.IsEnabled = spid > 0;
+                        _ssmsTransKillBtn.Opacity = spid > 0 ? 1.0 : 0.45;
+                        _ssmsTransKillBtn.Content = spid > 0 ? ("Encerrar SPID " + spid) : "Encerrar Sessão (KILL)";
+                    }
+                    string qText = "";
+                    try { qText = Convert.ToString(drv["QueryAtual"]); } catch { }
+                    if (_ssmsTransSqlDetailBox != null)
+                    {
+                        _ssmsTransSqlDetailBox.Text = !string.IsNullOrWhiteSpace(qText)
+                            ? qText
+                            : "-- Sessão SPID " + spid + " sem SQL em execução no momento.";
+                    }
+                }
+                else
+                {
+                    _ssmsTransSelectedSpid = 0;
+                    if (_ssmsTransKillBtn != null)
+                    {
+                        _ssmsTransKillBtn.IsEnabled = false;
+                        _ssmsTransKillBtn.Opacity = 0.45;
+                        _ssmsTransKillBtn.Content = "Encerrar Sessão (KILL)";
+                    }
+                }
+            };
+            gridWrap.Child = _ssmsTransGrid;
+            Grid.SetRow(gridWrap, 0);
+            mainSplit.Children.Add(gridWrap);
+
+            GridSplitter transSplitter = new GridSplitter
+            {
+                Height = 5,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Background = UiTheme.BorderSubtle,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext
+            };
+            Grid.SetRow(transSplitter, 1);
+            mainSplit.Children.Add(transSplitter);
+
+            Border detailWrap = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 8, 10, 8)
+            };
+            Grid detailGrid = new Grid();
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            DockPanel detailTop = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            StackPanel detailBtns = new StackPanel { Orientation = Orientation.Horizontal };
+
+            Button btnCopySql = UiTheme.CreateActionButton("Copiar SQL", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnCopySql.Height = 24;
+            btnCopySql.FontSize = 10.5;
+            btnCopySql.Padding = new Thickness(9, 0, 9, 0);
+            btnCopySql.Margin = new Thickness(0, 0, 6, 0);
+            btnCopySql.Click += delegate
+            {
+                if (_ssmsTransSqlDetailBox != null && !string.IsNullOrEmpty(_ssmsTransSqlDetailBox.Text))
+                {
+                    try { Clipboard.SetText(_ssmsTransSqlDetailBox.Text); } catch { }
+                }
+            };
+            detailBtns.Children.Add(btnCopySql);
+
+            Button btnOpenEditor = UiTheme.CreateActionButton("Abrir no Editor SQL", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnOpenEditor.Height = 24;
+            btnOpenEditor.FontSize = 10.5;
+            btnOpenEditor.Padding = new Thickness(9, 0, 9, 0);
+            btnOpenEditor.Click += delegate
+            {
+                if (_ssmsTransSqlDetailBox != null && !string.IsNullOrWhiteSpace(_ssmsTransSqlDetailBox.Text))
+                {
+                    string sql = _ssmsTransSqlDetailBox.Text.Trim();
+                    if (!sql.EndsWith(";")) sql += ";";
+                    _ssmsLastEditorText = sql;
+                    ShowSsmsQueriesView();
+                }
+            };
+            detailBtns.Children.Add(btnOpenEditor);
+
+            DockPanel.SetDock(detailBtns, Dock.Right);
+            detailTop.Children.Add(detailBtns);
+
+            detailTop.Children.Add(new TextBlock
+            {
+                Text = "SQL da Sessão / Transação Selecionada",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            Grid.SetRow(detailTop, 0);
+            detailGrid.Children.Add(detailTop);
+
+            _ssmsTransSqlDetailBox = new TextBox
+            {
+                IsReadOnly = true,
+                Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#060A10" : "#F8FAFC"),
+                Foreground = UiTheme.BrushFromHex(UiTheme.IsDark ? "#E2E8F0" : "#0F172A"),
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(8),
+                Text = "Clique em uma linha acima para visualizar o comando SQL completo em execução."
+            };
+            Grid.SetRow(_ssmsTransSqlDetailBox, 1);
+            detailGrid.Children.Add(_ssmsTransSqlDetailBox);
+
+            detailWrap.Child = detailGrid;
+            Grid.SetRow(detailWrap, 2);
+            mainSplit.Children.Add(detailWrap);
+
+            Grid.SetRow(mainSplit, 3);
+            rootGrid.Children.Add(mainSplit);
+
+            _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.Ferramentas, rootGrid);
+
+            AtualizarTransacoesSsmsAsync();
+            if (_ssmsTransAutoRefresh)
+                IniciarTimerTransacoesSsms();
+            RegistrarUsoFuncionalidade("abriu monitoramento de transacoes SSMS");
+        }
+
+        private void IniciarTimerTransacoesSsms()
+        {
+            PararTimerTransacoesSsms();
+            _ssmsTransTimer = new DispatcherTimer();
+            _ssmsTransTimer.Interval = TimeSpan.FromSeconds(3);
+            _ssmsTransTimer.Tick += delegate
+            {
+                if (_currentTab == HubActiveTab.Ferramentas && _ssmsViewMode == SsmsViewMode.SsmsTransactions && _ssmsTransAutoRefresh)
+                    AtualizarTransacoesSsmsAsync();
+                else
+                    PararTimerTransacoesSsms();
+            };
+            _ssmsTransTimer.Start();
+        }
+
+        private void AtualizarTransacoesSsmsAsync()
+        {
+            if (_ssmsTransLoading) return;
+            _ssmsTransLoading = true;
+
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
+            bool onlyActive = _ssmsTransOnlyActive;
+            string dbFilter = _ssmsTransFilterDb;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                DataTable dt = null;
+                int activeCount = 0;
+                int blockedCount = 0;
+                int openTransCount = 0;
+                string err = null;
+
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.Open();
+                        string filterClause = onlyActive
+                            ? " AND (r.session_id IS NOT NULL OR ISNULL(s.open_transaction_count, 0) > 0 OR ISNULL(r.blocking_session_id, 0) > 0)"
+                            : "";
+                        string dbClause = (!string.IsNullOrEmpty(dbFilter) && dbFilter != "(Todos os bancos)")
+                            ? " AND DB_NAME(ISNULL(r.database_id, s.database_id)) = @dbFilter"
+                            : "";
+
+                        string sql = @"
+                            SELECT
+                                s.session_id AS SPID,
+                                ISNULL(r.status, s.status) AS Status,
+                                ISNULL(DB_NAME(ISNULL(r.database_id, s.database_id)), '-') AS Banco,
+                                s.login_name AS Login,
+                                s.host_name AS Host,
+                                s.program_name AS Programa,
+                                ISNULL(r.command, 'IDLE') AS Comando,
+                                ISNULL(r.blocking_session_id, 0) AS BloqueadoPor,
+                                ISNULL(r.wait_type, '-') AS WaitType,
+                                ISNULL(r.wait_time, 0) AS WaitMs,
+                                ISNULL(r.total_elapsed_time, 0) AS TempoMs,
+                                ISNULL(r.cpu_time, s.cpu_time) AS CpuMs,
+                                ISNULL(r.logical_reads, s.logical_reads) AS Leituras,
+                                ISNULL(r.open_transaction_count, s.open_transaction_count) AS TransAbertas,
+                                ISNULL(SUBSTRING(t.text,
+                                    (CASE WHEN r.statement_start_offset > 0 THEN r.statement_start_offset / 2 + 1 ELSE 1 END),
+                                    (CASE WHEN r.statement_end_offset > 0 THEN (r.statement_end_offset - r.statement_start_offset) / 2 + 1 ELSE LEN(t.text) END)
+                                ), '') AS QueryAtual
+                            FROM sys.dm_exec_sessions s
+                            LEFT JOIN sys.dm_exec_requests r ON s.session_id = r.session_id
+                            OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
+                            WHERE s.is_user_process = 1
+                              AND s.session_id <> @@SPID" + filterClause + dbClause + @"
+                            ORDER BY
+                                CASE WHEN ISNULL(r.blocking_session_id, 0) > 0 THEN 0 ELSE 1 END,
+                                CASE WHEN r.session_id IS NOT NULL THEN 0 ELSE 1 END,
+                                ISNULL(r.open_transaction_count, s.open_transaction_count) DESC,
+                                ISNULL(r.total_elapsed_time, 0) DESC;";
+
+                        using (SqlCommand cmd = new SqlCommand(sql, conn))
+                        {
+                            cmd.CommandTimeout = 8;
+                            if (!string.IsNullOrEmpty(dbClause))
+                                cmd.Parameters.AddWithValue("@dbFilter", dbFilter);
+                            using (SqlDataReader rdr = cmd.ExecuteReader())
+                            {
+                                dt = LerResultSetParaDataTableSeguro(rdr, 500);
+                            }
+                        }
+                    }
+
+                    if (dt != null)
+                    {
+                        foreach (DataRow row in dt.Rows)
+                        {
+                            string cmdStr = Convert.ToString(row["Comando"]);
+                            int blk = 0; int.TryParse(Convert.ToString(row["BloqueadoPor"]), out blk);
+                            int tr = 0; int.TryParse(Convert.ToString(row["TransAbertas"]), out tr);
+                            if (!string.Equals(cmdStr, "IDLE", StringComparison.OrdinalIgnoreCase)) activeCount++;
+                            if (blk > 0) blockedCount++;
+                            if (tr > 0) openTransCount++;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    err = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _ssmsTransLoading = false;
+
+                    if (!string.IsNullOrEmpty(err))
+                    {
+                        if (_ssmsTransSqlDetailBox != null)
+                            _ssmsTransSqlDetailBox.Text = "Erro ao consultar DMVs de transações (verifique permissão VIEW SERVER STATE):\r\n" + err;
+                        return;
+                    }
+
+                    if (_ssmsTransActiveCountTxt != null) _ssmsTransActiveCountTxt.Text = activeCount.ToString();
+                    if (_ssmsTransBlockedCountTxt != null)
+                    {
+                        _ssmsTransBlockedCountTxt.Text = blockedCount.ToString();
+                        _ssmsTransBlockedCountTxt.Foreground = blockedCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen;
+                    }
+                    if (_ssmsTransOpenCountTxt != null) _ssmsTransOpenCountTxt.Text = openTransCount.ToString();
+                    if (_ssmsTransLastUpdateTxt != null) _ssmsTransLastUpdateTxt.Text = DateTime.Now.ToString("HH:mm:ss");
+
+                    if (_ssmsTransGrid != null && dt != null)
+                    {
+                        PreencherColunasDataGridSsms(_ssmsTransGrid, dt);
+                    }
+                }));
+            });
+        }
+
+        private void EncerrarSessaoSqlSelecionada()
+        {
+            int spid = _ssmsTransSelectedSpid;
+            if (spid <= 0) return;
+
+            if (!StyledDialog.AskYesNo(this, "Confirmar KILL SPID",
+                string.Format("Deseja encerrar forçadamente a sessão SQL SPID {0}?", spid),
+                "A transação em aberto nessa sessão sofrerá rollback pelo SQL Server."))
+                return;
+
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string err = null;
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.Open();
+                        using (SqlCommand cmd = new SqlCommand("KILL " + spid, conn))
+                        {
+                            cmd.CommandTimeout = 10;
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    err = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (!string.IsNullOrEmpty(err))
+                        StyledDialog.Info(this, "Erro ao encerrar sessão", "Não foi possível executar KILL " + spid, err);
+                    else
+                        AtualizarTransacoesSsmsAsync();
+                }));
+            });
+        }
+
+        // ====================================================================
+        //  TELA 3: EDITOR DE QUERIES SQL (ATE 2 QUERIES POR VEZ COM ';')
+        // ====================================================================
+        private void ShowSsmsQueriesView()
+        {
+            PararTimerTransacoesSsms();
+            _isInDashboardView = false;
+            _currentTab = HubActiveTab.Ferramentas;
+            _ssmsViewMode = SsmsViewMode.SsmsQueries;
+
+            Grid rootGrid = new Grid();
+            rootGrid.Background = UiTheme.BgWindow;
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // TopBar
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // SubNav + DB picker
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Workspace
+
+            StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.Ferramentas);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
+            Grid.SetRow(topBar, 0);
+            rootGrid.Children.Add(topBar);
+
+            StackPanel dbRightExtra = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            dbRightExtra.Children.Add(new TextBlock
+            {
+                Text = "Banco:",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0)
+            });
+            _ssmsDbCombo = new ComboBox { Width = 180, Height = 28, FontSize = 11.5, IsEditable = true };
+            foreach (string db in _ssmsOnlineDatabases) _ssmsDbCombo.Items.Add(db);
+            if (_ssmsDbCombo.Items.Count == 0) _ssmsDbCombo.Items.Add(_ssmsDatabase);
             _ssmsDbCombo.Text = _ssmsDatabase;
             _ssmsDbCombo.SelectionChanged += delegate
             {
@@ -588,33 +2522,11 @@ namespace TOTVSHub
                     SalvarSsmsConexaoPref();
                 }
             };
-            connWrap.Children.Add(_ssmsDbCombo);
+            dbRightExtra.Children.Add(_ssmsDbCombo);
 
-            // Indicador de status
-            StackPanel statusSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
-            _ssmsStatusDot = new Ellipse
-            {
-                Width = 8,
-                Height = 8,
-                Fill = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.TextMuted,
-                Margin = new Thickness(0, 0, 6, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _ssmsStatusText = new TextBlock
-            {
-                Text = _ssmsConnected ? ("Conectado (" + _ssmsServer + ")") : "Desconectado",
-                Foreground = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.TextMuted,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            statusSp.Children.Add(_ssmsStatusDot);
-            statusSp.Children.Add(_ssmsStatusText);
-            connWrap.Children.Add(statusSp);
-
-            connBar.Child = connWrap;
-            Grid.SetRow(connBar, 1);
-            rootGrid.Children.Add(connBar);
+            Border subNav = CriarBarraNavegacaoSsms(SsmsViewMode.SsmsQueries, dbRightExtra);
+            Grid.SetRow(subNav, 1);
+            rootGrid.Children.Add(subNav);
 
             // Workspace: Esquerda = Historico | Direita = Editor SQL + Resultados
             Grid workspace = new Grid();
@@ -623,10 +2535,12 @@ namespace TOTVSHub
             workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             // PAINEL ESQUERDO: Historico de Queries
-            Border historyPane = new Border();
-            historyPane.Background = UiTheme.BgCard;
-            historyPane.BorderBrush = UiTheme.BorderSubtle;
-            historyPane.BorderThickness = new Thickness(0, 0, 1, 0);
+            Border historyPane = new Border
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(0, 0, 1, 0)
+            };
 
             Grid histGrid = new Grid();
             histGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -736,12 +2650,12 @@ namespace TOTVSHub
             Grid.SetColumn(vSplitter, 1);
             workspace.Children.Add(vSplitter);
 
-            // PAINEL DIREITO: Editor SQL (topo) + Resultados (base)
+            // PAINEL DIREITO: Editor SQL + Resultados
             Grid rightPane = new Grid();
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Toolbar
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.0, GridUnitType.Star), MinHeight = 120 }); // Editor
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) }); // Splitter
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.25, GridUnitType.Star), MinHeight = 140 }); // Results
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.0, GridUnitType.Star), MinHeight = 120 });
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.25, GridUnitType.Star), MinHeight = 140 });
 
             Border editorToolbar = new Border
             {
@@ -752,7 +2666,6 @@ namespace TOTVSHub
             };
 
             DockPanel tbDock = new DockPanel();
-
             StackPanel tbLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
             _ssmsRunBtn = UiTheme.CreateActionButton("▶ Executar (F5)", "#059669", "#10B981");
@@ -794,9 +2707,8 @@ namespace TOTVSHub
             _ssmsExportCsvBtn.Height = 28;
             _ssmsExportCsvBtn.Padding = new Thickness(10, 0, 10, 0);
             _ssmsExportCsvBtn.FontSize = 11;
-            _ssmsExportCsvBtn.IsEnabled = false;
-            _ssmsExportCsvBtn.Opacity = 0.45;
-            _ssmsExportCsvBtn.ToolTip = "Exportar a grade de resultado ativa para CSV";
+            _ssmsExportCsvBtn.IsEnabled = (_ssmsLastResults != null && _ssmsLastResults.Count > 0);
+            _ssmsExportCsvBtn.Opacity = _ssmsExportCsvBtn.IsEnabled ? 1.0 : 0.45;
             _ssmsExportCsvBtn.Click += delegate { ExportarResultadoSsmsCsv(); };
             tbLeft.Children.Add(_ssmsExportCsvBtn);
 
@@ -827,7 +2739,6 @@ namespace TOTVSHub
             Grid.SetRow(editorToolbar, 0);
             rightPane.Children.Add(editorToolbar);
 
-            // Editor SQL
             Border editorBorder = new Border
             {
                 Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#080D16" : "#FFFFFF"),
@@ -853,10 +2764,7 @@ namespace TOTVSHub
                 _ssmsLastEditorText = _ssmsEditorBox.Text;
                 AtualizarContadorQueriesSsms();
             };
-            _ssmsEditorBox.SelectionChanged += delegate
-            {
-                AtualizarContadorQueriesSsms();
-            };
+            _ssmsEditorBox.SelectionChanged += delegate { AtualizarContadorQueriesSsms(); };
             _ssmsEditorBox.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
                 if (e.Key == Key.F5 || (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control))
@@ -880,18 +2788,17 @@ namespace TOTVSHub
             Grid.SetRow(hSplitter, 2);
             rightPane.Children.Add(hSplitter);
 
-            // Resultados (TabControl: Resultado 1, Resultado 2, Mensagens)
             Border resultsHost = new Border
             {
                 Background = UiTheme.BgWindow,
                 Padding = new Thickness(8, 6, 8, 8)
             };
-
-            _ssmsResultsTabs = new TabControl();
-            _ssmsResultsTabs.Background = UiTheme.BgCard;
-            _ssmsResultsTabs.BorderBrush = UiTheme.BorderSubtle;
-            _ssmsResultsTabs.BorderThickness = new Thickness(1);
-
+            _ssmsResultsTabs = new TabControl
+            {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1)
+            };
             _ssmsMessagesBox = new TextBox
             {
                 IsReadOnly = true,
@@ -904,7 +2811,7 @@ namespace TOTVSHub
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(10),
-                Text = "Conecte a um SQL Server acima, escreva até 2 queries terminadas em ';' e pressione F5 (ou Ctrl+Enter)."
+                Text = string.Format("Conectado em '{0}' • Banco ativo: [{1}]. Escreva até 2 queries terminadas em ';' e pressione F5.", _ssmsServer, _ssmsDatabase)
             };
 
             TabItem msgTab = CriarAbaResultadoSsms("Mensagens", _ssmsMessagesBox);
@@ -926,20 +2833,19 @@ namespace TOTVSHub
 
             RenderizarHistoricoSsms();
             AtualizarContadorQueriesSsms();
-            RegistrarUsoFuncionalidade("abriu SSMS integrado");
+            RegistrarUsoFuncionalidade("abriu editor SQL no SSMS integrado");
         }
 
         private TabItem CriarAbaResultadoSsms(string headerText, UIElement content)
         {
             TabItem tab = new TabItem();
-            TextBlock hdr = new TextBlock
+            tab.Header = new TextBlock
             {
                 Text = headerText,
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold,
                 Padding = new Thickness(4, 1, 4, 1)
             };
-            tab.Header = hdr;
             tab.Content = content;
             return tab;
         }
@@ -973,89 +2879,45 @@ namespace TOTVSHub
                 if (inLineComment)
                 {
                     current.Append(c);
-                    if (c == '\n')
-                        inLineComment = false;
+                    if (c == '\n') inLineComment = false;
                     continue;
                 }
-
                 if (inBlockComment)
                 {
                     current.Append(c);
-                    if (c == '*' && next == '/')
-                    {
-                        current.Append(next);
-                        i++;
-                        inBlockComment = false;
-                    }
+                    if (c == '*' && next == '/') { current.Append(next); i++; inBlockComment = false; }
                     continue;
                 }
-
                 if (inSingleQuote)
                 {
                     current.Append(c);
                     if (c == '\'')
                     {
-                        if (next == '\'')
-                        {
-                            current.Append(next);
-                            i++;
-                        }
-                        else
-                        {
-                            inSingleQuote = false;
-                        }
+                        if (next == '\'') { current.Append(next); i++; }
+                        else inSingleQuote = false;
                     }
                     continue;
                 }
-
-                if (c == '-' && next == '-')
-                {
-                    current.Append(c);
-                    current.Append(next);
-                    i++;
-                    inLineComment = true;
-                    continue;
-                }
-
-                if (c == '/' && next == '*')
-                {
-                    current.Append(c);
-                    current.Append(next);
-                    i++;
-                    inBlockComment = true;
-                    continue;
-                }
-
-                if (c == '\'')
-                {
-                    inSingleQuote = true;
-                    currentHasCode = true;
-                    current.Append(c);
-                    continue;
-                }
+                if (c == '-' && next == '-') { current.Append(c); current.Append(next); i++; inLineComment = true; continue; }
+                if (c == '/' && next == '*') { current.Append(c); current.Append(next); i++; inBlockComment = true; continue; }
+                if (c == '\'') { inSingleQuote = true; currentHasCode = true; current.Append(c); continue; }
 
                 if (c == ';')
                 {
                     string stmt = current.ToString().Trim();
                     if (currentHasCode && !string.IsNullOrWhiteSpace(stmt))
-                    {
                         result.Statements.Add(stmt + ";");
-                    }
                     current.Length = 0;
                     currentHasCode = false;
                     continue;
                 }
 
-                if (!char.IsWhiteSpace(c))
-                    currentHasCode = true;
-
+                if (!char.IsWhiteSpace(c)) currentHasCode = true;
                 current.Append(c);
             }
 
             if (currentHasCode && !string.IsNullOrWhiteSpace(current.ToString()))
-            {
                 result.HasUnterminatedTrailingSql = true;
-            }
 
             return result;
         }
@@ -1100,125 +2962,6 @@ namespace TOTVSHub
             }
         }
 
-        private void ConectarBancoSsmsAsync()
-        {
-            if (_ssmsServerCombo == null) return;
-
-            _ssmsServer = (_ssmsServerCombo.Text ?? "").Trim();
-            if (string.IsNullOrEmpty(_ssmsServer)) _ssmsServer = "localhost";
-            _ssmsUseSqlAuth = (_ssmsAuthCombo != null && _ssmsAuthCombo.SelectedIndex == 1);
-            _ssmsUser = _ssmsUserBox != null ? _ssmsUserBox.Text.Trim() : "";
-            _ssmsPassword = _ssmsPassBox != null ? _ssmsPassBox.Password : "";
-            string targetDb = (_ssmsDbCombo != null && !string.IsNullOrWhiteSpace(_ssmsDbCombo.Text)) ? _ssmsDbCombo.Text.Trim() : "master";
-
-            if (_ssmsConnectBtn != null)
-            {
-                _ssmsConnectBtn.IsEnabled = false;
-                _ssmsConnectBtn.Content = "Conectando...";
-            }
-            if (_ssmsStatusDot != null) _ssmsStatusDot.Fill = UiTheme.AccentAmber;
-            if (_ssmsStatusText != null)
-            {
-                _ssmsStatusText.Text = "Conectando...";
-                _ssmsStatusText.Foreground = UiTheme.AccentAmber;
-            }
-
-            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master");
-            string capturedServer = _ssmsServer;
-
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                List<string> databases = new List<string>();
-                string serverVersion = "";
-                string err = null;
-
-                try
-                {
-                    using (SqlConnection conn = new SqlConnection(connStr))
-                    {
-                        conn.Open();
-                        serverVersion = conn.ServerVersion;
-                        using (SqlCommand cmd = new SqlCommand("SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name", conn))
-                        {
-                            cmd.CommandTimeout = 10;
-                            using (SqlDataReader rdr = cmd.ExecuteReader())
-                            {
-                                while (rdr.Read())
-                                {
-                                    if (!rdr.IsDBNull(0))
-                                        databases.Add(rdr.GetString(0));
-                                }
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    err = ex.Message;
-                }
-
-                Dispatcher.BeginInvoke(new Action(delegate
-                {
-                    if (_ssmsConnectBtn != null)
-                    {
-                        _ssmsConnectBtn.IsEnabled = true;
-                        _ssmsConnectBtn.Content = "Conectar";
-                    }
-
-                    if (!string.IsNullOrEmpty(err))
-                    {
-                        _ssmsConnected = false;
-                        if (_ssmsStatusDot != null) _ssmsStatusDot.Fill = UiTheme.AccentRed;
-                        if (_ssmsStatusText != null)
-                        {
-                            _ssmsStatusText.Text = "Falha na conexão";
-                            _ssmsStatusText.Foreground = UiTheme.AccentRed;
-                        }
-                        if (_ssmsMessagesBox != null)
-                        {
-                            _ssmsMessagesBox.Text = string.Format("[{0:HH:mm:ss}] Erro ao conectar em '{1}':\r\n{2}", DateTime.Now, capturedServer, err);
-                        }
-                        StyledDialog.Info(this, "Erro de Conexão SQL Server", "Não foi possível conectar ao servidor " + capturedServer, err);
-                        return;
-                    }
-
-                    _ssmsConnected = true;
-                    if (_ssmsStatusDot != null) _ssmsStatusDot.Fill = UiTheme.AccentGreen;
-                    if (_ssmsStatusText != null)
-                    {
-                        _ssmsStatusText.Text = string.Format("Conectado ({0})", capturedServer);
-                        _ssmsStatusText.Foreground = UiTheme.AccentGreen;
-                    }
-
-                    if (_ssmsDbCombo != null)
-                    {
-                        _ssmsDbCombo.Items.Clear();
-                        foreach (string dbName in databases)
-                            _ssmsDbCombo.Items.Add(dbName);
-
-                        string matchDb = databases.FirstOrDefault(x => string.Equals(x, targetDb, StringComparison.OrdinalIgnoreCase))
-                                      ?? databases.FirstOrDefault(x => !string.Equals(x, "master", StringComparison.OrdinalIgnoreCase) &&
-                                                                       !string.Equals(x, "tempdb", StringComparison.OrdinalIgnoreCase) &&
-                                                                       !string.Equals(x, "model", StringComparison.OrdinalIgnoreCase) &&
-                                                                       !string.Equals(x, "msdb", StringComparison.OrdinalIgnoreCase))
-                                      ?? databases.FirstOrDefault()
-                                      ?? "master";
-                        _ssmsDatabase = matchDb;
-                        _ssmsDbCombo.Text = matchDb;
-                    }
-
-                    SalvarSsmsConexaoPref();
-                    if (_ssmsMessagesBox != null)
-                    {
-                        _ssmsMessagesBox.Text = string.Format(
-                            "[{0:HH:mm:ss}] Conectado com sucesso em '{1}' (SQL Server {2}).\r\n{3} banco(s) online carregado(s). Banco ativo: [{4}].",
-                            DateTime.Now, capturedServer, serverVersion, databases.Count, _ssmsDatabase);
-                    }
-                    RegistrarUsoFuncionalidade("conectou no SSMS integrado");
-                }));
-            });
-        }
-
         private void CancelarQuerySsms()
         {
             lock (_ssmsCmdLock)
@@ -1244,13 +2987,11 @@ namespace TOTVSHub
                     "Adicione ';' ao final da instrução SQL e tente novamente.");
                 return;
             }
-
             if (parsed.Statements.Count == 0)
             {
                 StyledDialog.Info(this, "SSMS", "Digite ao menos 1 query terminada em ';' para executar.");
                 return;
             }
-
             if (parsed.Statements.Count > 2)
             {
                 StyledDialog.Info(this, "SSMS — Limite de Queries",
@@ -1259,35 +3000,20 @@ namespace TOTVSHub
                 return;
             }
 
-            _ssmsServer = (_ssmsServerCombo != null && !string.IsNullOrWhiteSpace(_ssmsServerCombo.Text))
-                ? _ssmsServerCombo.Text.Trim()
-                : _ssmsServer;
-            _ssmsUseSqlAuth = (_ssmsAuthCombo != null && _ssmsAuthCombo.SelectedIndex == 1);
-            _ssmsUser = _ssmsUserBox != null ? _ssmsUserBox.Text.Trim() : _ssmsUser;
-            _ssmsPassword = _ssmsPassBox != null ? _ssmsPassBox.Password : _ssmsPassword;
             _ssmsDatabase = (_ssmsDbCombo != null && !string.IsNullOrWhiteSpace(_ssmsDbCombo.Text))
                 ? _ssmsDbCombo.Text.Trim()
                 : _ssmsDatabase;
-
             SalvarSsmsConexaoPref();
 
-            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, _ssmsDatabase);
+            string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, _ssmsDatabase, _ssmsEncryptionMode, _ssmsTrustServerCert);
             List<string> statementsToRun = new List<string>(parsed.Statements);
             string executedSqlSnapshot = string.Join("\r\n\r\n", statementsToRun.ToArray());
             string capturedServer = _ssmsServer;
             string capturedDb = _ssmsDatabase;
 
             _ssmsExecuting = true;
-            if (_ssmsRunBtn != null)
-            {
-                _ssmsRunBtn.IsEnabled = false;
-                _ssmsRunBtn.Content = "Executando...";
-            }
-            if (_ssmsCancelBtn != null)
-            {
-                _ssmsCancelBtn.IsEnabled = true;
-                _ssmsCancelBtn.Opacity = 1.0;
-            }
+            if (_ssmsRunBtn != null) { _ssmsRunBtn.IsEnabled = false; _ssmsRunBtn.Content = "Executando..."; }
+            if (_ssmsCancelBtn != null) { _ssmsCancelBtn.IsEnabled = true; _ssmsCancelBtn.Opacity = 1.0; }
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -1384,7 +3110,6 @@ namespace TOTVSHub
                             }
                         }
 
-                        // Caso tenha havido um comando USE <banco>, captura o banco atual
                         if (!string.IsNullOrWhiteSpace(conn.Database))
                             capturedDb = conn.Database;
                     }
@@ -1398,48 +3123,23 @@ namespace TOTVSHub
                 totalSw.Stop();
                 msgLog.AppendLine(string.Format("Tempo total: {0} ms  •  Servidor: {1}  •  Banco: {2}", totalSw.ElapsedMilliseconds, capturedServer, capturedDb));
 
-                string summary;
-                if (!overallSuccess)
-                {
-                    summary = string.Format("Erro • {0}ms", totalSw.ElapsedMilliseconds);
-                }
-                else if (resultSets.Count > 0)
-                {
-                    summary = string.Format("{0} linha(s) • {1}ms", totalRowsReturned, totalSw.ElapsedMilliseconds);
-                }
-                else
-                {
-                    summary = string.Format("{0} afetada(s) • {1}ms", totalRowsAffected, totalSw.ElapsedMilliseconds);
-                }
+                string summary = !overallSuccess
+                    ? string.Format("Erro • {0}ms", totalSw.ElapsedMilliseconds)
+                    : (resultSets.Count > 0
+                        ? string.Format("{0} linha(s) • {1}ms", totalRowsReturned, totalSw.ElapsedMilliseconds)
+                        : string.Format("{0} afetada(s) • {1}ms", totalRowsAffected, totalSw.ElapsedMilliseconds));
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
                     _ssmsExecuting = false;
-                    if (_ssmsRunBtn != null)
-                    {
-                        _ssmsRunBtn.IsEnabled = true;
-                        _ssmsRunBtn.Content = "▶ Executar (F5)";
-                    }
-                    if (_ssmsCancelBtn != null)
-                    {
-                        _ssmsCancelBtn.IsEnabled = false;
-                        _ssmsCancelBtn.Opacity = 0.45;
-                    }
+                    if (_ssmsRunBtn != null) { _ssmsRunBtn.IsEnabled = true; _ssmsRunBtn.Content = "▶ Executar (F5)"; }
+                    if (_ssmsCancelBtn != null) { _ssmsCancelBtn.IsEnabled = false; _ssmsCancelBtn.Opacity = 0.45; }
 
                     if (overallSuccess)
                     {
-                        _ssmsConnected = true;
                         _ssmsDatabase = capturedDb;
-                        if (_ssmsStatusDot != null) _ssmsStatusDot.Fill = UiTheme.AccentGreen;
-                        if (_ssmsStatusText != null)
-                        {
-                            _ssmsStatusText.Text = string.Format("Conectado ({0})", capturedServer);
-                            _ssmsStatusText.Foreground = UiTheme.AccentGreen;
-                        }
                         if (_ssmsDbCombo != null && !string.Equals(_ssmsDbCombo.Text, capturedDb, StringComparison.OrdinalIgnoreCase))
-                        {
                             _ssmsDbCombo.Text = capturedDb;
-                        }
                     }
 
                     _ssmsLastResults = resultSets;
@@ -1450,14 +3150,13 @@ namespace TOTVSHub
                         _ssmsExportCsvBtn.Opacity = canExport ? 1.0 : 0.45;
                     }
 
-                    // Reconstroi abas de resultado (Resultado 1, Resultado 2..., Mensagens)
                     if (_ssmsResultsTabs != null)
                     {
                         _ssmsResultsTabs.Items.Clear();
-
                         foreach (SsmsResultSetInfo rsi in resultSets)
                         {
-                            DataGrid grid = CriarDataGridResultadoSsms(rsi.Table);
+                            DataGrid grid = CriarDataGridBaseSsms();
+                            PreencherColunasDataGridSsms(grid, rsi.Table);
                             TabItem resTab = CriarAbaResultadoSsms(rsi.TabTitle, grid);
                             resTab.Tag = rsi;
                             _ssmsResultsTabs.Items.Add(resTab);
@@ -1468,11 +3167,9 @@ namespace TOTVSHub
 
                         TabItem msgTab = CriarAbaResultadoSsms(overallSuccess ? "Mensagens" : "Mensagens (Erro)", _ssmsMessagesBox);
                         _ssmsResultsTabs.Items.Add(msgTab);
-
                         _ssmsResultsTabs.SelectedIndex = (resultSets.Count > 0 && overallSuccess) ? 0 : (_ssmsResultsTabs.Items.Count - 1);
                     }
 
-                    // Salva no historico a esquerda
                     SsmsHistoryEntry entry = new SsmsHistoryEntry();
                     entry.Timestamp = DateTime.Now.ToString("dd/MM HH:mm:ss");
                     entry.Server = capturedServer;
@@ -1520,8 +3217,7 @@ namespace TOTVSHub
             int rowCount = 0;
             while (rdr.Read())
             {
-                if (rowCount >= maxRows)
-                    break;
+                if (rowCount >= maxRows) break;
 
                 object[] vals = new object[rdr.FieldCount];
                 for (int i = 0; i < rdr.FieldCount; i++)
@@ -1560,7 +3256,7 @@ namespace TOTVSHub
             return dt;
         }
 
-        private DataGrid CriarDataGridResultadoSsms(DataTable dt)
+        private DataGrid CriarDataGridBaseSsms()
         {
             DataGrid dg = new DataGrid();
             dg.AutoGenerateColumns = false;
@@ -1596,7 +3292,12 @@ namespace TOTVSHub
             cellStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
             dg.CellStyle = cellStyle;
 
-            // Binding por indice numerico [i] funciona com qualquer nome de coluna (inclusive pontos, barras e acentos)
+            return dg;
+        }
+
+        private static void PreencherColunasDataGridSsms(DataGrid dg, DataTable dt)
+        {
+            dg.Columns.Clear();
             for (int i = 0; i < dt.Columns.Count; i++)
             {
                 DataGridTextColumn col = new DataGridTextColumn();
@@ -1606,9 +3307,7 @@ namespace TOTVSHub
                 col.MaxWidth = 420;
                 dg.Columns.Add(col);
             }
-
             dg.ItemsSource = dt.DefaultView;
-            return dg;
         }
 
         private void ExportarResultadoSsmsCsv()
@@ -1712,15 +3411,17 @@ namespace TOTVSHub
             {
                 SsmsHistoryEntry captured = entry;
 
-                Border item = new Border();
-                item.Background = UiTheme.BgWindow;
-                item.BorderBrush = UiTheme.BorderSubtle;
-                item.BorderThickness = new Thickness(1);
-                item.CornerRadius = new CornerRadius(7);
-                item.Padding = new Thickness(9, 7, 9, 7);
-                item.Margin = new Thickness(0, 0, 0, 6);
-                item.Cursor = Cursors.Hand;
-                item.ToolTip = captured.Sql;
+                Border item = new Border
+                {
+                    Background = UiTheme.BgWindow,
+                    BorderBrush = UiTheme.BorderSubtle,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7),
+                    Padding = new Thickness(9, 7, 9, 7),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    Cursor = Cursors.Hand,
+                    ToolTip = captured.Sql
+                };
 
                 item.MouseEnter += delegate
                 {
@@ -1734,14 +3435,8 @@ namespace TOTVSHub
                 };
 
                 StackPanel sp = new StackPanel();
-
                 DockPanel top = new DockPanel();
-                TextBlock lblTime = new TextBlock
-                {
-                    Text = captured.Timestamp ?? "",
-                    Foreground = UiTheme.TextMuted,
-                    FontSize = 10
-                };
+                TextBlock lblTime = new TextBlock { Text = captured.Timestamp ?? "", Foreground = UiTheme.TextMuted, FontSize = 10 };
                 DockPanel.SetDock(lblTime, Dock.Left);
                 top.Children.Add(lblTime);
 
@@ -1803,53 +3498,127 @@ namespace TOTVSHub
             }
         }
 
-        // Icone oficial estilizado do Microsoft SQL Server Management Studio (SSMS):
-        // Cilindro de banco de dados dourado/ambar + chave/martelo de gestao azul-aco
+        // ====================================================================
+        //  ICONES VETORIAIS (SSMS 21 FLUENT AZUL/CIANO + HUB CARDS)
+        // ====================================================================
         private static UIElement CriarIconeOficialSsms(double size)
         {
-            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Viewbox vb = new Viewbox
+            {
+                Width = size,
+                Height = size,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             Canvas cv = new Canvas { Width = 32, Height = 32 };
 
-            // Corpo do cilindro de banco de dados (dourado SSMS)
-            cv.Children.Add(new System.Windows.Shapes.Path
+            // Base eliptica inferior (roxo-azul profundo)
+            Ellipse botRing = new Ellipse
             {
-                Data = Geometry.Parse("M4,8 L4,22 C4,24.8 8.5,27 14,27 C19.5,27 24,24.8 24,22 L24,8 Z"),
-                Fill = new LinearGradientBrush(Color.FromRgb(251, 191, 36), Color.FromRgb(217, 119, 6), 90),
-                Stroke = UiTheme.BrushFromHex("#92400E"),
-                StrokeThickness = 1.2
-            });
-
-            // Topo eliptico do cilindro
-            Ellipse topCyl = new Ellipse
-            {
-                Width = 20,
-                Height = 7.5,
-                Fill = UiTheme.BrushFromHex("#FDE68A"),
-                Stroke = UiTheme.BrushFromHex("#B45309"),
-                StrokeThickness = 1.2
+                Width = 22,
+                Height = 8.5,
+                Fill = new LinearGradientBrush(Color.FromRgb(79, 70, 229), Color.FromRgb(14, 165, 233), 0)
             };
-            Canvas.SetLeft(topCyl, 4);
-            Canvas.SetTop(topCyl, 4.2);
-            cv.Children.Add(topCyl);
+            Canvas.SetLeft(botRing, 5);
+            Canvas.SetTop(botRing, 21.5);
+            cv.Children.Add(botRing);
 
-            // Faixa intermediaria do cilindro
+            // Faixa traseira diagonal (de cima-esquerda para baixo-direita, azul royal)
+            LinearGradientBrush backRibbon = new LinearGradientBrush();
+            backRibbon.StartPoint = new Point(0, 0);
+            backRibbon.EndPoint = new Point(1, 1);
+            backRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(2, 132, 199), 0.0));
+            backRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(37, 99, 235), 0.55));
+            backRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(99, 102, 241), 1.0));
+
             cv.Children.Add(new System.Windows.Shapes.Path
             {
-                Data = Geometry.Parse("M4,15 C4,17.5 8.5,19.4 14,19.4 C19.5,19.4 24,17.5 24,15"),
-                Stroke = UiTheme.BrushFromHex("#92400E"),
-                StrokeThickness = 1.2
+                Data = Geometry.Parse("M 5,7.2 L 5,13.5 C 5,16.5 27,21.5 27,25.5 L 27,19.2 C 27,15.5 5,10.8 5,7.2 Z"),
+                Fill = backRibbon
             });
 
-            // Martelo/Chave oficial do SSMS sobreposto no canto inferior direito
+            // Elipse superior (azul vibrante -> ciano luminoso)
+            LinearGradientBrush topGrad = new LinearGradientBrush();
+            topGrad.StartPoint = new Point(0, 0.2);
+            topGrad.EndPoint = new Point(1, 0.8);
+            topGrad.GradientStops.Add(new GradientStop(Color.FromRgb(67, 56, 202), 0.0));
+            topGrad.GradientStops.Add(new GradientStop(Color.FromRgb(14, 165, 233), 0.55));
+            topGrad.GradientStops.Add(new GradientStop(Color.FromRgb(56, 189, 248), 1.0));
+
+            Ellipse topRing = new Ellipse
+            {
+                Width = 22,
+                Height = 8.5,
+                Fill = topGrad
+            };
+            Canvas.SetLeft(topRing, 5);
+            Canvas.SetTop(topRing, 3);
+            cv.Children.Add(topRing);
+
+            // Faixa frontal luminosa cruzada (baixo-esquerda para cima-direita, ciano -> branco-lavanda)
+            LinearGradientBrush frontRibbon = new LinearGradientBrush();
+            frontRibbon.StartPoint = new Point(0, 1);
+            frontRibbon.EndPoint = new Point(1, 0);
+            frontRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(2, 132, 199), 0.0));
+            frontRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(56, 189, 248), 0.45));
+            frontRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(199, 210, 254), 0.85));
+            frontRibbon.GradientStops.Add(new GradientStop(Color.FromRgb(224, 231, 255), 1.0));
+
             cv.Children.Add(new System.Windows.Shapes.Path
             {
-                Data = Geometry.Parse("M17.5,14.5 L21.5,10.5 L25.5,14.5 L23.2,16.8 L29.2,22.8 L26.4,25.6 L20.4,19.6 L18.5,21.5 L15.5,18.5 Z"),
-                Fill = new LinearGradientBrush(Color.FromRgb(56, 189, 248), Color.FromRgb(2, 132, 199), 45),
-                Stroke = UiTheme.BrushFromHex("#0F172A"),
-                StrokeThickness = 1.1,
+                Data = Geometry.Parse("M 5,25.5 L 5,19.2 C 5,15.2 27,11.0 27,7.2 L 27,13.5 C 27,17.2 5,21.5 5,25.5 Z"),
+                Fill = frontRibbon
+            });
+
+            vb.Child = cv;
+            return vb;
+        }
+
+        private static UIElement CriarIconeQueryHub(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M4,5 L20,5 L20,19 L4,19 Z M4,9 L20,9 M8,13 L11,15 L8,17 M13,16 L17,16"),
+                Stroke = strokeBrush,
+                StrokeThickness = 1.9,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            });
+            vb.Child = cv;
+            return vb;
+        }
+
+        private static UIElement CriarIconeBackupHub(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M5,4 L16,4 L20,8 L20,20 L5,20 Z M8,4 L8,9 L15,9 L15,4 M8,20 L8,14 L17,14 L17,20"),
+                Stroke = strokeBrush,
+                StrokeThickness = 1.9,
                 StrokeLineJoin = PenLineJoin.Round
             });
+            vb.Child = cv;
+            return vb;
+        }
 
+        private static UIElement CriarIconeTransacoesHub(Brush strokeBrush, double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M2,12 L6,12 L9,5 L14,19 L17,12 L22,12"),
+                Stroke = strokeBrush,
+                StrokeThickness = 2.0,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            });
             vb.Child = cv;
             return vb;
         }

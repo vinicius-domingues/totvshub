@@ -190,6 +190,10 @@ namespace TOTVSHub
             {
                 PararOverviewTimer();
             }
+            if (tab != HubActiveTab.Ferramentas)
+            {
+                PararTimerTransacoesSsms();
+            }
 
             _currentTab = tab;
             _lastTabSwitchTime = DateTime.UtcNow;
@@ -244,7 +248,15 @@ namespace TOTVSHub
                         RenderizarCardsCentral();
                         break;
                     case HubActiveTab.Ferramentas:
-                        if (_isInSsmsSubView) RenderizarHistoricoSsms();
+                        if (_ssmsViewMode == SsmsViewMode.SsmsQueries)
+                            RenderizarHistoricoSsms();
+                        else if (_ssmsViewMode == SsmsViewMode.SsmsBackup)
+                            CarregarHistoricoBackupsSsmsAsync();
+                        else if (_ssmsViewMode == SsmsViewMode.SsmsTransactions)
+                        {
+                            AtualizarTransacoesSsmsAsync();
+                            if (_ssmsTransAutoRefresh) IniciarTimerTransacoesSsms();
+                        }
                         break;
                 }
                 return;
