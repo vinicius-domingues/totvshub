@@ -12,6 +12,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -32,6 +33,21 @@ namespace TOTVSHub
             SsmsBackup = 3,
             SsmsTransactions = 4
         }
+
+        private class CustomToolEntry
+        {
+            public string Id { get; set; }
+            public string Name { get; set; }
+            public string Description { get; set; }
+            public string Category { get; set; }
+            public string TargetPath { get; set; }
+            public string Arguments { get; set; }
+            public string AccentHex { get; set; }
+        }
+
+        private bool _customToolsLoaded = false;
+        private List<CustomToolEntry> _customTools = new List<CustomToolEntry>();
+        private HashSet<string> _hiddenBuiltInTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private class SsmsHistoryEntry
         {
@@ -410,11 +426,54 @@ namespace TOTVSHub
             Grid.SetRow(topBar, 0);
             rootGrid.Children.Add(topBar);
 
+            CarregarFerramentasCustomizadas();
+
             Border subBar = new Border();
             subBar.Background = UiTheme.BgWindow;
             subBar.Padding = new Thickness(20, 16, 20, 10);
 
-            StackPanel headerStack = new StackPanel();
+            DockPanel subBarDock = new DockPanel();
+
+            StackPanel subBarRight = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            Button btnNewTool = UiTheme.CreateActionButton("+ Nova ferramenta", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnNewTool.Height = 34;
+            btnNewTool.Padding = new Thickness(12, 0, 12, 0);
+            btnNewTool.Margin = new Thickness(0, 0, 8, 0);
+            btnNewTool.ToolTip = "Incluir um aplicativo do Windows (.exe, .bat, .lnk) ou link como card em Ferramentas";
+            btnNewTool.Click += delegate { AbrirModalCriarOuEditarFerramenta(null); };
+            subBarRight.Children.Add(btnNewTool);
+
+            StackPanel restoreToolContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            UIElement rIcon = UiTheme.CreateRestartIcon(UiTheme.TextPrimary, 12);
+            FrameworkElement feRIcon = rIcon as FrameworkElement;
+            if (feRIcon != null) feRIcon.Margin = new Thickness(0, 0, 6, 0);
+            restoreToolContent.Children.Add(rIcon);
+            restoreToolContent.Children.Add(new TextBlock
+            {
+                Text = "Restaurar padrão",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            Button btnRestoreTools = UiTheme.CreateActionButton(restoreToolContent, UiTheme.NeutralBtnHex, "#D97706");
+            btnRestoreTools.Height = 34;
+            btnRestoreTools.Padding = new Thickness(11, 0, 11, 0);
+            btnRestoreTools.ToolTip = "Restaurar os cards padrão de Ferramentas e remover atalhos personalizados";
+            btnRestoreTools.Click += delegate { RestaurarFerramentasPadrao(); };
+            subBarRight.Children.Add(btnRestoreTools);
+
+            DockPanel.SetDock(subBarRight, Dock.Right);
+            subBarDock.Children.Add(subBarRight);
+
+            StackPanel headerStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             headerStack.Children.Add(new TextBlock
             {
                 Text = "Ferramentas Integradas",
@@ -424,12 +483,14 @@ namespace TOTVSHub
             });
             headerStack.Children.Add(new TextBlock
             {
-                Text = "Utilitários integrados diretamente no TOTVSHub para agilizar o dia a dia no Protheus",
+                Text = "Utilitários integrados e atalhos para executáveis do Windows para agilizar o dia a dia",
                 Foreground = UiTheme.TextMuted,
                 FontSize = 11.5,
                 Margin = new Thickness(0, 2, 0, 0)
             });
-            subBar.Child = headerStack;
+            subBarDock.Children.Add(headerStack);
+
+            subBar.Child = subBarDock;
             Grid.SetRow(subBar, 1);
             rootGrid.Children.Add(subBar);
 
@@ -578,38 +639,116 @@ namespace TOTVSHub
             toolsWrap.Children.Add(ssmsCard);
 
             // Card 2: Visual Studio Code
-            Border vsCodeCard = CriarCardFerramentaAtalho(
-                "Visual Studio Code",
-                "IDE • TDS-VSCode & ADVPL / TLPP",
-                "Abra o Visual Studio Code diretamente pelo TOTVSHub para editar, compilar e depurar fontes Protheus.",
-                "IDE",
-                "#007ACC",
-                UiTheme.IsDark ? "#0C1E33" : "#EFF6FF",
-                "#007ACC",
-                CriarIconeOficialVsCode(34),
-                "Aplicativo local",
-                "Abrir VS Code →",
-                delegate { AbrirVsCodePorFerramentas(); });
-            toolsWrap.Children.Add(vsCodeCard);
+            if (!_hiddenBuiltInTools.Contains("tool_vscode"))
+            {
+                Border vsCodeCard = CriarCardFerramentaAtalho(
+                    "Visual Studio Code",
+                    "IDE • TDS-VSCode & ADVPL / TLPP",
+                    "Abra o Visual Studio Code diretamente pelo TOTVSHub para editar, compilar e depurar fontes Protheus.",
+                    "IDE",
+                    "#007ACC",
+                    UiTheme.IsDark ? "#0C1E33" : "#EFF6FF",
+                    "#007ACC",
+                    CriarIconeOficialVsCode(34),
+                    "Aplicativo local",
+                    "Abrir VS Code →",
+                    delegate { AbrirVsCodePorFerramentas(); },
+                    null,
+                    delegate
+                    {
+                        if (StyledDialog.AskYesNo(this, "Remover Atalho",
+                            "Deseja remover o card Visual Studio Code de Ferramentas?",
+                            "Você poderá recuperá-lo clicando em \"Restaurar padrão\" no topo da aba."))
+                        {
+                            _hiddenBuiltInTools.Add("tool_vscode");
+                            SalvarFerramentasCustomizadas();
+                            ShowFerramentasView();
+                        }
+                    },
+                    null);
+                toolsWrap.Children.Add(vsCodeCard);
+            }
 
             // Card 3: Azure DevOps (Protheus Padrão)
-            Border azureCard = CriarCardFerramentaAtalho(
-                "Azure DevOps",
-                "Protheus Padrão • Repositórios & Boards",
-                "Acesse o portal Azure DevOps do Protheus Padrão (totvstfs.visualstudio.com/Protheus_Padrao) no navegador.",
-                "Cloud / Git",
-                "#0078D4",
-                UiTheme.IsDark ? "#0A1E36" : "#E0F2FE",
-                "#0078D4",
-                CriarIconeOficialAzure(34),
-                "totvstfs.visualstudio.com",
-                "Abrir Azure →",
-                delegate
-                {
-                    RegistrarUsoFuncionalidade("abriu Azure DevOps por Ferramentas");
-                    AbrirNavegadorPadraoDoSistema("https://totvstfs.visualstudio.com/Protheus_Padrao/");
-                });
-            toolsWrap.Children.Add(azureCard);
+            if (!_hiddenBuiltInTools.Contains("tool_azure"))
+            {
+                Border azureCard = CriarCardFerramentaAtalho(
+                    "Azure DevOps",
+                    "Protheus Padrão • Repositórios & Boards",
+                    "Acesse o portal Azure DevOps do Protheus Padrão (totvstfs.visualstudio.com/Protheus_Padrao) no navegador.",
+                    "Cloud / Git",
+                    "#0078D4",
+                    UiTheme.IsDark ? "#0A1E36" : "#E0F2FE",
+                    "#0078D4",
+                    CriarIconeOficialAzure(34),
+                    "totvstfs.visualstudio.com",
+                    "Abrir Azure →",
+                    delegate
+                    {
+                        RegistrarUsoFuncionalidade("abriu Azure DevOps por Ferramentas");
+                        AbrirNavegadorPadraoDoSistema("https://totvstfs.visualstudio.com/Protheus_Padrao/");
+                    },
+                    null,
+                    delegate
+                    {
+                        if (StyledDialog.AskYesNo(this, "Remover Atalho",
+                            "Deseja remover o card Azure DevOps de Ferramentas?",
+                            "Você poderá recuperá-lo clicando em \"Restaurar padrão\" no topo da aba."))
+                        {
+                            _hiddenBuiltInTools.Add("tool_azure");
+                            SalvarFerramentasCustomizadas();
+                            ShowFerramentasView();
+                        }
+                    },
+                    null);
+                toolsWrap.Children.Add(azureCard);
+            }
+
+            // Cards personalizados adicionados pelo usuario (executaveis do Windows / links)
+            foreach (CustomToolEntry ct in _customTools)
+            {
+                CustomToolEntry capturedTool = ct;
+                string accentHex = !string.IsNullOrWhiteSpace(capturedTool.AccentHex) ? capturedTool.AccentHex : "#0284C7";
+                string cat = !string.IsNullOrWhiteSpace(capturedTool.Category) ? capturedTool.Category : "Aplicativo";
+                bool isWeb = !string.IsNullOrWhiteSpace(capturedTool.TargetPath) &&
+                    (capturedTool.TargetPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                     capturedTool.TargetPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+                string fileNameOnly = isWeb
+                    ? capturedTool.TargetPath
+                    : (string.IsNullOrWhiteSpace(capturedTool.TargetPath) ? "" : Path.GetFileName(capturedTool.TargetPath));
+                string descTxt = !string.IsNullOrWhiteSpace(capturedTool.Description)
+                    ? capturedTool.Description
+                    : (capturedTool.TargetPath ?? "");
+
+                UIElement toolIcon = ExtrairIconeFerramentaWindows(capturedTool.TargetPath, UiTheme.BrushFromHex(accentHex), 34);
+
+                Border customCard = CriarCardFerramentaAtalho(
+                    capturedTool.Name,
+                    string.IsNullOrWhiteSpace(fileNameOnly) ? cat : fileNameOnly,
+                    descTxt,
+                    cat,
+                    accentHex,
+                    UiTheme.IsDark ? "#0F172A" : "#F1F5F9",
+                    accentHex,
+                    toolIcon,
+                    isWeb ? "Link web" : "Executável Windows",
+                    isWeb ? "Abrir link →" : "Executar →",
+                    delegate { ExecutarFerramentaCustomizada(capturedTool); },
+                    delegate { AbrirModalCriarOuEditarFerramenta(capturedTool); },
+                    delegate
+                    {
+                        if (StyledDialog.AskYesNo(this, "Remover Ferramenta",
+                            string.Format("Deseja remover \"{0}\" de Ferramentas?", capturedTool.Name)))
+                        {
+                            _customTools.Remove(capturedTool);
+                            SalvarFerramentasCustomizadas();
+                            RegistrarUsoFuncionalidade("removeu ferramenta personalizada");
+                            ShowFerramentasView();
+                        }
+                    },
+                    (!isWeb && !string.IsNullOrWhiteSpace(capturedTool.TargetPath)) ? capturedTool.TargetPath : null);
+                toolsWrap.Children.Add(customCard);
+            }
 
             scroll.Content = toolsWrap;
             Grid.SetRow(scroll, 2);
@@ -3824,6 +3963,443 @@ namespace TOTVSHub
         // ====================================================================
         //  ICONES VETORIAIS (SSMS 21 FLUENT AZUL/CIANO + HUB CARDS)
         // ====================================================================
+        private string ObterCaminhoFerramentasCustomJson()
+        {
+            return !string.IsNullOrEmpty(_appDataDir) ? Path.Combine(_appDataDir, "ferramentas_custom.json") : null;
+        }
+
+        private void CarregarFerramentasCustomizadas()
+        {
+            if (_customToolsLoaded) return;
+            _customToolsLoaded = true;
+            _customTools.Clear();
+            _hiddenBuiltInTools.Clear();
+
+            try
+            {
+                string jsonPath = ObterCaminhoFerramentasCustomJson();
+                if (string.IsNullOrEmpty(jsonPath) || !File.Exists(jsonPath)) return;
+
+                JavaScriptSerializer jss = new JavaScriptSerializer();
+                Dictionary<string, object> root = jss.Deserialize<Dictionary<string, object>>(File.ReadAllText(jsonPath, Encoding.UTF8));
+                if (root == null) return;
+
+                if (root.ContainsKey("hiddenBuiltIns") && root["hiddenBuiltIns"] is System.Collections.ArrayList)
+                {
+                    foreach (object o in (System.Collections.ArrayList)root["hiddenBuiltIns"])
+                    {
+                        if (o != null && !string.IsNullOrWhiteSpace(o.ToString()))
+                            _hiddenBuiltInTools.Add(o.ToString().Trim());
+                    }
+                }
+
+                if (root.ContainsKey("tools") && root["tools"] is System.Collections.ArrayList)
+                {
+                    foreach (object o in (System.Collections.ArrayList)root["tools"])
+                    {
+                        Dictionary<string, object> d = o as Dictionary<string, object>;
+                        if (d == null) continue;
+                        CustomToolEntry item = new CustomToolEntry();
+                        item.Id = d.ContainsKey("id") && d["id"] != null ? d["id"].ToString() : ("tool_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                        item.Name = d.ContainsKey("name") && d["name"] != null ? d["name"].ToString() : "";
+                        item.Description = d.ContainsKey("description") && d["description"] != null ? d["description"].ToString() : "";
+                        item.Category = d.ContainsKey("category") && d["category"] != null ? d["category"].ToString() : "Aplicativo";
+                        item.TargetPath = d.ContainsKey("targetPath") && d["targetPath"] != null ? d["targetPath"].ToString() : "";
+                        item.Arguments = d.ContainsKey("arguments") && d["arguments"] != null ? d["arguments"].ToString() : "";
+                        item.AccentHex = d.ContainsKey("accentHex") && d["accentHex"] != null ? d["accentHex"].ToString() : "#0284C7";
+                        if (!string.IsNullOrWhiteSpace(item.Name) && !string.IsNullOrWhiteSpace(item.TargetPath))
+                            _customTools.Add(item);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SalvarFerramentasCustomizadas()
+        {
+            try
+            {
+                string jsonPath = ObterCaminhoFerramentasCustomJson();
+                if (string.IsNullOrEmpty(jsonPath)) return;
+
+                Dictionary<string, object> root = new Dictionary<string, object>();
+                root["hiddenBuiltIns"] = _hiddenBuiltInTools.ToArray();
+
+                List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+                foreach (CustomToolEntry t in _customTools)
+                {
+                    Dictionary<string, object> d = new Dictionary<string, object>();
+                    d["id"] = t.Id ?? "";
+                    d["name"] = t.Name ?? "";
+                    d["description"] = t.Description ?? "";
+                    d["category"] = t.Category ?? "Aplicativo";
+                    d["targetPath"] = t.TargetPath ?? "";
+                    d["arguments"] = t.Arguments ?? "";
+                    d["accentHex"] = t.AccentHex ?? "#0284C7";
+                    list.Add(d);
+                }
+                root["tools"] = list;
+
+                JavaScriptSerializer jss = new JavaScriptSerializer();
+                File.WriteAllText(jsonPath, jss.Serialize(root), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private void RestaurarFerramentasPadrao()
+        {
+            bool ok = StyledDialog.AskYesNo(this,
+                "Restaurar Ferramentas",
+                "Deseja restaurar a aba Ferramentas para o padrão original?",
+                "Todos os cards padrão (SSMS, Visual Studio Code e Azure DevOps) voltarão a ser exibidos e as ferramentas personalizadas serão removidas.");
+            if (!ok) return;
+
+            try
+            {
+                string jsonPath = ObterCaminhoFerramentasCustomJson();
+                if (!string.IsNullOrEmpty(jsonPath) && File.Exists(jsonPath))
+                    File.Delete(jsonPath);
+            }
+            catch { }
+
+            _customTools.Clear();
+            _hiddenBuiltInTools.Clear();
+            _customToolsLoaded = true;
+            RegistrarUsoFuncionalidade("restaurou Ferramentas para o padrão");
+            NotificarWindows("Ferramentas Restauradas", "A aba Ferramentas voltou ao padrão original.");
+            ShowFerramentasView();
+        }
+
+        private static UIElement ExtrairIconeFerramentaWindows(string targetPath, Brush fallbackBrush, double size)
+        {
+            if (!string.IsNullOrWhiteSpace(targetPath) &&
+                !targetPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !targetPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (File.Exists(targetPath))
+                    {
+                        using (System.Drawing.Icon ico = System.Drawing.Icon.ExtractAssociatedIcon(targetPath))
+                        {
+                            if (ico != null)
+                            {
+                                System.Windows.Media.Imaging.BitmapSource src = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                                    ico.Handle,
+                                    Int32Rect.Empty,
+                                    System.Windows.Media.Imaging.BitmapSizeOptions.FromWidthAndHeight((int)size, (int)size));
+                                src.Freeze();
+                                Image img = new Image();
+                                img.Source = src;
+                                img.Width = size;
+                                img.Height = size;
+                                img.Stretch = Stretch.Uniform;
+                                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                                return img;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            return UiTheme.CreateTerminalPlayIcon(fallbackBrush, size * 0.72);
+        }
+
+        private void ExecutarFerramentaCustomizada(CustomToolEntry tool)
+        {
+            if (tool == null || string.IsNullOrWhiteSpace(tool.TargetPath)) return;
+            string target = tool.TargetPath.Trim();
+            string args = (tool.Arguments ?? "").Trim();
+
+            if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                RegistrarUsoFuncionalidade("abriu ferramenta: " + tool.Name);
+                AbrirNavegadorPadraoDoSistema(target);
+                return;
+            }
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string errMsg = null;
+                bool missing = false;
+                try
+                {
+                    bool exists = File.Exists(target) || Directory.Exists(target);
+                    if (!exists)
+                    {
+                        missing = true;
+                    }
+                    else
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = target;
+                        if (!string.IsNullOrEmpty(args))
+                            psi.Arguments = args;
+                        string workDir = Directory.Exists(target) ? target : Path.GetDirectoryName(target);
+                        if (!string.IsNullOrEmpty(workDir) && Directory.Exists(workDir))
+                            psi.WorkingDirectory = workDir;
+
+                        bool isDirectExe = target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                        psi.UseShellExecute = !isDirectExe;
+                        Process.Start(psi);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (missing)
+                    {
+                        StyledDialog.Info(this, "Caminho não encontrado",
+                            string.Format("O arquivo/executável da ferramenta \"{0}\" não foi encontrado.", tool.Name),
+                            target);
+                    }
+                    else if (!string.IsNullOrEmpty(errMsg))
+                    {
+                        StyledDialog.Info(this, "Erro ao Executar Ferramenta",
+                            string.Format("Não foi possível executar \"{0}\".", tool.Name),
+                            errMsg);
+                    }
+                    else
+                    {
+                        RegistrarUsoFuncionalidade("executou ferramenta: " + tool.Name);
+                        NotificarWindows("Ferramenta Iniciada", string.Format("{0} foi aberto.", tool.Name));
+                    }
+                }));
+            });
+        }
+
+        private void AbrirModalCriarOuEditarFerramenta(CustomToolEntry existing)
+        {
+            bool isEdit = (existing != null);
+            string selectedHex = (isEdit && !string.IsNullOrWhiteSpace(existing.AccentHex))
+                ? existing.AccentHex
+                : _centralAccentPalette[0];
+
+            Window dlg = new Window();
+            dlg.Title = isEdit ? ("Editar ferramenta — " + existing.Name) : "Nova ferramenta — Windows";
+            dlg.Owner = this;
+            dlg.Width = 540;
+            dlg.SizeToContent = SizeToContent.Height;
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            dlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+
+            Border body = new Border { Background = UiTheme.BgWindow, Padding = new Thickness(20) };
+            StackPanel stack = new StackPanel();
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Nome da ferramenta *",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+            TextBox txtName = CriarInputModalCentral(isEdit ? existing.Name : "");
+            stack.Children.Add(txtName);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Caminho do Windows (.exe, .lnk, .bat, .cmd) ou URL *",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 10, 0, 4)
+            });
+
+            Grid pathGrid = new Grid();
+            pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBox txtPath = CriarInputModalCentral(isEdit ? existing.TargetPath : "");
+            Grid.SetColumn(txtPath, 0);
+            pathGrid.Children.Add(txtPath);
+
+            Button btnBrowse = UiTheme.CreateActionButton("Procurar...", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnBrowse.Height = 32;
+            btnBrowse.Padding = new Thickness(12, 0, 12, 0);
+            btnBrowse.Click += delegate
+            {
+                OpenFileDialog ofd = new OpenFileDialog();
+                ofd.Title = "Selecione o executável ou atalho da ferramenta";
+                ofd.Filter = "Executáveis e Atalhos (*.exe;*.lnk;*.bat;*.cmd;*.msc)|*.exe;*.lnk;*.bat;*.cmd;*.msc|Todos os arquivos (*.*)|*.*";
+                ofd.DereferenceLinks = false;
+                if (!string.IsNullOrWhiteSpace(txtPath.Text))
+                {
+                    try
+                    {
+                        string d = Path.GetDirectoryName(txtPath.Text.Trim());
+                        if (!string.IsNullOrEmpty(d) && Directory.Exists(d)) ofd.InitialDirectory = d;
+                    }
+                    catch { }
+                }
+                if (ofd.ShowDialog(dlg) == true)
+                {
+                    txtPath.Text = ofd.FileName;
+                    if (string.IsNullOrWhiteSpace(txtName.Text))
+                        txtName.Text = Path.GetFileNameWithoutExtension(ofd.FileName);
+                }
+            };
+            Grid.SetColumn(btnBrowse, 2);
+            pathGrid.Children.Add(btnBrowse);
+            stack.Children.Add(pathGrid);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Argumentos de linha de comando (opcional)",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 10, 0, 4)
+            });
+            TextBox txtArgs = CriarInputModalCentral(isEdit ? existing.Arguments : "");
+            stack.Children.Add(txtArgs);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Categoria / Etiqueta (ex: Aplicativo, Banco, IDE, Utilitário)",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 10, 0, 4)
+            });
+            TextBox txtCat = CriarInputModalCentral(isEdit ? existing.Category : "Aplicativo");
+            stack.Children.Add(txtCat);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Descrição (opcional)",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 10, 0, 4)
+            });
+            TextBox txtDesc = CriarInputModalCentral(isEdit ? existing.Description : "");
+            stack.Children.Add(txtDesc);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Cor de destaque",
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 12, 0, 6)
+            });
+
+            WrapPanel colorRow = new WrapPanel { Orientation = Orientation.Horizontal };
+            List<Border> swatches = new List<Border>();
+            Action refreshSwatches = delegate
+            {
+                for (int i = 0; i < swatches.Count; i++)
+                {
+                    string h = swatches[i].Tag as string;
+                    bool sel = string.Equals(h, selectedHex, StringComparison.OrdinalIgnoreCase);
+                    swatches[i].BorderBrush = sel ? Brushes.White : Brushes.Transparent;
+                    swatches[i].BorderThickness = new Thickness(sel ? 2.5 : 1);
+                }
+            };
+            for (int i = 0; i < _centralAccentPalette.Length; i++)
+            {
+                string hex = _centralAccentPalette[i];
+                Border sw = new Border
+                {
+                    Width = 24,
+                    Height = 24,
+                    CornerRadius = new CornerRadius(12),
+                    Background = UiTheme.BrushFromHex(hex),
+                    Margin = new Thickness(0, 0, 8, 4),
+                    Cursor = Cursors.Hand,
+                    Tag = hex,
+                    ToolTip = hex
+                };
+                sw.MouseLeftButtonUp += delegate { selectedHex = hex; refreshSwatches(); };
+                swatches.Add(sw);
+                colorRow.Children.Add(sw);
+            }
+            refreshSwatches();
+            stack.Children.Add(colorRow);
+
+            StackPanel btns = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 18, 0, 0)
+            };
+
+            Button btnCancel = UiTheme.CreateActionButton("Cancelar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnCancel.Height = 32;
+            btnCancel.Padding = new Thickness(14, 0, 14, 0);
+            btnCancel.Margin = new Thickness(0, 0, 8, 0);
+            btnCancel.Click += delegate { dlg.Close(); };
+
+            Button btnSave = UiTheme.CreateActionButton(isEdit ? "Salvar alterações" : "Adicionar ferramenta", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnSave.Height = 32;
+            btnSave.Padding = new Thickness(16, 0, 16, 0);
+            btnSave.Click += delegate
+            {
+                string name = (txtName.Text ?? "").Trim();
+                string target = (txtPath.Text ?? "").Trim().Trim('"');
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    StyledDialog.Info(dlg, "Campo obrigatório", "Informe o nome da ferramenta.");
+                    txtName.Focus();
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(target))
+                {
+                    StyledDialog.Info(dlg, "Campo obrigatório", "Informe o caminho do Windows ou a URL da ferramenta.");
+                    txtPath.Focus();
+                    return;
+                }
+
+                string cat = (txtCat.Text ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(cat)) cat = "Aplicativo";
+
+                if (isEdit)
+                {
+                    existing.Name = name;
+                    existing.TargetPath = target;
+                    existing.Arguments = (txtArgs.Text ?? "").Trim();
+                    existing.Category = cat;
+                    existing.Description = (txtDesc.Text ?? "").Trim();
+                    existing.AccentHex = selectedHex;
+                    RegistrarUsoFuncionalidade("editou ferramenta personalizada");
+                }
+                else
+                {
+                    CustomToolEntry item = new CustomToolEntry();
+                    item.Id = "tool_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                    item.Name = name;
+                    item.TargetPath = target;
+                    item.Arguments = (txtArgs.Text ?? "").Trim();
+                    item.Category = cat;
+                    item.Description = (txtDesc.Text ?? "").Trim();
+                    item.AccentHex = selectedHex;
+                    _customTools.Add(item);
+                    RegistrarUsoFuncionalidade("incluiu ferramenta personalizada");
+                }
+
+                SalvarFerramentasCustomizadas();
+                dlg.Close();
+                ShowFerramentasView();
+            };
+
+            btns.Children.Add(btnCancel);
+            btns.Children.Add(btnSave);
+            stack.Children.Add(btns);
+
+            body.Child = stack;
+            dlg.Content = UiTheme.WrapWithStandardModalChrome(dlg, dlg.Title, body);
+            dlg.Loaded += delegate { txtName.Focus(); };
+            dlg.ShowDialog();
+        }
+
         private Border CriarCardFerramentaAtalho(
             string title,
             string subtitle,
@@ -3835,7 +4411,10 @@ namespace TOTVSHub
             UIElement iconEl,
             string footerLeftText,
             string footerActionText,
-            Action onClick)
+            Action onClick,
+            Action onEdit,
+            Action onRemove,
+            string localPathForExplorer)
         {
             Brush accent = UiTheme.BrushFromHex(accentHex);
 
@@ -3880,13 +4459,20 @@ namespace TOTVSHub
             DockPanel.SetDock(iconBox, Dock.Left);
             topRow.Children.Add(iconBox);
 
+            StackPanel topRight = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+
             Border badge = new Border();
             badge.Background = UiTheme.TagBg;
             badge.BorderBrush = UiTheme.BorderSubtle;
             badge.BorderThickness = new Thickness(1);
             badge.CornerRadius = new CornerRadius(8);
             badge.Padding = new Thickness(8, 2, 8, 2);
-            badge.VerticalAlignment = VerticalAlignment.Top;
+            badge.VerticalAlignment = VerticalAlignment.Center;
             badge.Child = new TextBlock
             {
                 Text = badgeText,
@@ -3894,8 +4480,51 @@ namespace TOTVSHub
                 FontSize = 10,
                 FontWeight = FontWeights.Bold
             };
-            DockPanel.SetDock(badge, Dock.Right);
-            topRow.Children.Add(badge);
+            topRight.Children.Add(badge);
+
+            if (onEdit != null || onRemove != null || !string.IsNullOrWhiteSpace(localPathForExplorer))
+            {
+                Button btnDots = UiTheme.CreateFramelessIconButton(
+                    UiTheme.CreateThreeDotsIcon(UiTheme.TextSecondary, 14),
+                    "Opções da ferramenta");
+                btnDots.Padding = new Thickness(4, 2, 2, 2);
+                btnDots.Margin = new Thickness(4, 0, 0, 0);
+                btnDots.VerticalAlignment = VerticalAlignment.Center;
+
+                ContextMenu cm = UiTheme.CreateDarkContextMenu();
+                if (onEdit != null)
+                {
+                    cm.Items.Add(UiTheme.CreateDarkMenuItem("Editar ferramenta", UiTheme.CreatePencilIcon(UiTheme.TextSecondary, 14), delegate { onEdit(); }));
+                }
+                if (!string.IsNullOrWhiteSpace(localPathForExplorer))
+                {
+                    string capturedPath = localPathForExplorer;
+                    cm.Items.Add(UiTheme.CreateDarkMenuItem("Abrir pasta do executável", UiTheme.CreateOpenExplorerIcon(UiTheme.TextSecondary, 14), delegate
+                    {
+                        string dir = Directory.Exists(capturedPath) ? capturedPath : Path.GetDirectoryName(capturedPath);
+                        if (!string.IsNullOrEmpty(dir)) AbrirNoExplorer(dir);
+                    }));
+                }
+                if (onRemove != null)
+                {
+                    if (cm.Items.Count > 0)
+                        cm.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
+                    cm.Items.Add(UiTheme.CreateDarkMenuItem("Remover", UiTheme.CreateStopXIcon(UiTheme.AccentRed, 13), delegate { onRemove(); }));
+                }
+
+                btnDots.ContextMenu = cm;
+                btnDots.Click += delegate(object s, RoutedEventArgs ev)
+                {
+                    ev.Handled = true;
+                    cm.PlacementTarget = btnDots;
+                    cm.Placement = PlacementMode.Bottom;
+                    cm.IsOpen = true;
+                };
+                topRight.Children.Add(btnDots);
+            }
+
+            DockPanel.SetDock(topRight, Dock.Right);
+            topRow.Children.Add(topRight);
 
             StackPanel titleCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titleCol.Children.Add(new TextBlock
@@ -3903,7 +4532,8 @@ namespace TOTVSHub
                 Text = title,
                 Foreground = UiTheme.TextPrimary,
                 FontSize = 15.5,
-                FontWeight = FontWeights.Bold
+                FontWeight = FontWeights.Bold,
+                TextTrimming = TextTrimming.CharacterEllipsis
             });
             titleCol.Children.Add(new TextBlock
             {
@@ -3911,6 +4541,7 @@ namespace TOTVSHub
                 Foreground = accent,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 2, 0, 0)
             });
             topRow.Children.Add(titleCol);
@@ -3923,6 +4554,8 @@ namespace TOTVSHub
                 Foreground = UiTheme.TextSecondary,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 52,
                 Margin = new Thickness(0, 12, 0, 12)
             };
             Grid.SetRow(desc, 1);
@@ -3955,8 +4588,10 @@ namespace TOTVSHub
             cardGrid.Children.Add(footer);
 
             card.Child = cardGrid;
-            card.MouseLeftButtonUp += delegate
+            card.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs ev)
             {
+                if (OrigemDentroDeBotao(ev.OriginalSource as DependencyObject, card))
+                    return;
                 if (onClick != null) onClick();
             };
             return card;
