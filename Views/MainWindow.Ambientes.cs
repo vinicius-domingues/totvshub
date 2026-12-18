@@ -1300,7 +1300,7 @@ namespace TOTVSHub
                     Border chip = new Border
                     {
                         Background = isSelected ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : UiTheme.TagBg,
-                        BorderBrush = isSelected ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : (capOpt.HasDiff ? UiTheme.AccentRed : UiTheme.BorderSubtle),
+                        BorderBrush = isSelected ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : UiTheme.BorderSubtle,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(10),
                         Padding = new Thickness(9, 3, 9, 3),
@@ -1317,7 +1317,7 @@ namespace TOTVSHub
                             Width = 6,
                             Height = 6,
                             CornerRadius = new CornerRadius(3),
-                            Background = isSelected ? Brushes.White : UiTheme.BrushFromHex("#EF4444"),
+                            Background = isSelected ? Brushes.White : UiTheme.BrushFromHex("#F59E0B"),
                             VerticalAlignment = VerticalAlignment.Center,
                             Margin = new Thickness(0, 0, 5, 0)
                         });
@@ -1603,9 +1603,8 @@ namespace TOTVSHub
             MapearDiretorioRecursivo(rootB, rootB, ignoreLogsAndOld, dirsB, filesB);
 
             List<FolderDiffEntry> results = new List<FolderDiffEntry>();
-            HashSet<string> dirsWithDiff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // 1. Arquivos (apenas existencia por nome/caminho relativo — ignora data, peso e conteudo)
+            // 1. Arquivos: compara apenas se existe com mesmo nome/caminho nos dois (ignora data, peso e conteudo)
             HashSet<string> allFiles = new HashSet<string>(filesA.Keys, StringComparer.OrdinalIgnoreCase);
             foreach (string k in filesB.Keys) allFiles.Add(k);
 
@@ -1615,17 +1614,13 @@ namespace TOTVSHub
                 bool hasA = filesA.TryGetValue(rel, out pa);
                 bool hasB = filesB.TryGetValue(rel, out pb);
 
-                // Se existe como arquivo em um ambiente e como pasta no outro, eh Diferente (Vermelho)
                 bool conflictWithDir = (hasA && dirsB.ContainsKey(rel)) || (hasB && dirsA.ContainsKey(rel));
 
                 int prio;
-                if (conflictWithDir) prio = 0; // Diferente (Vermelho)
+                if (conflictWithDir) prio = 0; // Diferente (Vermelho): arquivo em um, pasta no outro
                 else if (!hasA && hasB) prio = 1; // Ausente no 1o (Amarelo)
                 else if (hasA && !hasB) prio = 2; // Ausente no 2o (Azul)
-                else prio = 3; // Igual (existe nos dois com mesmo nome, ignora data e peso)
-
-                if (prio != 3)
-                    MarcarAncestraisComDiferenca(rel, dirsWithDiff);
+                else prio = 3; // Igual (existe nos dois)
 
                 results.Add(new FolderDiffEntry
                 {
@@ -1639,17 +1634,9 @@ namespace TOTVSHub
                 });
             }
 
-            // 2. Pastas (marca ancestrais de pastas ausentes tambem)
+            // 2. Pastas: se a pasta existe nos dois ambientes, ela eh IGUAL (nao herda diferencas dos filhos)
             HashSet<string> allDirs = new HashSet<string>(dirsA.Keys, StringComparer.OrdinalIgnoreCase);
             foreach (string k in dirsB.Keys) allDirs.Add(k);
-
-            foreach (string rel in allDirs)
-            {
-                bool hasA = dirsA.ContainsKey(rel);
-                bool hasB = dirsB.ContainsKey(rel);
-                if (hasA != hasB)
-                    MarcarAncestraisComDiferenca(rel, dirsWithDiff);
-            }
 
             foreach (string rel in allDirs)
             {
@@ -1659,14 +1646,14 @@ namespace TOTVSHub
                 bool conflictWithFile = (hasA && filesB.ContainsKey(rel)) || (hasB && filesA.ContainsKey(rel));
 
                 int prio;
-                if (conflictWithFile || (hasA && hasB && dirsWithDiff.Contains(rel)))
-                    prio = 0; // Diferente (Vermelho): pasta presente nos dois, mas com itens diferentes dentro
+                if (conflictWithFile)
+                    prio = 0; // Diferente (Vermelho): pasta em um, arquivo no outro
                 else if (!hasA && hasB)
                     prio = 1; // Ausente no 1o (Amarelo)
                 else if (hasA && !hasB)
                     prio = 2; // Ausente no 2o (Azul)
                 else
-                    prio = 3; // Igual
+                    prio = 3; // Igual (pasta existe em ambos)
 
                 results.Add(new FolderDiffEntry
                 {
@@ -1695,11 +1682,20 @@ namespace TOTVSHub
                 Label = "Tudo",
                 RelativePrefix = "",
                 Depth = 0,
-                HasDiff = entries.Any(e => e.Priority != 3)
+                HasDiff = entries != null && entries.Any(e => e.Priority != 3)
             });
 
             if (entries == null || entries.Count == 0)
                 return tags;
+
+            // Identifica quais pastas tem algum item ausente/diferente dentro (apenas para indicador discreto na tag)
+            HashSet<string> foldersContainingDiff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (FolderDiffEntry e in entries)
+            {
+                if (e.Priority == 3 || string.IsNullOrEmpty(e.RelativePath)) continue;
+                if (e.IsDirectory) foldersContainingDiff.Add(e.RelativePath);
+                MarcarAncestraisComDiferenca(e.RelativePath, foldersContainingDiff);
+            }
 
             // Mapeia todas as pastas (ate profundidade 4) presentes nos dois ambientes
             List<FolderDiffEntry> dirEntries = entries
@@ -1724,7 +1720,7 @@ namespace TOTVSHub
                     Label = leaf,
                     RelativePrefix = d.RelativePath,
                     Depth = parts.Length,
-                    HasDiff = d.Priority != 3
+                    HasDiff = foldersContainingDiff.Contains(d.RelativePath)
                 });
             }
 
