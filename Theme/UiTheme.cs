@@ -16,7 +16,7 @@ namespace TOTVSHub
 {
     public static class UiTheme
     {
-        public const string AppVersion = "3.9.0";
+        public const string AppVersion = "3.9.1";
         public const string DefaultUpdateDriveUrl = "https://drive.google.com/drive/folders/1pQg_KaK9O5BuiwxVNaCD5ZmQAKjwQTxl?hl=pt-br";
 
         // Tom azul unico padronizado para todos os botoes azuis e toggles

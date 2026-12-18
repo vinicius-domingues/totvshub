@@ -749,8 +749,9 @@ namespace TOTVSHub
             if (_centralCountLabel != null)
             {
                 _centralCountLabel.Text = string.Format(
-                    "{0} card(s) disponíveis  •  Clique em um card para baixar ou em ⋮ para gerenciar opções",
-                    filtered.Count);
+                    "{0} {1}  •  Clique em um card para baixar ou em ⋮ para gerenciar opções",
+                    filtered.Count,
+                    filtered.Count == 1 ? "card disponível" : "cards disponíveis");
             }
 
             if (filtered.Count == 0)
@@ -946,7 +947,7 @@ namespace TOTVSHub
             int optCount = captured.Options != null ? captured.Options.Count : 0;
             string subSummary;
             if (optCount > 0)
-                subSummary = string.Format("{0} opção(ões)", optCount);
+                subSummary = string.Format("{0} {1}", optCount, optCount == 1 ? "opção" : "opções");
             else if (captured.CustomAction != null)
                 subSummary = "4 versões oficiais (12.1.2310 a 12.1.2610)";
             else if (!string.IsNullOrWhiteSpace(captured.DirectUrl))
