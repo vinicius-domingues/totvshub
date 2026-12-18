@@ -912,7 +912,7 @@ namespace TOTVSHub
             Border contentMakerCard = CriarCardFerramentaAtalho(
                 "TOTVS ContentMaker",
                 "Documentação • Conteúdo TOTVS",
-                "Acesse o TOTVS ContentMaker (contentmaker.totvs.io) diretamente no navegador.",
+                "Editor automático de How To e Webinar com disparo facilitado à governança e thumbnail.",
                 "TOTVS",
                 "#00C8EE",
                 UiTheme.IsDark ? "#07212E" : "#ECFEFF",
