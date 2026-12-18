@@ -10,8 +10,12 @@ namespace TOTVSHub
 {
     public static class NativeWin32
     {
+        public const uint PROCESS_TERMINATE = 0x0001;
         public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         public const uint TOKEN_QUERY = 0x0008;
+        public const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+        public const uint SE_PRIVILEGE_ENABLED = 0x00000002;
+        public const uint STILL_ACTIVE = 259;
         public const int WM_GETMINMAXINFO = 0x0024;
         public const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
@@ -67,6 +71,153 @@ namespace TOTVSHub
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetExitCodeProcess(IntPtr hProcess, out uint lpExitCode);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct LUID
+        {
+            public uint LowPart;
+            public int HighPart;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TOKEN_PRIVILEGES
+        {
+            public uint PrivilegeCount;
+            public LUID Luid;
+            public uint Attributes;
+        }
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        public static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        public static extern bool AdjustTokenPrivileges(
+            IntPtr TokenHandle,
+            bool DisableAllPrivileges,
+            ref TOKEN_PRIVILEGES NewState,
+            uint BufferLength,
+            IntPtr PreviousState,
+            IntPtr ReturnLength);
+
+        private static bool _debugPrivilegeAttempted = false;
+
+        public static bool IsCurrentProcessElevated()
+        {
+            try
+            {
+                using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                {
+                    WindowsPrincipal principal = new WindowsPrincipal(id);
+                    return principal.IsInRole(WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void EnableSeDebugPrivilege()
+        {
+            if (_debugPrivilegeAttempted) return;
+            _debugPrivilegeAttempted = true;
+            IntPtr hToken = IntPtr.Zero;
+            try
+            {
+                using (Process cur = Process.GetCurrentProcess())
+                {
+                    if (!OpenProcessToken(cur.Handle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out hToken))
+                        return;
+
+                    LUID luid;
+                    if (!LookupPrivilegeValue(null, "SeDebugPrivilege", out luid))
+                        return;
+
+                    TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES();
+                    tp.PrivilegeCount = 1;
+                    tp.Luid = luid;
+                    tp.Attributes = SE_PRIVILEGE_ENABLED;
+
+                    AdjustTokenPrivileges(hToken, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+            catch { }
+            finally
+            {
+                if (hToken != IntPtr.Zero) CloseHandle(hToken);
+            }
+        }
+
+        public static bool IsProcessAlive(int pid)
+        {
+            if (pid <= 0) return false;
+            IntPtr hProc = IntPtr.Zero;
+            try
+            {
+                hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+                if (hProc != IntPtr.Zero)
+                {
+                    uint exitCode;
+                    if (GetExitCodeProcess(hProc, out exitCode))
+                        return exitCode == STILL_ACTIVE;
+                    return true;
+                }
+
+                int err = Marshal.GetLastWin32Error();
+                if (err == 5) // ERROR_ACCESS_DENIED: processo existe (de outro usuario/elevado) e continua ativo!
+                    return true;
+                if (err == 87) // ERROR_INVALID_PARAMETER: PID nao existe mais
+                    return false;
+            }
+            catch { }
+            finally
+            {
+                if (hProc != IntPtr.Zero) CloseHandle(hProc);
+            }
+
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    return p != null;
+                }
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        public static bool TryTerminateProcessNative(int pid)
+        {
+            if (pid <= 0) return false;
+            EnableSeDebugPrivilege();
+            IntPtr hProc = IntPtr.Zero;
+            try
+            {
+                hProc = OpenProcess(PROCESS_TERMINATE, false, pid);
+                if (hProc != IntPtr.Zero)
+                {
+                    return TerminateProcess(hProc, 1);
+                }
+            }
+            catch { }
+            finally
+            {
+                if (hProc != IntPtr.Zero) CloseHandle(hProc);
+            }
+            return false;
+        }
 
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);

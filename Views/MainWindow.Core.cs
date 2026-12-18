@@ -60,6 +60,8 @@ namespace TOTVSHub
         private readonly string _usedCardOptionsPrefPath;
         private HashSet<string> _usedCardOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly string _tcpRuleFlagPath;
+        private readonly string _recentEnvsPrefPath;
+        private List<string> _recentEnvDirs = new List<string>();
 
         private HashSet<string> _hiddenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> _envsNeedingRestart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -169,6 +171,7 @@ namespace TOTVSHub
             _updateManifestUrlPrefPath = Path.Combine(_appDataDir, "update_manifest_url.txt");
             _usedCardOptionsPrefPath = Path.Combine(_appDataDir, "used_card_options.txt");
             _tcpRuleFlagPath = Path.Combine(_appDataDir, "tcp_rule_v1.flag");
+            _recentEnvsPrefPath = Path.Combine(_appDataDir, "recent_envs.txt");
 
             IniciarListenerSobrescrita();
             CarregarPreferenciasAppData();
@@ -601,6 +604,21 @@ namespace TOTVSHub
                 _needsOnboarding = true;
             }
 
+            _recentEnvDirs.Clear();
+            try
+            {
+                if (!string.IsNullOrEmpty(_recentEnvsPrefPath) && File.Exists(_recentEnvsPrefPath))
+                {
+                    foreach (string ln in File.ReadAllLines(_recentEnvsPrefPath, Encoding.UTF8))
+                    {
+                        string clean = NormalizePath(ln);
+                        if (!string.IsNullOrEmpty(clean) && !_recentEnvDirs.Any(x => string.Equals(x, clean, StringComparison.OrdinalIgnoreCase)))
+                            _recentEnvDirs.Add(clean);
+                    }
+                }
+            }
+            catch { }
+
             _hiddenDirs.Clear();
             if (File.Exists(_hiddenFilePath))
             {
@@ -697,6 +715,25 @@ namespace TOTVSHub
                     }
                 }
             }
+        }
+
+        private void RegistrarAmbienteRecente(AmbienteInfo amb)
+        {
+            if (amb == null || string.IsNullOrEmpty(amb.AppDir)) return;
+            try
+            {
+                string norm = NormalizePath(amb.AppDir);
+                if (string.IsNullOrEmpty(norm)) return;
+
+                _recentEnvDirs.RemoveAll(x => string.Equals(x, norm, StringComparison.OrdinalIgnoreCase));
+                _recentEnvDirs.Insert(0, norm);
+                if (_recentEnvDirs.Count > 20)
+                    _recentEnvDirs.RemoveRange(20, _recentEnvDirs.Count - 20);
+
+                if (!string.IsNullOrEmpty(_recentEnvsPrefPath))
+                    File.WriteAllLines(_recentEnvsPrefPath, _recentEnvDirs.ToArray(), Encoding.UTF8);
+            }
+            catch { }
         }
 
         private void SalvarOcultosAppData()

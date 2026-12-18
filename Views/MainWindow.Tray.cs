@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
@@ -304,16 +305,51 @@ namespace TOTVSHub
 
             _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 
-            var listaAmbientes = _ambientes.Where(a => !_hiddenDirs.Contains(a.AppDir)).ToList();
-            if (listaAmbientes.Count == 0 && _ambientes.Count > 0)
+            var listaDisponiveis = _ambientes
+                .Where(a => a != null &&
+                    !_hiddenDirs.Contains(a.AppDir) &&
+                    (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                .ToList();
+            if (listaDisponiveis.Count == 0 && _ambientes.Count > 0)
             {
-                listaAmbientes = _ambientes.ToList();
+                listaDisponiveis = _ambientes.Where(a => a != null && !_hiddenDirs.Contains(a.AppDir)).ToList();
             }
 
-            listaAmbientes = listaAmbientes
+            int totalDisponiveisBandeja = listaDisponiveis.Count;
+            const int MaxAmbientesBandeja = 5; // 1 ultimo usado + 4
+
+            List<AmbienteInfo> listaAmbientes = new List<AmbienteInfo>();
+            string lastUsedDir = (_recentEnvDirs != null && _recentEnvDirs.Count > 0) ? _recentEnvDirs[0] : null;
+            if (!string.IsNullOrEmpty(lastUsedDir))
+            {
+                AmbienteInfo lastAmb = listaDisponiveis.FirstOrDefault(a =>
+                    string.Equals(NormalizePath(a.AppDir), lastUsedDir, StringComparison.OrdinalIgnoreCase));
+                if (lastAmb != null)
+                    listaAmbientes.Add(lastAmb);
+            }
+
+            Func<AmbienteInfo, int> getRecentRank = delegate(AmbienteInfo a)
+            {
+                if (_recentEnvDirs == null || a == null || string.IsNullOrEmpty(a.AppDir)) return int.MaxValue;
+                string norm = NormalizePath(a.AppDir);
+                for (int r = 0; r < _recentEnvDirs.Count; r++)
+                {
+                    if (string.Equals(_recentEnvDirs[r], norm, StringComparison.OrdinalIgnoreCase))
+                        return r;
+                }
+                return int.MaxValue;
+            };
+
+            foreach (AmbienteInfo item in listaDisponiveis
+                .Where(a => !listaAmbientes.Contains(a))
                 .OrderByDescending(a => a.State == EnvRunState.Active || a.State == EnvRunState.Initializing)
-                .ThenBy(a => a.NomeIni)
-                .ToList();
+                .ThenBy(a => getRecentRank(a))
+                .ThenBy(a => a.NomeIni, StringComparer.OrdinalIgnoreCase))
+            {
+                if (listaAmbientes.Count >= MaxAmbientesBandeja)
+                    break;
+                listaAmbientes.Add(item);
+            }
 
             if (listaAmbientes.Count > 0)
             {
@@ -427,6 +463,23 @@ namespace TOTVSHub
                             _trayMenu.Items.Add(startRawItem);
                         }
                     }
+                }
+
+                if (totalDisponiveisBandeja > listaAmbientes.Count)
+                {
+                    _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                    var moreItem = new System.Windows.Forms.ToolStripMenuItem(
+                        string.Format("Ver todos os ambientes ({0})...", totalDisponiveisBandeja));
+                    moreItem.ForeColor = Color.FromArgb(148, 163, 184);
+                    moreItem.Click += delegate
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            RestaurarJanelaPrincipal();
+                            SwitchToTab(HubActiveTab.Ambientes);
+                        }));
+                    };
+                    _trayMenu.Items.Add(moreItem);
                 }
             }
             else

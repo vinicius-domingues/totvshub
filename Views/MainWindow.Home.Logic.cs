@@ -471,33 +471,55 @@ namespace TOTVSHub
                     return false;
                 }
 
+        private static bool ExecutarComandoElevado(string fileName, string args, int timeoutMs = 12000)
+                {
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = fileName;
+                        psi.Arguments = args;
+                        psi.UseShellExecute = true;
+                        psi.Verb = "runas";
+                        psi.WindowStyle = ProcessWindowStyle.Hidden;
+                        using (Process p = Process.Start(psi))
+                        {
+                            if (p != null)
+                            {
+                                p.WaitForExit(timeoutMs);
+                                return true;
+                            }
+                        }
+                    }
+                    catch { }
+                    return false;
+                }
+
         private static void EncerrarPidComForca(int pid)
                 {
                     if (pid <= 0) return;
 
-                    bool killed = false;
+                    NativeWin32.EnableSeDebugPrivilege();
+
+                    if (!NativeWin32.IsProcessAlive(pid))
+                        return;
+
                     try
                     {
                         using (Process p = Process.GetProcessById(pid))
                         {
-                            if (p.HasExited)
-                            {
-                                killed = true;
-                            }
-                            else
-                            {
-                                p.Kill();
-                                killed = p.WaitForExit(3000);
-                            }
+                            p.Kill();
+                            p.WaitForExit(2000);
                         }
-                    }
-                    catch (ArgumentException)
-                    {
-                        killed = true;
                     }
                     catch { }
 
-                    if (!killed)
+                    if (NativeWin32.IsProcessAlive(pid))
+                    {
+                        NativeWin32.TryTerminateProcessNative(pid);
+                        Thread.Sleep(250);
+                    }
+
+                    if (NativeWin32.IsProcessAlive(pid))
                     {
                         ExecutarComandoSilencioso("taskkill.exe", string.Format("/F /T /PID {0}", pid), 4000);
                     }
@@ -589,7 +611,7 @@ namespace TOTVSHub
                         catch { }
                     }
 
-                    string[] portsToCheck = new string[] { amb.TcpPort, amb.WebAppPort, amb.RestPort };
+                    string[] portsToCheck = new string[] { amb.TcpPort, amb.WebAppPort, amb.RestPort, amb.WebServicesPort };
                     foreach (string portStr in portsToCheck)
                     {
                         int portNum;
@@ -739,24 +761,82 @@ namespace TOTVSHub
                         EncerrarPidComForca(pid);
                     }
 
+                    Thread.Sleep(400);
+
+                    // Revalida usando IsProcessAlive (funciona mesmo para processos de outro usuario no servidor)
+                    List<int> stillAlivePids = new List<int>();
+                    foreach (int pid in pidsToKill)
+                    {
+                        if (NativeWin32.IsProcessAlive(pid))
+                            stillAlivePids.Add(pid);
+                    }
+
+                    bool serviceStillRunning = false;
+                    if (!string.IsNullOrEmpty(amb.ServiceName))
+                    {
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(amb.ServiceName))
+                            {
+                                if (sc.Status != ServiceControllerStatus.Stopped)
+                                    serviceStillRunning = true;
+                            }
+                        }
+                        catch { }
+                    }
+
+                    // Se ainda estiver ativo no servidor (ex: outro usuario RDP, servico SYSTEM ou processo elevado),
+                    // tenta encerrar via comando elevado (UAC) ou WMI/taskkill forcado.
+                    if (stillAlivePids.Count > 0 || serviceStillRunning)
+                    {
+                        List<string> cmds = new List<string>();
+                        if (serviceStillRunning && !string.IsNullOrEmpty(amb.ServiceName))
+                        {
+                            string safeSvc = amb.ServiceName.Replace("\"", "");
+                            cmds.Add(string.Format("sc.exe stop \"{0}\"", safeSvc));
+                            cmds.Add(string.Format("net.exe stop \"{0}\" /y", safeSvc));
+                        }
+                        if (stillAlivePids.Count > 0)
+                        {
+                            StringBuilder tkArgs = new StringBuilder("taskkill.exe /F /T");
+                            foreach (int pid in stillAlivePids)
+                            {
+                                tkArgs.Append(" /PID ");
+                                tkArgs.Append(pid);
+                            }
+                            cmds.Add(tkArgs.ToString());
+                        }
+
+                        string fullCmd = string.Join(" & ", cmds.ToArray());
+                        if (!NativeWin32.IsCurrentProcessElevated())
+                        {
+                            ExecutarComandoElevado("cmd.exe", "/c " + fullCmd, 12000);
+                        }
+                        else
+                        {
+                            ExecutarComandoSilencioso("cmd.exe", "/c " + fullCmd, 8000);
+                            foreach (int pid in stillAlivePids)
+                            {
+                                if (NativeWin32.IsProcessAlive(pid))
+                                {
+                                    NativeWin32.TryTerminateProcessNative(pid);
+                                    ExecutarComandoSilencioso("wmic.exe", string.Format("process where ProcessId={0} call terminate", pid), 4000);
+                                }
+                            }
+                        }
+                    }
+
                     int waited = 0;
                     while (waited < 5000)
                     {
                         bool anyAlive = false;
                         foreach (int pid in pidsToKill)
                         {
-                            try
+                            if (NativeWin32.IsProcessAlive(pid))
                             {
-                                using (Process p = Process.GetProcessById(pid))
-                                {
-                                    if (!p.HasExited)
-                                    {
-                                        anyAlive = true;
-                                        break;
-                                    }
-                                }
+                                anyAlive = true;
+                                break;
                             }
-                            catch { }
                         }
 
                         if (!anyAlive && !string.IsNullOrEmpty(amb.ServiceName))
@@ -785,6 +865,7 @@ namespace TOTVSHub
                     if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
                         return;
 
+                    RegistrarAmbienteRecente(amb);
                     if (amb.State == EnvRunState.Active)
                     {
                         if (onStartedCallback != null)
@@ -847,6 +928,7 @@ namespace TOTVSHub
                     if (amb.State == EnvRunState.Stopped || amb.State == EnvRunState.Stopping)
                         return;
 
+                    RegistrarAmbienteRecente(amb);
                     bool clearedWarnStop = _envsNeedingRestart.Remove(amb.AppDir);
                     amb.State = EnvRunState.Stopping;
                     if (clearedWarnStop) RenderizarCards(); else AtualizarResumoEVisualCards();
@@ -875,9 +957,22 @@ namespace TOTVSHub
                             {
                                 AtualizarResumoEVisualCards();
                                 if (amb.State == EnvRunState.Active)
-                                    NotificarWindows("Não foi possível parar", string.Format("{0} continuou em execução (verifique permissões).", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
+                                {
+                                    string ownerInfo = !string.IsNullOrEmpty(amb.ProcessUser) ? (" — usuário: " + amb.ProcessUser) : "";
+                                    string pidInfo = amb.Pid > 0 ? ("PID " + amb.Pid) : "processo ativo";
+                                    NotificarWindows("Não foi possível parar", string.Format("{0} continuou em execução ({1}{2}).", amb.NomeIni, pidInfo, ownerInfo), System.Windows.Forms.ToolTipIcon.Warning);
+                                    if (IsVisible)
+                                    {
+                                        StyledDialog.Info(this, "Não foi possível encerrar o AppServer",
+                                            string.Format("O ambiente {0} continuou em execução ({1}{2}).", amb.NomeIni, pidInfo, ownerInfo),
+                                            "Em servidores multiusuário, encerrar um Protheus iniciado por outro usuário ou como serviço do Windows exige privilégio de Administrador (confirme o UAC ou execute o TOTVSHub como Administrador).");
+                                    }
+                                }
                                 else
-                                    { RegistrarUsoFuncionalidade("parou ambiente"); NotificarWindows("Ambiente Parado", string.Format("{0} foi encerrado.", amb.NomeIni)); }
+                                {
+                                    RegistrarUsoFuncionalidade("parou ambiente");
+                                    NotificarWindows("Ambiente Parado", string.Format("{0} foi encerrado.", amb.NomeIni));
+                                }
                             }));
                         }
                     });
@@ -888,6 +983,7 @@ namespace TOTVSHub
                     if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
                         return;
 
+                    RegistrarAmbienteRecente(amb);
                     bool wasService = amb.RunningAsService && !string.IsNullOrEmpty(amb.ServiceName);
                     bool clearedWarn = _envsNeedingRestart.Remove(amb.AppDir);
                     amb.State = EnvRunState.Initializing;
