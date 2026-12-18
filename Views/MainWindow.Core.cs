@@ -110,6 +110,12 @@ namespace TOTVSHub
         private string _lastRenderedOrderKey = null;
         private Border _alertBadge;
         private TextBlock _alertCountText;
+        private Button _topBarUpdateBtn;
+        private Button _settingsDownloadUpdateBtn;
+        private string _availableUpdateVersion = "";
+        private string _availableUpdateDownloadUrl = "";
+        private string _availableUpdateChangelog = "";
+        private string _availableUpdateSource = "";
         private System.Windows.Shapes.Path _refreshIconPath;
 
         private Grid _loadingTrackGrid;
@@ -212,6 +218,7 @@ namespace TOTVSHub
             InicializarBandejaWindows();
             BuildShellAndDashboard();
             RegistrarUsoFuncionalidade("abriu TOTVSHub");
+            VerificarAtualizacaoComManifestoAsync(true);
 
             _monitorTimer = new DispatcherTimer();
             _monitorTimer.Interval = TimeSpan.FromSeconds(_pollIntervalSeconds);
@@ -545,7 +552,17 @@ namespace TOTVSHub
             {
                 string urlVal = File.ReadAllText(_driveUrlPrefPath, Encoding.UTF8).Trim();
                 if (!string.IsNullOrEmpty(urlVal))
-                    _updateDriveUrl = urlVal;
+                {
+                    if (string.Equals(urlVal.TrimEnd('/'), "https://drive.google.com", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
+                        try { File.WriteAllText(_driveUrlPrefPath, _updateDriveUrl, Encoding.UTF8); } catch { }
+                    }
+                    else
+                    {
+                        _updateDriveUrl = urlVal;
+                    }
+                }
             }
 
             bool hasValidSavedConfig = false;
@@ -794,6 +811,30 @@ namespace TOTVSHub
             topIcons.Orientation = Orientation.Horizontal;
             topIcons.VerticalAlignment = VerticalAlignment.Center;
             topIcons.Margin = new Thickness(0, 0, 8, 0);
+
+            bool hasPendingUpdate = !string.IsNullOrEmpty(_availableUpdateVersion);
+            _topBarUpdateBtn = UiTheme.CreateActionButton(
+                hasPendingUpdate ? ("⬇ Baixar v" + _availableUpdateVersion) : "⬇ Baixar nova versão",
+                "#059669",
+                "#10B981");
+            _topBarUpdateBtn.Height = 26;
+            _topBarUpdateBtn.FontSize = 11;
+            _topBarUpdateBtn.FontWeight = FontWeights.SemiBold;
+            _topBarUpdateBtn.Padding = new Thickness(10, 0, 10, 0);
+            _topBarUpdateBtn.Margin = new Thickness(0, 0, 10, 0);
+            _topBarUpdateBtn.VerticalAlignment = VerticalAlignment.Center;
+            _topBarUpdateBtn.Visibility = hasPendingUpdate ? Visibility.Visible : Visibility.Collapsed;
+            _topBarUpdateBtn.ToolTip = hasPendingUpdate
+                ? string.Format("Nova versão v{0} disponível! Clique para baixar no Google Drive.", _availableUpdateVersion)
+                : "Baixar nova versão no Google Drive";
+            _topBarUpdateBtn.Click += delegate
+            {
+                string target = !string.IsNullOrWhiteSpace(_availableUpdateDownloadUrl)
+                    ? _availableUpdateDownloadUrl
+                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
+                AbrirNavegadorPadraoDoSistema(target);
+            };
+            topIcons.Children.Add(_topBarUpdateBtn);
 
             Grid bellGrid = new Grid();
             bellGrid.Children.Add(UiTheme.CreateThinBellIcon(UiTheme.TextPrimary));

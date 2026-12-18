@@ -1,7 +1,39 @@
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
 const { Pool } = require("pg");
 
 const PORT = parseInt(process.env.PORT || "5000", 10);
+const VERSION_FILE = process.env.VERSION_FILE || path.join(__dirname, "versao.txt");
+const DEFAULT_DOWNLOAD_URL = "https://drive.google.com/drive/folders/1pQg_KaK9O5BuiwxVNaCD5ZmQAKjwQTxl?hl=pt-br";
+
+function readVersionInfo() {
+  let version = "";
+  let downloadUrl = DEFAULT_DOWNLOAD_URL;
+  let changelogLines = [];
+  try {
+    if (fs.existsSync(VERSION_FILE)) {
+      const raw = fs.readFileSync(VERSION_FILE, "utf8").replace(/^\uFEFF/, "");
+      for (const rawLine of raw.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#") || line.startsWith(";")) continue;
+        const eqIdx = line.indexOf("=");
+        if (eqIdx > 0) {
+          const key = line.slice(0, eqIdx).trim().toLowerCase();
+          const val = line.slice(eqIdx + 1).trim();
+          if (key === "version" || key === "versao") { version = val; continue; }
+          if (key === "url" || key === "downloadurl" || key === "download_url" || key === "drive") { if (val) downloadUrl = val; continue; }
+          if (key === "changelog" || key === "notas" || key === "notes") { if (val) changelogLines.push(val); continue; }
+        }
+        if (!version) version = line;
+        else changelogLines.push(line);
+      }
+    }
+  } catch (err) {
+    return { error: err.message, version: "", downloadUrl: DEFAULT_DOWNLOAD_URL, changelog: "" };
+  }
+  return { version: version.trim(), downloadUrl: downloadUrl || DEFAULT_DOWNLOAD_URL, changelog: changelogLines.join("\n") };
+}
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL
@@ -155,6 +187,22 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
+  }
+
+  if (req.method === "GET" && pathname === "/api/version") {
+    const info = readVersionInfo();
+    if (info.error) return sendJson(res, 500, { error: info.error });
+    return sendJson(res, 200, { version: info.version, downloadUrl: info.downloadUrl, changelog: info.changelog });
+  }
+
+  if (req.method === "GET" && pathname === "/api/version.txt") {
+    const info = readVersionInfo();
+    if (info.error) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Erro: " + info.error);
+    }
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*" });
+    return res.end((info.version || "") + "\n");
   }
 
   // Resumo por usuario (com ultima versao) e por funcionalidade

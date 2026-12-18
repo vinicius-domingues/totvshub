@@ -27,6 +27,8 @@ namespace TOTVSHub
             new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
         private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _cachedAppServerBadgeTexts =
             new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Button> _cachedUpdateButtons =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Button>();
 
         public HubActiveTab CurrentTab
         {
@@ -40,8 +42,10 @@ namespace TOTVSHub
             _cachedTabViews[tab] = rootView;
             if (_alertBadge != null) _cachedAlertBadges[tab] = _alertBadge;
             if (_alertCountText != null) _cachedAlertCounts[tab] = _alertCountText;
+            if (_topBarUpdateBtn != null) _cachedUpdateButtons[tab] = _topBarUpdateBtn;
             SincronizarAlertBadgesEmCache();
             SincronizarContadoresAbasEmCache();
+            SincronizarBotaoAtualizacaoEmCache();
         }
 
         private void InvalidarCacheAbas()
@@ -53,6 +57,47 @@ namespace TOTVSHub
             _cachedBaseEnvBadgeTexts.Clear();
             _cachedAppServerBadgeBorders.Clear();
             _cachedAppServerBadgeTexts.Clear();
+            _cachedUpdateButtons.Clear();
+        }
+
+        private void SincronizarBotaoAtualizacaoEmCache()
+        {
+            if (Dispatcher != null && !Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(SincronizarBotaoAtualizacaoEmCache));
+                return;
+            }
+
+            bool hasUpdate = !string.IsNullOrEmpty(_availableUpdateVersion);
+            string topLabel = hasUpdate ? ("⬇ Baixar v" + _availableUpdateVersion) : "⬇ Baixar nova versão";
+            string settingsLabel = hasUpdate ? ("⬇ Baixar nova versão (v" + _availableUpdateVersion + ")") : "⬇ Baixar nova versão";
+            string tip = hasUpdate
+                ? string.Format("Nova versão v{0} disponível! Clique para baixar no Google Drive.", _availableUpdateVersion)
+                : "Baixar nova versão no Google Drive";
+
+            if (_topBarUpdateBtn != null)
+            {
+                _topBarUpdateBtn.Content = topLabel;
+                _topBarUpdateBtn.ToolTip = tip;
+                _topBarUpdateBtn.Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            foreach (var kv in _cachedUpdateButtons)
+            {
+                if (kv.Value != null)
+                {
+                    kv.Value.Content = topLabel;
+                    kv.Value.ToolTip = tip;
+                    kv.Value.Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+
+            if (_settingsDownloadUpdateBtn != null)
+            {
+                _settingsDownloadUpdateBtn.Content = settingsLabel;
+                _settingsDownloadUpdateBtn.ToolTip = tip;
+                _settingsDownloadUpdateBtn.Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         private int ContarAmbientesNaoOcultos()
@@ -161,8 +206,11 @@ namespace TOTVSHub
                 if (_cachedAlertBadges.TryGetValue(tab, out bdg) && bdg != null) _alertBadge = bdg;
                 TextBlock cntTxt;
                 if (_cachedAlertCounts.TryGetValue(tab, out cntTxt) && cntTxt != null) _alertCountText = cntTxt;
+                Button updBtn;
+                if (_cachedUpdateButtons.TryGetValue(tab, out updBtn) && updBtn != null) _topBarUpdateBtn = updBtn;
                 SincronizarAlertBadgesEmCache();
                 SincronizarContadoresAbasEmCache();
+                SincronizarBotaoAtualizacaoEmCache();
 
                 switch (tab)
                 {

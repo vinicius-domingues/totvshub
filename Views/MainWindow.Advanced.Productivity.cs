@@ -1298,15 +1298,54 @@ namespace TOTVSHub
             }
         }
 
+        private string ObterUrlVerificacaoVersaoServidor()
+        {
+            string custom = (_updateManifestUrl ?? "").Trim();
+            if (!string.IsNullOrEmpty(custom))
+                return custom;
+
+            try
+            {
+                string pingUrl = ObterUrlTelemetria();
+                if (!string.IsNullOrEmpty(pingUrl))
+                {
+                    int idx = pingUrl.IndexOf("/api/ping", StringComparison.OrdinalIgnoreCase);
+                    if (idx > 0)
+                        return pingUrl.Substring(0, idx) + "/api/version";
+                }
+            }
+            catch { }
+
+            return "http://10.171.83.139:5050/api/version";
+        }
+
+        private static string BaixarTextoHttpComTimeout(string url, int timeoutMs)
+        {
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+            req.UserAgent = "TOTVSHub/" + UiTheme.AppVersion;
+            req.KeepAlive = false;
+
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader sr = new StreamReader(stream, Encoding.UTF8))
+            {
+                return sr.ReadToEnd();
+            }
+        }
+
         private void VerificarAtualizacaoComManifestoAsync(bool silencioso)
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string latestVersion = null;
-                string downloadUrl = _updateDriveUrl;
+                string downloadUrl = !string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl;
                 string expectedSha256 = null;
                 string changelog = null;
-                string sourceLabel = null;
+                string targetUrl = ObterUrlVerificacaoVersaoServidor();
+                string sourceLabel = targetUrl;
                 string errorMsg = null;
 
                 try
@@ -1317,50 +1356,60 @@ namespace TOTVSHub
                     }
                     catch { }
 
-                    using (WebClient wc = new WebClient())
-                    {
-                        wc.Encoding = Encoding.UTF8;
-                        wc.Headers.Add("User-Agent", "TOTVSHub/" + UiTheme.AppVersion);
+                    string rawPayload = BaixarTextoHttpComTimeout(targetUrl, 5000);
+                    string trimmed = (rawPayload ?? "").Trim().TrimStart('\uFEFF');
 
-                        string manifestTarget = (_updateManifestUrl ?? "").Trim();
-                        if (!string.IsNullOrEmpty(manifestTarget))
+                    if (trimmed.StartsWith("{"))
+                    {
+                        JavaScriptSerializer js = new JavaScriptSerializer();
+                        Dictionary<string, object> data = js.Deserialize<Dictionary<string, object>>(trimmed);
+                        if (data != null)
                         {
-                            sourceLabel = manifestTarget;
-                            string json = wc.DownloadString(manifestTarget);
-                            JavaScriptSerializer js = new JavaScriptSerializer();
-                            Dictionary<string, object> data = js.Deserialize<Dictionary<string, object>>(json);
-                            if (data != null)
-                            {
-                                latestVersion = GetDictString(data, "version");
-                                string dl = GetDictString(data, "downloadUrl");
-                                if (!string.IsNullOrEmpty(dl)) downloadUrl = dl;
-                                expectedSha256 = GetDictString(data, "sha256");
-                                changelog = GetDictString(data, "changelog");
-                            }
-                        }
-                        else
-                        {
-                            sourceLabel = "GitHub Releases (vinicius-domingues/totvshub)";
-                            string json = wc.DownloadString("https://api.github.com/repos/vinicius-domingues/totvshub/releases/latest");
-                            JavaScriptSerializer js = new JavaScriptSerializer();
-                            Dictionary<string, object> data = js.Deserialize<Dictionary<string, object>>(json);
-                            if (data != null)
-                            {
+                            latestVersion = GetDictString(data, "version");
+                            if (string.IsNullOrEmpty(latestVersion))
+                                latestVersion = GetDictString(data, "versao");
+                            if (string.IsNullOrEmpty(latestVersion))
                                 latestVersion = GetDictString(data, "tag_name");
-                                if (string.IsNullOrEmpty(latestVersion))
-                                    latestVersion = GetDictString(data, "name");
-                                string htmlUrl = GetDictString(data, "html_url");
-                                if (!string.IsNullOrEmpty(htmlUrl))
-                                    downloadUrl = htmlUrl;
+
+                            string dl = GetDictString(data, "downloadUrl");
+                            if (string.IsNullOrEmpty(dl)) dl = GetDictString(data, "url");
+                            if (!string.IsNullOrEmpty(dl)) downloadUrl = dl;
+
+                            expectedSha256 = GetDictString(data, "sha256");
+                            changelog = GetDictString(data, "changelog");
+                            if (string.IsNullOrEmpty(changelog))
                                 changelog = GetDictString(data, "body");
-                                if (!string.IsNullOrEmpty(changelog))
-                                {
-                                    Match shaMatch = Regex.Match(changelog, @"\b([a-fA-F0-9]{64})\b");
-                                    if (shaMatch.Success)
-                                        expectedSha256 = shaMatch.Groups[1].Value.ToLowerInvariant();
-                                }
-                            }
                         }
+                    }
+                    else if (!string.IsNullOrEmpty(trimmed))
+                    {
+                        // Suporte direto a arquivo .txt (ex: versao.txt com "3.4.1" na primeira linha)
+                        List<string> notes = new List<string>();
+                        string[] lines = trimmed.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
+                        foreach (string rawLine in lines)
+                        {
+                            string line = (rawLine ?? "").Trim();
+                            if (string.IsNullOrEmpty(line) || line.StartsWith("#") || line.StartsWith(";"))
+                                continue;
+
+                            int eq = line.IndexOf('=');
+                            if (eq > 0)
+                            {
+                                string k = line.Substring(0, eq).Trim().ToLowerInvariant();
+                                string v = line.Substring(eq + 1).Trim();
+                                if (k == "version" || k == "versao") { latestVersion = v; continue; }
+                                if (k == "url" || k == "downloadurl" || k == "download_url" || k == "drive") { if (!string.IsNullOrEmpty(v)) downloadUrl = v; continue; }
+                                if (k == "sha256") { expectedSha256 = v; continue; }
+                                if (k == "changelog" || k == "notas" || k == "notes") { if (!string.IsNullOrEmpty(v)) notes.Add(v); continue; }
+                            }
+
+                            if (string.IsNullOrEmpty(latestVersion))
+                                latestVersion = line;
+                            else
+                                notes.Add(line);
+                        }
+                        if (notes.Count > 0)
+                            changelog = string.Join(Environment.NewLine, notes.ToArray());
                     }
                 }
                 catch (Exception ex)
@@ -1375,8 +1424,8 @@ namespace TOTVSHub
                         if (!silencioso)
                         {
                             if (StyledDialog.AskYesNo(this, "Verificador de Atualizações",
-                                "Não foi possível consultar o manifesto de atualização online.",
-                                "Fonte: " + (sourceLabel ?? "-") + "\nDetalhe: " + errorMsg + "\n\nDeseja abrir o link de atualizações no navegador?"))
+                                "Não foi possível consultar o servidor de atualizações.",
+                                "Servidor: " + (sourceLabel ?? "-") + "\nDetalhe: " + errorMsg + "\n\nDeseja abrir a pasta de atualizações no Google Drive?"))
                             {
                                 AbrirDriveAtualizacoes();
                             }
@@ -1387,24 +1436,45 @@ namespace TOTVSHub
                     if (string.IsNullOrWhiteSpace(latestVersion))
                     {
                         if (!silencioso)
-                            StyledDialog.Info(this, "Verificador de Atualizações", "Nenhuma versão encontrada no manifesto configurado.", "Fonte: " + sourceLabel);
+                            StyledDialog.Info(this, "Verificador de Atualizações", "Nenhuma versão encontrada no servidor configurado.", "Servidor: " + sourceLabel);
                         return;
                     }
 
-                    int cmp = CompararVersoesSemVer(latestVersion, UiTheme.AppVersion);
+                    string cleanLatest = latestVersion.Trim().TrimStart('v', 'V');
+                    string finalDriveUrl = !string.IsNullOrWhiteSpace(downloadUrl) ? downloadUrl.Trim() : UiTheme.DefaultUpdateDriveUrl;
+                    int cmp = CompararVersoesSemVer(cleanLatest, UiTheme.AppVersion);
+
                     if (cmp > 0)
                     {
+                        _availableUpdateVersion = cleanLatest;
+                        _availableUpdateDownloadUrl = finalDriveUrl;
+                        _availableUpdateChangelog = changelog ?? "";
+                        _availableUpdateSource = sourceLabel ?? "";
+                        SincronizarBotaoAtualizacaoEmCache();
+
                         NotificarWindows("Nova Versão Disponível",
-                            string.Format("TOTVSHub v{0} disponível (atual: v{1}).", latestVersion.TrimStart('v', 'V'), UiTheme.AppVersion));
-                        ExibirModalAtualizacaoDisponivel(latestVersion, downloadUrl, expectedSha256, changelog, sourceLabel);
+                            string.Format("TOTVSHub v{0} disponível (atual: v{1}).", cleanLatest, UiTheme.AppVersion));
+
+                        if (!silencioso)
+                        {
+                            ExibirModalAtualizacaoDisponivel(cleanLatest, finalDriveUrl, expectedSha256, changelog, sourceLabel);
+                        }
                     }
-                    else if (!silencioso)
+                    else
                     {
-                        string detail = string.Format("Versão instalada: v{0}\nÚltima versão publicada: v{1}\nFonte: {2}",
-                            UiTheme.AppVersion, latestVersion.TrimStart('v', 'V'), sourceLabel);
-                        if (!string.IsNullOrEmpty(expectedSha256))
-                            detail += "\nSHA-256 oficial: " + expectedSha256;
-                        StyledDialog.Info(this, "TOTVSHub Atualizado", "Você já está usando a versão mais recente!", detail);
+                        _availableUpdateVersion = "";
+                        _availableUpdateDownloadUrl = "";
+                        _availableUpdateChangelog = "";
+                        SincronizarBotaoAtualizacaoEmCache();
+
+                        if (!silencioso)
+                        {
+                            string detail = string.Format("Versão instalada: v{0}\nVersão disponível no servidor: v{1}\nServidor: {2}",
+                                UiTheme.AppVersion, cleanLatest, sourceLabel);
+                            if (!string.IsNullOrEmpty(expectedSha256))
+                                detail += "\nSHA-256 oficial: " + expectedSha256;
+                            StyledDialog.Info(this, "TOTVSHub Atualizado", "Você já está usando a versão mais recente!", detail);
+                        }
                     }
                 }));
             });
@@ -1504,10 +1574,13 @@ namespace TOTVSHub
             btnClose.Margin = new Thickness(0, 0, 8, 0);
             btnClose.Click += delegate { dlg.Close(); };
 
-            Button btnDownload = UiTheme.CreateActionButton("Baixar Atualização", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            Button btnDownload = UiTheme.CreateActionButton("⬇ Baixar Nova Versão", "#059669", "#10B981");
+            btnDownload.ToolTip = "Abrir pasta do Google Drive para baixar a nova versão";
             btnDownload.Click += delegate
             {
-                string target = !string.IsNullOrWhiteSpace(downloadUrl) ? downloadUrl : _updateDriveUrl;
+                string target = !string.IsNullOrWhiteSpace(downloadUrl)
+                    ? downloadUrl
+                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
                 AbrirNavegadorPadraoDoSistema(target);
             };
 

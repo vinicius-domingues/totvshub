@@ -744,21 +744,21 @@ namespace TOTVSHub
             profileStack.Children.Add(profBtns);
 
             TextBlock updTitle = new TextBlock();
-            updTitle.Text = "URL do Manifesto JSON de Atualizações (Opcional)";
+            updTitle.Text = "URL do Servidor de Atualizações (Opcional)";
             updTitle.Foreground = UiTheme.TextPrimary;
             updTitle.FontSize = 12;
             updTitle.FontWeight = FontWeights.SemiBold;
             profileStack.Children.Add(updTitle);
 
             TextBlock updSub = new TextBlock();
-            updSub.Text = "Deixe vazio para consultar automaticamente as releases oficiais no GitHub (com verificação SHA-256).";
+            updSub.Text = "Deixe vazio para consultar automaticamente o servidor TOTVSHub (http://10.171.83.139:5050/api/version). Aceita JSON ou .txt.";
             updSub.Foreground = UiTheme.TextMuted;
             updSub.FontSize = 11;
             updSub.Margin = new Thickness(0, 2, 0, 6);
             profileStack.Children.Add(updSub);
 
             DockPanel manifestDock = new DockPanel();
-            TextBox txtManifestUrl = CreateTextSettingBox("https://servidor/totvshub-manifest.json (opcional)");
+            TextBox txtManifestUrl = CreateTextSettingBox("http://10.171.83.139:5050/api/version (padrão)");
             txtManifestUrl.Text = _updateManifestUrl ?? "";
 
             Button btnSaveManifest = UiTheme.CreateActionButton("Salvar URL", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
@@ -798,11 +798,28 @@ namespace TOTVSHub
                 ExecutarRestaurarConfiguracoesPadrao();
             };
 
+            bool hasPendingUpd = !string.IsNullOrEmpty(_availableUpdateVersion);
+            _settingsDownloadUpdateBtn = UiTheme.CreateActionButton(
+                hasPendingUpd ? ("⬇ Baixar nova versão (v" + _availableUpdateVersion + ")") : "⬇ Baixar nova versão",
+                "#059669",
+                "#10B981");
+            _settingsDownloadUpdateBtn.Margin = new Thickness(0, 0, 8, 0);
+            _settingsDownloadUpdateBtn.Visibility = hasPendingUpd ? Visibility.Visible : Visibility.Collapsed;
+            _settingsDownloadUpdateBtn.ToolTip = "Abrir pasta do Google Drive para baixar a nova versão";
+            _settingsDownloadUpdateBtn.Click += delegate
+            {
+                string target = !string.IsNullOrWhiteSpace(_availableUpdateDownloadUrl)
+                    ? _availableUpdateDownloadUrl
+                    : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl : UiTheme.DefaultUpdateDriveUrl);
+                AbrirNavegadorPadraoDoSistema(target);
+            };
+
             Button btnCheckUpdates = UiTheme.CreateActionButton("Verificar atualizações", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-            btnCheckUpdates.ToolTip = "Abrir pasta de atualizações no Google Drive";
+            btnCheckUpdates.ToolTip = "Consultar o servidor para verificar se há uma nova versão disponível";
             btnCheckUpdates.Click += delegate { SalvarUpdateManifestUrl(txtManifestUrl.Text); VerificarAtualizacaoComManifestoAsync(false); };
 
             aboutRightBtns.Children.Add(btnRestoreDefault);
+            aboutRightBtns.Children.Add(_settingsDownloadUpdateBtn);
             aboutRightBtns.Children.Add(btnCheckUpdates);
             aboutTopDock.Children.Add(aboutRightBtns);
 

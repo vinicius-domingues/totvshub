@@ -2,7 +2,7 @@
 ; https://jrsoftware.org/isinfo.php
 
 #define MyAppName "TOTVSHub"
-#define MyAppVersion "3.3.3"
+#define MyAppVersion "3.4.0"
 #define MyAppPublisher "TOTVS Hub Project"
 #define MyAppURL "https://github.com/vinicius-domingues/totvshub"
 #define MyAppExeName "TOTVSHub.exe"
