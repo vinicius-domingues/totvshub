@@ -382,10 +382,27 @@ namespace TOTVSHub
             public int ProcessId;
         }
 
+        private static List<int> ObterPortasConfiguradasAmbiente(AmbienteInfo amb)
+        {
+            List<int> ports = new List<int>();
+            if (amb == null) return ports;
+            string[] raw = new string[] { amb.TcpPort, amb.WebAppPort, amb.RestPort, amb.WebServicesPort };
+            foreach (string s in raw)
+            {
+                int p;
+                if (int.TryParse(s, out p) && p > 0 && !ports.Contains(p))
+                    ports.Add(p);
+            }
+            return ports;
+        }
+
         private void SincronizarEstadoProcessosEServicos(List<AmbienteInfo> lista, bool fetchUser, bool forceUpdateTransitioning = false)
         {
             Dictionary<string, ServiceMatchInfo> serviceMap = new Dictionary<string, ServiceMatchInfo>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, int> processMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<int, string> pidToExeMap = new Dictionary<int, string>();
+            Dictionary<int, string> pidToNameMap = new Dictionary<int, string>();
+            HashSet<int> appServerPids = new HashSet<int>();
 
             try
             {
@@ -404,6 +421,11 @@ namespace TOTVSHub
                             sm.State = obj["State"] != null ? obj["State"].ToString() : "";
                             sm.ProcessId = obj["ProcessId"] != null ? Convert.ToInt32(obj["ProcessId"]) : 0;
                             serviceMap[exeNorm] = sm;
+                            if (sm.ProcessId > 0)
+                            {
+                                pidToExeMap[sm.ProcessId] = exeNorm;
+                                appServerPids.Add(sm.ProcessId);
+                            }
                         }
                     }
                 }
@@ -416,8 +438,11 @@ namespace TOTVSHub
                 {
                     try
                     {
-                        if (p.ProcessName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
+                        string procName = p.ProcessName ?? "";
+                        pidToNameMap[p.Id] = procName;
+                        if (procName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
+                            appServerPids.Add(p.Id);
                             string fullPath = NativeWin32.GetProcessImagePathSafe(p.Id);
                             if (string.IsNullOrEmpty(fullPath))
                             {
@@ -427,8 +452,12 @@ namespace TOTVSHub
                             if (!string.IsNullOrEmpty(fullPath))
                             {
                                 string exeNorm = NormalizePath(fullPath);
-                                if (!string.IsNullOrEmpty(exeNorm) && !processMap.ContainsKey(exeNorm))
-                                    processMap[exeNorm] = p.Id;
+                                if (!string.IsNullOrEmpty(exeNorm))
+                                {
+                                    pidToExeMap[p.Id] = exeNorm;
+                                    if (!processMap.ContainsKey(exeNorm))
+                                        processMap[exeNorm] = p.Id;
+                                }
                             }
                         }
                     }
@@ -450,17 +479,31 @@ namespace TOTVSHub
                     {
                         object pathObj = obj["ExecutablePath"];
                         object pidObj = obj["ProcessId"];
-                        if (pathObj != null && pidObj != null)
+                        if (pidObj != null)
                         {
-                            string exeNorm = NormalizePath(pathObj.ToString());
                             int pid = Convert.ToInt32(pidObj);
-                            if (!string.IsNullOrEmpty(exeNorm) && !processMap.ContainsKey(exeNorm))
-                                processMap[exeNorm] = pid;
+                            if (pid > 0) appServerPids.Add(pid);
+                            if (pathObj != null && pid > 0)
+                            {
+                                string exeNorm = NormalizePath(pathObj.ToString());
+                                if (!string.IsNullOrEmpty(exeNorm))
+                                {
+                                    pidToExeMap[pid] = exeNorm;
+                                    if (!processMap.ContainsKey(exeNorm))
+                                        processMap[exeNorm] = pid;
+                                }
+                            }
                         }
                     }
                 }
             }
             catch { }
+
+            // PASSO 1: Casamento exato (servico rodando ou caminho exato do appserver.exe)
+            // Garante que cada PID ja identificado por caminho exato seja reservado e nunca misturado com outra pasta.
+            HashSet<int> claimedPids = new HashSet<int>();
+            List<AmbienteInfo> unmatchedForPortCheck = new List<AmbienteInfo>();
+            Dictionary<AmbienteInfo, ServiceMatchInfo> ambServiceLookup = new Dictionary<AmbienteInfo, ServiceMatchInfo>();
 
             foreach (AmbienteInfo amb in lista)
             {
@@ -479,11 +522,13 @@ namespace TOTVSHub
                     amb.ServiceName = null;
                     amb.ServiceDisplayName = null;
                 }
+                ambServiceLookup[amb] = svc;
 
                 if (!forceUpdateTransitioning && (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping))
+                {
+                    if (amb.Pid > 0) claimedPids.Add(amb.Pid);
                     continue;
-
-                EnvRunState previousState = amb.State;
+                }
 
                 if (svc != null && string.Equals(svc.State, "Running", StringComparison.OrdinalIgnoreCase))
                 {
@@ -491,58 +536,193 @@ namespace TOTVSHub
                     amb.RunningAsService = true;
                     int pId;
                     amb.Pid = svc.ProcessId > 0 ? svc.ProcessId : (processMap.TryGetValue(key, out pId) ? pId : 0);
+                    if (amb.Pid > 0) claimedPids.Add(amb.Pid);
                     amb.ProcessUser = (fetchUser && amb.Pid > 0) ? NativeWin32.GetProcessOwnerUser(amb.Pid) : null;
                 }
                 else
                 {
                     int pid;
-                    if (processMap.TryGetValue(key, out pid))
+                    if (processMap.TryGetValue(key, out pid) && pid > 0)
                     {
                         amb.State = EnvRunState.Active;
                         amb.RunningAsService = (svc != null && svc.ProcessId == pid);
                         amb.Pid = pid;
+                        claimedPids.Add(pid);
                         amb.ProcessUser = (fetchUser && pid > 0) ? NativeWin32.GetProcessOwnerUser(pid) : null;
                     }
                     else
                     {
-                        // Casamento inteligente por portas (detecta AppServer mesmo iniciado por outro usuário no servidor)
-                        int portPid = 0;
-                        int tcpP;
-                        if (int.TryParse(amb.TcpPort, out tcpP) && tcpP > 0)
-                            portPid = NativeWin32.GetProcessIdByTcpPort(tcpP);
+                        unmatchedForPortCheck.Add(amb);
+                    }
+                }
+            }
 
-                        if (portPid == 0)
+            // Tambem marca como reservados quaisquer PIDs que ja pertencem a outros ambientes conhecidos fora do subconjunto 'lista'
+            if (_ambientes != null)
+            {
+                foreach (AmbienteInfo known in _ambientes)
+                {
+                    if (known == null || lista.Contains(known)) continue;
+                    string kExe = NormalizePath(known.ExePath);
+                    int kPid;
+                    if (!string.IsNullOrEmpty(kExe) && processMap.TryGetValue(kExe, out kPid) && kPid > 0)
+                        claimedPids.Add(kPid);
+                    ServiceMatchInfo kSvc;
+                    if (!string.IsNullOrEmpty(kExe) && serviceMap.TryGetValue(kExe, out kSvc) && kSvc != null && kSvc.ProcessId > 0)
+                        claimedPids.Add(kSvc.ProcessId);
+                }
+            }
+
+            // PASSO 2: Fallback inteligente por portas SOMENTE para PIDs de appserver ainda nao reclamados
+            // e cujo caminho real nao pertence a outra pasta (evita falsos positivos quando varios ambientes dividem a mesma porta TCP).
+            if (unmatchedForPortCheck.Count > 0)
+            {
+                Dictionary<int, int> listeningMap = NativeWin32.GetListeningTcpPortsMap();
+                Dictionary<int, HashSet<int>> pidToPortsMap = new Dictionary<int, HashSet<int>>();
+                foreach (KeyValuePair<int, int> kv in listeningMap)
+                {
+                    if (kv.Value <= 0) continue;
+                    HashSet<int> pSet;
+                    if (!pidToPortsMap.TryGetValue(kv.Value, out pSet))
+                    {
+                        pSet = new HashSet<int>();
+                        pidToPortsMap[kv.Value] = pSet;
+                    }
+                    pSet.Add(kv.Key);
+                }
+
+                // Coleta PIDs candidatos elegiveis (apenas appserver, nao reclamados, e sem caminho conflitante)
+                HashSet<int> candidatePids = new HashSet<int>();
+                foreach (AmbienteInfo amb in unmatchedForPortCheck)
+                {
+                    foreach (int port in ObterPortasConfiguradasAmbiente(amb))
+                    {
+                        int pPid;
+                        if (!listeningMap.TryGetValue(port, out pPid) || pPid <= 0) continue;
+                        if (claimedPids.Contains(pPid)) continue;
+
+                        // Garante que o processo escutando a porta eh realmente um AppServer (nao IIS/Node/Java/etc.)
+                        bool isAppServer = appServerPids.Contains(pPid);
+                        if (!isAppServer)
                         {
-                            int webP;
-                            if (int.TryParse(amb.WebAppPort, out webP) && webP > 0)
-                                portPid = NativeWin32.GetProcessIdByTcpPort(webP);
+                            string pName;
+                            if (pidToNameMap.TryGetValue(pPid, out pName))
+                                isAppServer = pName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0;
+                        }
+                        if (!isAppServer) continue;
+
+                        // Se conseguimos ler o caminho real do executavel desse PID, ele so pode casar com o ambiente daquela pasta
+                        string knownExe;
+                        if (!pidToExeMap.TryGetValue(pPid, out knownExe))
+                        {
+                            string safePath = NativeWin32.GetProcessImagePathSafe(pPid);
+                            if (!string.IsNullOrEmpty(safePath))
+                            {
+                                knownExe = NormalizePath(safePath);
+                                pidToExeMap[pPid] = knownExe;
+                            }
                         }
 
-                        if (portPid == 0)
+                        if (!string.IsNullOrEmpty(knownExe))
                         {
-                            int restP;
-                            if (int.TryParse(amb.RestPort, out restP) && restP > 0)
-                                portPid = NativeWin32.GetProcessIdByTcpPort(restP);
+                            // Se o caminho real ja existe mas nao bate com nenhum ambiente nao-casado, descarta (evita falso positivo)
+                            bool matchesAnyUnmatched = unmatchedForPortCheck.Any(u =>
+                                string.Equals(NormalizePath(u.ExePath), knownExe, StringComparison.OrdinalIgnoreCase));
+                            if (!matchesAnyUnmatched) continue;
                         }
 
-                        if (portPid > 0)
-                        {
-                            amb.State = EnvRunState.Active;
-                            amb.RunningAsService = (svc != null && svc.ProcessId == portPid);
-                            amb.Pid = portPid;
-                            amb.ProcessUser = (fetchUser && portPid > 0) ? NativeWin32.GetProcessOwnerUser(portPid) : null;
-                        }
-                        else
-                        {
-                            amb.State = EnvRunState.Stopped;
-                            amb.RunningAsService = amb.IsServiceRegistered;
-                            amb.Pid = 0;
-                            amb.ProcessUser = null;
-                        }
+                        candidatePids.Add(pPid);
                     }
                 }
 
-                // Monitoramento de CPU e RAM (Item 11)
+                // Atribui cada PID candidato a NO MAXIMO UM ambiente (o de maior pontuacao multi-porta)
+                Dictionary<AmbienteInfo, int> assignedPortPid = new Dictionary<AmbienteInfo, int>();
+                foreach (int candPid in candidatePids)
+                {
+                    if (claimedPids.Contains(candPid)) continue;
+                    HashSet<int> pidPorts;
+                    if (!pidToPortsMap.TryGetValue(candPid, out pidPorts) || pidPorts.Count == 0) continue;
+
+                    string knownExe = null;
+                    pidToExeMap.TryGetValue(candPid, out knownExe);
+
+                    AmbienteInfo bestAmb = null;
+                    int bestScore = int.MinValue;
+                    bool tied = false;
+
+                    foreach (AmbienteInfo amb in unmatchedForPortCheck)
+                    {
+                        if (assignedPortPid.ContainsKey(amb)) continue;
+
+                        string ambExe = NormalizePath(amb.ExePath);
+                        if (!string.IsNullOrEmpty(knownExe) && !string.Equals(ambExe, knownExe, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        List<int> ambPorts = ObterPortasConfiguradasAmbiente(amb);
+                        int matchedCount = 0;
+                        int missingCount = 0;
+                        foreach (int ap in ambPorts)
+                        {
+                            if (pidPorts.Contains(ap)) matchedCount++;
+                            else missingCount++;
+                        }
+
+                        if (matchedCount == 0) continue;
+
+                        // Pontuacao: prioriza quem bate mais portas (ex: TCP + WebApp + REST) e penaliza portas configuradas que o PID nao abriu
+                        int score = (matchedCount * 100) - (missingCount * 25);
+                        if (!string.IsNullOrEmpty(knownExe) && string.Equals(ambExe, knownExe, StringComparison.OrdinalIgnoreCase))
+                            score += 10000;
+
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            bestAmb = amb;
+                            tied = false;
+                        }
+                        else if (score == bestScore)
+                        {
+                            tied = true;
+                        }
+                    }
+
+                    // So atribui se houve vencedor claro (ou caminho exato)
+                    if (bestAmb != null && (!tied || !string.IsNullOrEmpty(knownExe)))
+                    {
+                        assignedPortPid[bestAmb] = candPid;
+                        claimedPids.Add(candPid);
+                    }
+                }
+
+                foreach (AmbienteInfo amb in unmatchedForPortCheck)
+                {
+                    ServiceMatchInfo svc = null;
+                    ambServiceLookup.TryGetValue(amb, out svc);
+
+                    int portPid;
+                    if (assignedPortPid.TryGetValue(amb, out portPid) && portPid > 0)
+                    {
+                        amb.State = EnvRunState.Active;
+                        amb.RunningAsService = (svc != null && svc.ProcessId == portPid);
+                        amb.Pid = portPid;
+                        amb.ProcessUser = (fetchUser && portPid > 0) ? NativeWin32.GetProcessOwnerUser(portPid) : null;
+                    }
+                    else
+                    {
+                        amb.State = EnvRunState.Stopped;
+                        amb.RunningAsService = amb.IsServiceRegistered;
+                        amb.Pid = 0;
+                        amb.ProcessUser = null;
+                    }
+                }
+            }
+
+            // PASSO 3: Atualiza CPU e RAM somente dos ambientes realmente ativos
+            foreach (AmbienteInfo amb in lista)
+            {
+                if (!forceUpdateTransitioning && (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping))
+                    continue;
+
                 if (amb.State == EnvRunState.Active && amb.Pid > 0)
                 {
                     TimeSpan lastCpu = amb.LastCpuTime;
@@ -559,12 +739,6 @@ namespace TOTVSHub
                 {
                     amb.CpuPercent = 0;
                     amb.RamMb = 0;
-                }
-
-                // Notificação de queda de serviço monitorado (Item 3)
-                if (previousState == EnvRunState.Active && amb.State == EnvRunState.Stopped)
-                {
-                    // Notificacao de queda de servico removida (sem balloon tip)
                 }
             }
         }

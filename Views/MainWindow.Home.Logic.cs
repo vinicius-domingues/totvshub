@@ -627,8 +627,12 @@ namespace TOTVSHub
                                         if (pp.ProcessName.IndexOf("appserver", StringComparison.OrdinalIgnoreCase) >= 0)
                                         {
                                             string pPath = NativeWin32.GetProcessImagePathSafe(portPid);
-                                            if (string.IsNullOrEmpty(pPath) || string.IsNullOrEmpty(targetExeNorm) ||
-                                                string.Equals(NormalizePath(pPath), targetExeNorm, StringComparison.OrdinalIgnoreCase))
+                                            bool ownedByOther = (_ambientes != null && _ambientes.Any(other =>
+                                                other != null && other != amb && other.Pid == portPid));
+                                            if (!ownedByOther &&
+                                                ((!string.IsNullOrEmpty(pPath) && !string.IsNullOrEmpty(targetExeNorm) &&
+                                                  string.Equals(NormalizePath(pPath), targetExeNorm, StringComparison.OrdinalIgnoreCase)) ||
+                                                 (string.IsNullOrEmpty(pPath) && portPid == amb.Pid)))
                                             {
                                                 pids.Add(portPid);
                                             }
