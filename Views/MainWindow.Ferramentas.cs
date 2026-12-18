@@ -444,7 +444,7 @@ namespace TOTVSHub
 
             // Card principal: SSMS (com icone moderno SSMS 21 Fluent azul/ciano)
             Border ssmsCard = new Border();
-            ssmsCard.Width = 390;
+            ssmsCard.Width = 370;
             ssmsCard.MinHeight = 176;
             ssmsCard.Background = UiTheme.BgCard;
             ssmsCard.BorderBrush = UiTheme.BorderSubtle;
@@ -576,6 +576,41 @@ namespace TOTVSHub
             };
 
             toolsWrap.Children.Add(ssmsCard);
+
+            // Card 2: Visual Studio Code
+            Border vsCodeCard = CriarCardFerramentaAtalho(
+                "Visual Studio Code",
+                "IDE • TDS-VSCode & ADVPL / TLPP",
+                "Abra o Visual Studio Code diretamente pelo TOTVSHub para editar, compilar e depurar fontes Protheus.",
+                "IDE",
+                "#007ACC",
+                UiTheme.IsDark ? "#0C1E33" : "#EFF6FF",
+                "#007ACC",
+                CriarIconeOficialVsCode(34),
+                "Aplicativo local",
+                "Abrir VS Code →",
+                delegate { AbrirVsCodePorFerramentas(); });
+            toolsWrap.Children.Add(vsCodeCard);
+
+            // Card 3: Azure DevOps (Protheus Padrão)
+            Border azureCard = CriarCardFerramentaAtalho(
+                "Azure DevOps",
+                "Protheus Padrão • Repositórios & Boards",
+                "Acesse o portal Azure DevOps do Protheus Padrão (totvstfs.visualstudio.com/Protheus_Padrao) no navegador.",
+                "Cloud / Git",
+                "#0078D4",
+                UiTheme.IsDark ? "#0A1E36" : "#E0F2FE",
+                "#0078D4",
+                CriarIconeOficialAzure(34),
+                "totvstfs.visualstudio.com",
+                "Abrir Azure →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu Azure DevOps por Ferramentas");
+                    AbrirNavegadorPadraoDoSistema("https://totvstfs.visualstudio.com/Protheus_Padrao/");
+                });
+            toolsWrap.Children.Add(azureCard);
+
             scroll.Content = toolsWrap;
             Grid.SetRow(scroll, 2);
             rootGrid.Children.Add(scroll);
@@ -3789,6 +3824,298 @@ namespace TOTVSHub
         // ====================================================================
         //  ICONES VETORIAIS (SSMS 21 FLUENT AZUL/CIANO + HUB CARDS)
         // ====================================================================
+        private Border CriarCardFerramentaAtalho(
+            string title,
+            string subtitle,
+            string description,
+            string badgeText,
+            string accentHex,
+            string iconBgHex,
+            string iconBorderHex,
+            UIElement iconEl,
+            string footerLeftText,
+            string footerActionText,
+            Action onClick)
+        {
+            Brush accent = UiTheme.BrushFromHex(accentHex);
+
+            Border card = new Border();
+            card.Width = 370;
+            card.MinHeight = 176;
+            card.Background = UiTheme.BgCard;
+            card.BorderBrush = UiTheme.BorderSubtle;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(12);
+            card.Padding = new Thickness(18, 16, 18, 16);
+            card.Margin = new Thickness(0, 0, 14, 14);
+            card.Cursor = Cursors.Hand;
+
+            card.MouseEnter += delegate
+            {
+                card.BorderBrush = accent;
+                card.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#131C2E" : "#F8FAFC");
+            };
+            card.MouseLeave += delegate
+            {
+                card.BorderBrush = UiTheme.BorderSubtle;
+                card.Background = UiTheme.BgCard;
+            };
+
+            Grid cardGrid = new Grid();
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            DockPanel topRow = new DockPanel();
+
+            Border iconBox = new Border();
+            iconBox.Width = 52;
+            iconBox.Height = 52;
+            iconBox.CornerRadius = new CornerRadius(12);
+            iconBox.Background = UiTheme.BrushFromHex(iconBgHex);
+            iconBox.BorderBrush = UiTheme.BrushFromHex(iconBorderHex);
+            iconBox.BorderThickness = new Thickness(1.2);
+            iconBox.Margin = new Thickness(0, 0, 14, 0);
+            iconBox.Child = iconEl;
+            DockPanel.SetDock(iconBox, Dock.Left);
+            topRow.Children.Add(iconBox);
+
+            Border badge = new Border();
+            badge.Background = UiTheme.TagBg;
+            badge.BorderBrush = UiTheme.BorderSubtle;
+            badge.BorderThickness = new Thickness(1);
+            badge.CornerRadius = new CornerRadius(8);
+            badge.Padding = new Thickness(8, 2, 8, 2);
+            badge.VerticalAlignment = VerticalAlignment.Top;
+            badge.Child = new TextBlock
+            {
+                Text = badgeText,
+                Foreground = accent,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold
+            };
+            DockPanel.SetDock(badge, Dock.Right);
+            topRow.Children.Add(badge);
+
+            StackPanel titleCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titleCol.Children.Add(new TextBlock
+            {
+                Text = title,
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 15.5,
+                FontWeight = FontWeights.Bold
+            });
+            titleCol.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                Foreground = accent,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            topRow.Children.Add(titleCol);
+            Grid.SetRow(topRow, 0);
+            cardGrid.Children.Add(topRow);
+
+            TextBlock desc = new TextBlock
+            {
+                Text = description,
+                Foreground = UiTheme.TextSecondary,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 12)
+            };
+            Grid.SetRow(desc, 1);
+            cardGrid.Children.Add(desc);
+
+            DockPanel footer = new DockPanel();
+            TextBlock leftLbl = new TextBlock
+            {
+                Text = footerLeftText,
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(leftLbl, Dock.Left);
+            footer.Children.Add(leftLbl);
+
+            TextBlock openTxt = new TextBlock
+            {
+                Text = footerActionText,
+                Foreground = UiTheme.AccentLightBlue,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(openTxt, Dock.Right);
+            footer.Children.Add(openTxt);
+
+            Grid.SetRow(footer, 2);
+            cardGrid.Children.Add(footer);
+
+            card.Child = cardGrid;
+            card.MouseLeftButtonUp += delegate
+            {
+                if (onClick != null) onClick();
+            };
+            return card;
+        }
+
+        private void AbrirVsCodePorFerramentas()
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string errMsg = null;
+                bool notFound = false;
+                try
+                {
+                    string vscodeExe = LocalizarExecutavelVsCode();
+                    if (string.IsNullOrEmpty(vscodeExe))
+                    {
+                        notFound = true;
+                    }
+                    else
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        if (vscodeExe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+                        {
+                            psi.FileName = "cmd.exe";
+                            psi.Arguments = string.Format("/c \"{0}\"", vscodeExe);
+                            psi.UseShellExecute = false;
+                            psi.CreateNoWindow = true;
+                            psi.WindowStyle = ProcessWindowStyle.Hidden;
+                        }
+                        else
+                        {
+                            psi.FileName = vscodeExe;
+                            psi.UseShellExecute = false;
+                            psi.WorkingDirectory = Path.GetDirectoryName(vscodeExe);
+                        }
+                        Process.Start(psi);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (!string.IsNullOrEmpty(errMsg))
+                    {
+                        StyledDialog.Info(this, "Erro ao Abrir VS Code", "Não foi possível iniciar o Visual Studio Code.", errMsg);
+                    }
+                    else if (notFound)
+                    {
+                        StyledDialog.Info(this, "VS Code não encontrado",
+                            "Não encontramos o executável Code.exe instalado nesta máquina.",
+                            "Verifique se o Visual Studio Code está instalado em %LocalAppData%\\Programs\\Microsoft VS Code ou no PATH.");
+                    }
+                    else
+                    {
+                        RegistrarUsoFuncionalidade("abriu VS Code por Ferramentas");
+                        NotificarWindows("VS Code Aberto", "Visual Studio Code iniciado pelo TOTVSHub.");
+                    }
+                }));
+            });
+        }
+
+        // Icone oficial Fluent do Visual Studio Code (fita azul com degradês)
+        private static UIElement CriarIconeOficialVsCode(double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+
+            // Diagonal inferior (azul profundo)
+            LinearGradientBrush bottomGrad = new LinearGradientBrush();
+            bottomGrad.StartPoint = new Point(0, 0);
+            bottomGrad.EndPoint = new Point(1, 1);
+            bottomGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 101, 169), 0.0));
+            bottomGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 122, 204), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 1.9,8.4 C 1.4,8.0 1.4,7.3 1.9,6.9 L 3.4,5.6 C 3.8,5.2 4.5,5.2 4.9,5.5 L 18.2,16.5 L 18.2,21.5 C 18.2,22.0 17.6,22.3 17.2,22.0 L 1.9,8.4 Z"),
+                Fill = bottomGrad
+            });
+
+            // Diagonal superior (azul vibrante)
+            LinearGradientBrush topGrad = new LinearGradientBrush();
+            topGrad.StartPoint = new Point(0, 1);
+            topGrad.EndPoint = new Point(1, 0);
+            topGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 122, 204), 0.0));
+            topGrad.GradientStops.Add(new GradientStop(Color.FromRgb(31, 156, 240), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 1.9,15.6 C 1.4,16.0 1.4,16.7 1.9,17.1 L 3.4,18.4 C 3.8,18.8 4.5,18.8 4.9,18.5 L 18.2,7.5 L 18.2,2.5 C 18.2,2.0 17.6,1.7 17.2,2.0 L 1.9,15.6 Z"),
+                Fill = topGrad
+            });
+
+            // Coluna direita luminosa
+            LinearGradientBrush spineGrad = new LinearGradientBrush();
+            spineGrad.StartPoint = new Point(0.5, 0);
+            spineGrad.EndPoint = new Point(0.5, 1);
+            spineGrad.GradientStops.Add(new GradientStop(Color.FromRgb(56, 189, 248), 0.0));
+            spineGrad.GradientStops.Add(new GradientStop(Color.FromRgb(31, 156, 240), 0.55));
+            spineGrad.GradientStops.Add(new GradientStop(Color.FromRgb(2, 132, 199), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 17.2,2.0 C 17.6,1.7 18.1,1.7 18.6,1.9 L 21.8,3.5 C 22.3,3.8 22.6,4.3 22.6,4.9 L 22.6,19.1 C 22.6,19.7 22.3,20.2 21.8,20.5 L 18.6,22.1 C 18.1,22.3 17.6,22.3 17.2,22.0 L 17.2,2.0 Z"),
+                Fill = spineGrad
+            });
+
+            vb.Child = cv;
+            return vb;
+        }
+
+        // Icone oficial Fluent do Microsoft Azure ("A" estilizado com degradês azul/ciano)
+        private static UIElement CriarIconeOficialAzure(double size)
+        {
+            Viewbox vb = new Viewbox { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas cv = new Canvas { Width = 24, Height = 24 };
+
+            // Perna esquerda do "A" Azure
+            LinearGradientBrush leftGrad = new LinearGradientBrush();
+            leftGrad.StartPoint = new Point(0.6, 0.0);
+            leftGrad.EndPoint = new Point(0.2, 1.0);
+            leftGrad.GradientStops.Add(new GradientStop(Color.FromRgb(17, 74, 139), 0.0));
+            leftGrad.GradientStops.Add(new GradientStop(Color.FromRgb(6, 105, 188), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 8.6,2.4 L 14.5,2.4 L 8.3,20.6 C 8.1,21.2 7.6,21.6 7.0,21.6 L 2.2,21.6 C 1.4,21.6 0.9,20.8 1.2,20.0 L 7.3,3.3 C 7.5,2.8 8.0,2.4 8.6,2.4 Z"),
+                Fill = leftGrad
+            });
+
+            // Faixa direita principal + base luminosa
+            LinearGradientBrush rightGrad = new LinearGradientBrush();
+            rightGrad.StartPoint = new Point(0.3, 0.0);
+            rightGrad.EndPoint = new Point(0.8, 1.0);
+            rightGrad.GradientStops.Add(new GradientStop(Color.FromRgb(60, 203, 244), 0.0));
+            rightGrad.GradientStops.Add(new GradientStop(Color.FromRgb(40, 146, 223), 0.55));
+            rightGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 120, 212), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 13.7,2.4 C 14.3,2.4 14.8,2.8 15.0,3.3 L 22.8,20.0 C 23.1,20.8 22.6,21.6 21.8,21.6 L 8.2,21.6 C 7.8,21.6 7.6,21.1 7.9,20.8 L 11.8,16.5 L 15.8,16.5 L 12.1,7.8 L 13.7,2.4 Z"),
+                Fill = rightGrad
+            });
+
+            // Sombra sutil na dobra inferior
+            LinearGradientBrush foldGrad = new LinearGradientBrush();
+            foldGrad.StartPoint = new Point(0, 0.5);
+            foldGrad.EndPoint = new Point(1, 0.5);
+            foldGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 91, 161), 0.0));
+            foldGrad.GradientStops.Add(new GradientStop(Color.FromRgb(0, 120, 212), 1.0));
+            cv.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 8.2,21.6 L 17.6,18.2 L 15.8,16.5 L 11.8,16.5 Z"),
+                Fill = foldGrad,
+                Opacity = 0.72
+            });
+
+            vb.Child = cv;
+            return vb;
+        }
+
         private static UIElement CriarIconeOficialSsms(double size)
         {
             Viewbox vb = new Viewbox
