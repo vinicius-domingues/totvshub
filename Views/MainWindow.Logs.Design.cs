@@ -25,6 +25,7 @@ namespace TOTVSHub
             _activeLogAutoScroll = true;
             _logQuickChipFilter = !string.IsNullOrWhiteSpace(initialFilter) ? initialFilter.Trim() : "";
             _activeLogLastFileLength = 0;
+            _activeLogLastWriteTime = DateTime.MinValue;
             _activeLogLastCpuTime = TimeSpan.Zero;
             _activeLogLastCpuSample = DateTime.MinValue;
             _cpuHistory.Clear();
@@ -62,17 +63,17 @@ namespace TOTVSHub
             breadcrumbBar.Padding = new Thickness(20, 10, 20, 10);
 
             Grid headGrid = new Grid();
-            ColumnDefinition cLeft = new ColumnDefinition(); cLeft.Width = GridLength.Auto;
-            ColumnDefinition cSpacer = new ColumnDefinition(); cSpacer.Width = new GridLength(1, GridUnitType.Star);
+            ColumnDefinition cLeft = new ColumnDefinition(); cLeft.Width = new GridLength(1, GridUnitType.Star);
+            ColumnDefinition cSpacer = new ColumnDefinition(); cSpacer.Width = new GridLength(12);
             ColumnDefinition cRight = new ColumnDefinition(); cRight.Width = GridLength.Auto;
             headGrid.ColumnDefinitions.Add(cLeft);
             headGrid.ColumnDefinitions.Add(cSpacer);
             headGrid.ColumnDefinitions.Add(cRight);
 
-            StackPanel breadcrumbStack = new StackPanel();
-            breadcrumbStack.Orientation = Orientation.Horizontal;
-            breadcrumbStack.VerticalAlignment = VerticalAlignment.Center;
-            breadcrumbStack.Margin = new Thickness(0, 0, 16, 0);
+            Grid breadcrumbLeft = new Grid();
+            breadcrumbLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            breadcrumbLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            breadcrumbLeft.VerticalAlignment = VerticalAlignment.Center;
 
             Button btnBack = UiTheme.CreateActionButton("← Voltar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
             btnBack.Height = 28;
@@ -80,13 +81,22 @@ namespace TOTVSHub
             btnBack.Margin = new Thickness(0, 0, 14, 0);
             btnBack.FontSize = 11;
             btnBack.FontWeight = FontWeights.SemiBold;
+            btnBack.VerticalAlignment = VerticalAlignment.Center;
             btnBack.ToolTip = "Voltar para a tela anterior";
             btnBack.Click += delegate
             {
                 PararTimerLogs();
                 SwitchToTab(_previousTabBeforeLogs);
             };
-            breadcrumbStack.Children.Add(btnBack);
+            Grid.SetColumn(btnBack, 0);
+            breadcrumbLeft.Children.Add(btnBack);
+
+            StackPanel titleAndPathStack = new StackPanel();
+            titleAndPathStack.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel breadcrumbStack = new StackPanel();
+            breadcrumbStack.Orientation = Orientation.Horizontal;
+            breadcrumbStack.VerticalAlignment = VerticalAlignment.Center;
 
             TextBlock txtBaseName = new TextBlock();
             txtBaseName.Text = _activeLogServiceOrigin;
@@ -112,8 +122,21 @@ namespace TOTVSHub
             _logsBreadcrumbSub.VerticalAlignment = VerticalAlignment.Center;
             breadcrumbStack.Children.Add(_logsBreadcrumbSub);
 
-            Grid.SetColumn(breadcrumbStack, 0);
-            headGrid.Children.Add(breadcrumbStack);
+            titleAndPathStack.Children.Add(breadcrumbStack);
+
+            _logsBreadcrumbPathDate = new TextBlock();
+            _logsBreadcrumbPathDate.FontSize = 11;
+            _logsBreadcrumbPathDate.Foreground = UiTheme.TextMuted;
+            _logsBreadcrumbPathDate.Margin = new Thickness(0, 2, 0, 0);
+            _logsBreadcrumbPathDate.TextTrimming = TextTrimming.CharacterEllipsis;
+            AtualizarCaminhoEDataLogTelaCompleta(_activeLogFilePath, null);
+            titleAndPathStack.Children.Add(_logsBreadcrumbPathDate);
+
+            Grid.SetColumn(titleAndPathStack, 1);
+            breadcrumbLeft.Children.Add(titleAndPathStack);
+
+            Grid.SetColumn(breadcrumbLeft, 0);
+            headGrid.Children.Add(breadcrumbLeft);
 
             StackPanel actionsStack = new StackPanel();
             actionsStack.Orientation = Orientation.Horizontal;
@@ -636,7 +659,7 @@ namespace TOTVSHub
                 tabItem.CornerRadius = new CornerRadius(6, 6, 0, 0);
                 tabItem.Cursor = Cursors.Hand;
                 tabItem.BorderThickness = new Thickness(1, 1, 1, 0);
-                tabItem.ToolTip = capturedPath;
+                tabItem.ToolTip = FormatarCaminhoComDataHoraLog(capturedPath, null);
 
                 StackPanel inner = new StackPanel();
                 inner.Orientation = Orientation.Horizontal;
@@ -821,6 +844,8 @@ namespace TOTVSHub
                         _activeLogFilePath = capturedPath;
                         if (_logsBreadcrumbSub != null) _logsBreadcrumbSub.Text = Path.GetFileName(capturedPath);
                         _activeLogLastFileLength = 0;
+                        _activeLogLastWriteTime = DateTime.MinValue;
+                        AtualizarCaminhoEDataLogTelaCompleta(capturedPath, null);
                         RecarregarLogSelecionadoAsync();
                     }
                 },

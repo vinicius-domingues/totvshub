@@ -23,6 +23,7 @@ namespace TOTVSHub
         private bool _overviewAutoScroll = true;
         private string _cachedOverviewLogContent = "";
         private long _overviewLastFileLength = 0;
+        private DateTime _overviewLastFileWriteTime = DateTime.MinValue;
         private string _overviewFilterText = "";
 
         private StackPanel _overviewCardsStack;
@@ -95,10 +96,12 @@ namespace TOTVSHub
             {
                 _selectedOverviewServiceId = "";
                 _selectedOverviewActiveLogFile = "";
+                _overviewLastFileLength = 0;
+                _overviewLastFileWriteTime = DateTime.MinValue;
                 _overviewLastTabsSignature = "";
                 if (_overviewLogTabsHost != null) { _overviewLogTabsHost.Child = null; _overviewLogTabsHost.Visibility = Visibility.Collapsed; }
                 if (_overviewLogTitle != null) _overviewLogTitle.Text = "Nenhum Serviço Ativo";
-                if (_overviewLogPathText != null) _overviewLogPathText.Text = "Inicie um ambiente ou DBAccess para visualizar consumo e logs em tempo real";
+                if (_overviewLogPathText != null) { _overviewLogPathText.Text = "Inicie um ambiente ou DBAccess para visualizar consumo e logs em tempo real"; _overviewLogPathText.ToolTip = null; }
                 if (_overviewLogConsole != null) _overviewLogConsole.Text = "Aguardando serviços ativos em execução...";
 
                 Border emptyCard = new Border();
@@ -416,15 +419,26 @@ namespace TOTVSHub
                 }
 
                 long len = 0;
-                try { len = new FileInfo(activeLog).Length; } catch { }
+                DateTime lastWrite = DateTime.MinValue;
+                try
+                {
+                    FileInfo fi = new FileInfo(activeLog);
+                    len = fi.Length;
+                    lastWrite = fi.LastWriteTime;
+                }
+                catch { }
 
                 bool tabsChanged = !string.Equals(tabsSig, _overviewLastTabsSignature, StringComparison.OrdinalIgnoreCase);
 
-                if (!forceReload && !tabsChanged && string.Equals(activeLog, _selectedOverviewActiveLogFile, StringComparison.OrdinalIgnoreCase) && len == _overviewLastFileLength)
+                if (!forceReload && !tabsChanged &&
+                    string.Equals(activeLog, _selectedOverviewActiveLogFile, StringComparison.OrdinalIgnoreCase) &&
+                    len == _overviewLastFileLength &&
+                    lastWrite == _overviewLastFileWriteTime)
                     return;
 
                 _selectedOverviewActiveLogFile = activeLog;
                 _overviewLastFileLength = len;
+                _overviewLastFileWriteTime = lastWrite;
                 string content = LerUltimasLinhasArquivo(activeLog, 1200);
 
                 Dispatcher.BeginInvoke(new Action(delegate
@@ -447,6 +461,7 @@ namespace TOTVSHub
                                         {
                                             _selectedOverviewActiveLogFile = pickedPath;
                                             _overviewLastFileLength = 0;
+                                            _overviewLastFileWriteTime = DateTime.MinValue;
                                             CarregarLogOverviewAsync(true);
                                         }
                                     },
@@ -469,7 +484,11 @@ namespace TOTVSHub
                     if (_overviewLogTitle != null)
                         _overviewLogTitle.Text = string.Format("{0} — {1}", serviceName, Path.GetFileName(activeLog));
                     if (_overviewLogPathText != null)
-                        _overviewLogPathText.Text = activeLog;
+                    {
+                        string formattedPathDate = FormatarCaminhoComDataHoraLog(activeLog, lastWrite);
+                        _overviewLogPathText.Text = formattedPathDate;
+                        _overviewLogPathText.ToolTip = formattedPathDate;
+                    }
 
                     if (!string.IsNullOrEmpty(_overviewFilterText))
                         FiltrarLinhasLogOverview();

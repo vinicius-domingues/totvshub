@@ -369,6 +369,7 @@ namespace TOTVSHub
 
             StackPanel titles = new StackPanel();
             titles.VerticalAlignment = VerticalAlignment.Center;
+            titles.Margin = new Thickness(0, 0, 12, 0);
 
             _overviewLogTitle = new TextBlock();
             _overviewLogTitle.Text = "Log em Tempo Real";
@@ -736,6 +737,7 @@ namespace TOTVSHub
                 _selectedOverviewHint = item.TypeHint;
                 _selectedOverviewActiveLogFile = "";
                 _overviewLastFileLength = 0;
+                _overviewLastFileWriteTime = DateTime.MinValue;
                 _overviewLastTabsSignature = "";
                 AtualizarBordasSelecaoOverview();
                 CarregarLogOverviewAsync(true);

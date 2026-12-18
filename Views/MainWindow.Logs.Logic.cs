@@ -25,8 +25,10 @@ namespace TOTVSHub
         private int _activeLogPid;
         private bool _activeLogAutoScroll = true;
         private long _activeLogLastFileLength = 0;
+        private DateTime _activeLogLastWriteTime = DateTime.MinValue;
         private TextBox _logsConsoleTextBox;
         private TextBlock _logsBreadcrumbSub;
+        private TextBlock _logsBreadcrumbPathDate;
         private TextBlock _logCardCpuValue;
         private TextBlock _logCardRamValue;
         private TextBlock _logCardStatusValue;
@@ -46,6 +48,53 @@ namespace TOTVSHub
         private Border _logErrorCountBadge;
         private TextBlock _logErrorCountBadgeText;
         private Border _logLargeSizeBadge;
+
+        private static string FormatarCaminhoComDataHoraLog(string filePath, DateTime? lastWriteOverride)
+        {
+            if (string.IsNullOrEmpty(filePath)) return "";
+            try
+            {
+                DateTime dt;
+                if (lastWriteOverride.HasValue && lastWriteOverride.Value > DateTime.MinValue)
+                {
+                    dt = lastWriteOverride.Value;
+                }
+                else if (File.Exists(filePath))
+                {
+                    dt = new FileInfo(filePath).LastWriteTime;
+                }
+                else
+                {
+                    return filePath;
+                }
+                return string.Format("{0}  •  {1:dd/MM/yyyy HH:mm:ss}", filePath, dt);
+            }
+            catch
+            {
+                return filePath;
+            }
+        }
+
+        private void AtualizarCaminhoEDataLogTelaCompleta(string filePath, DateTime? lastWriteOverride)
+        {
+            if (_logsBreadcrumbPathDate == null) return;
+            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
+            {
+                string formatted = FormatarCaminhoComDataHoraLog(filePath, lastWriteOverride);
+                _logsBreadcrumbPathDate.Text = formatted;
+                _logsBreadcrumbPathDate.ToolTip = formatted;
+            }
+            else if (!string.IsNullOrEmpty(_activeLogFolderPath))
+            {
+                _logsBreadcrumbPathDate.Text = _activeLogFolderPath;
+                _logsBreadcrumbPathDate.ToolTip = _activeLogFolderPath;
+            }
+            else
+            {
+                _logsBreadcrumbPathDate.Text = "";
+                _logsBreadcrumbPathDate.ToolTip = null;
+            }
+        }
 
         private void ExportarArquivoLogAtual()
         {
@@ -309,8 +358,10 @@ namespace TOTVSHub
 
             _activeLogFilePath = normFile;
             _activeLogLastFileLength = 0;
+            _activeLogLastWriteTime = DateTime.MinValue;
             if (_logsBreadcrumbSub != null)
                 _logsBreadcrumbSub.Text = Path.GetFileName(normFile);
+            AtualizarCaminhoEDataLogTelaCompleta(normFile, null);
 
             AtualizarAbasArquivosLog();
             RecarregarLogSelecionadoAsync();
@@ -333,8 +384,10 @@ namespace TOTVSHub
             {
                 _activeLogFilePath = updated.FirstOrDefault();
                 _activeLogLastFileLength = 0;
+                _activeLogLastWriteTime = DateTime.MinValue;
                 if (_logsBreadcrumbSub != null)
                     _logsBreadcrumbSub.Text = !string.IsNullOrEmpty(_activeLogFilePath) ? Path.GetFileName(_activeLogFilePath) : "Sem logs disponíveis";
+                AtualizarCaminhoEDataLogTelaCompleta(_activeLogFilePath, null);
             }
 
             AtualizarAbasArquivosLog();
@@ -345,6 +398,7 @@ namespace TOTVSHub
         {
             if (string.IsNullOrEmpty(_activeLogFilePath) || !File.Exists(_activeLogFilePath))
             {
+                AtualizarCaminhoEDataLogTelaCompleta(null, null);
                 if (_logsConsoleTextBox != null)
                 {
                     _logsConsoleTextBox.Text = string.Format("[{0:HH:mm:ss}] Arquivo de log não encontrado em: {1}", DateTime.Now, _activeLogFilePath ?? "<vazio>");
@@ -359,11 +413,13 @@ namespace TOTVSHub
             {
                 string content = "";
                 long fileLength = 0;
+                DateTime fileLastWrite = DateTime.MinValue;
 
                 try
                 {
                     FileInfo fi = new FileInfo(targetFile);
                     fileLength = fi.Length;
+                    fileLastWrite = fi.LastWriteTime;
                     content = LerUltimasLinhasArquivo(targetFile, 1000);
                 }
                 catch (Exception ex)
@@ -377,7 +433,9 @@ namespace TOTVSHub
                         return;
 
                     _activeLogLastFileLength = fileLength;
+                    _activeLogLastWriteTime = fileLastWrite;
                     _cachedFullLogContent = content;
+                    AtualizarCaminhoEDataLogTelaCompleta(targetFile, fileLastWrite);
 
                     if ((_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text)) || !string.IsNullOrEmpty(_logQuickChipFilter))
                     {
@@ -507,9 +565,11 @@ namespace TOTVSHub
                 }
 
                 _activeLogLastFileLength = 0;
+                _activeLogLastWriteTime = DateTime.MinValue;
                 _cachedFullLogContent = "";
                 if (_logsConsoleTextBox != null) _logsConsoleTextBox.Text = "";
                 AtualizarIndicadoresLog(0);
+                AtualizarCaminhoEDataLogTelaCompleta(_activeLogFilePath, null);
 
                 RegistrarUsoFuncionalidade("truncou/arquivou log"); NotificarWindows("Log Limpo", archiveFirst
                     ? string.Format("{0} arquivado e truncado com sucesso.", fileName)
@@ -572,7 +632,28 @@ namespace TOTVSHub
                     byte[] buffer = new byte[bufferSize];
                     int bytesRead = fs.Read(buffer, 0, (int)bufferSize);
 
-                    string text = Encoding.Default.GetString(buffer, 0, bytesRead);
+                    int startOffset = 0;
+                    if (length > bufferSize && bytesRead > 0)
+                    {
+                        int firstNl = Array.IndexOf<byte>(buffer, (byte)'\n', 0, bytesRead);
+                        if (firstNl >= 0 && firstNl + 1 < bytesRead)
+                            startOffset = firstNl + 1;
+                    }
+
+                    int decodeLen = bytesRead - startOffset;
+                    string text;
+                    try
+                    {
+                        UTF8Encoding strictUtf8 = new UTF8Encoding(false, true);
+                        text = strictUtf8.GetString(buffer, startOffset, decodeLen);
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        text = Encoding.Default.GetString(buffer, startOffset, decodeLen);
+                    }
+
+                    if (text.Length > 0 && text[0] == '\uFEFF')
+                        text = text.Substring(1);
                     string[] lines = text.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
 
                     if (lines.Length <= maxLines)
@@ -652,6 +733,7 @@ namespace TOTVSHub
 
             string targetFile = _activeLogFilePath;
             long prevLen = _activeLogLastFileLength;
+            DateTime prevWrite = _activeLogLastWriteTime;
 
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
@@ -659,31 +741,38 @@ namespace TOTVSHub
                 {
                     FileInfo fi = new FileInfo(targetFile);
                     long newLen = fi.Length;
-                    if (newLen != prevLen)
+                    DateTime newWrite = fi.LastWriteTime;
+                    if (newLen != prevLen || newWrite != prevWrite)
                     {
-                        string fresh = LerUltimasLinhasArquivo(targetFile, 1000);
+                        string fresh = (newLen != prevLen) ? LerUltimasLinhasArquivo(targetFile, 1000) : null;
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
                             if (!string.Equals(_activeLogFilePath, targetFile, StringComparison.OrdinalIgnoreCase))
                                 return;
 
                             _activeLogLastFileLength = newLen;
-                            _cachedFullLogContent = fresh;
-                            if ((_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text)) || !string.IsNullOrEmpty(_logQuickChipFilter))
+                            _activeLogLastWriteTime = newWrite;
+                            AtualizarCaminhoEDataLogTelaCompleta(targetFile, newWrite);
+
+                            if (fresh != null)
                             {
-                                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
-                            }
-                            else if (_logsConsoleTextBox != null)
-                            {
-                                _logsConsoleTextBox.Text = fresh;
-                                if (_activeLogAutoScroll)
+                                _cachedFullLogContent = fresh;
+                                if ((_logSearchBox != null && !string.IsNullOrEmpty(_logSearchBox.Text)) || !string.IsNullOrEmpty(_logQuickChipFilter))
                                 {
-                                    _logsConsoleTextBox.ScrollToEnd();
+                                    FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
                                 }
-                            }
-                            if (_logCardSizeValue != null)
-                            {
-                                AtualizarIndicadoresLog(newLen);
+                                else if (_logsConsoleTextBox != null)
+                                {
+                                    _logsConsoleTextBox.Text = fresh;
+                                    if (_activeLogAutoScroll)
+                                    {
+                                        _logsConsoleTextBox.ScrollToEnd();
+                                    }
+                                }
+                                if (_logCardSizeValue != null)
+                                {
+                                    AtualizarIndicadoresLog(newLen);
+                                }
                             }
                         }));
                     }
