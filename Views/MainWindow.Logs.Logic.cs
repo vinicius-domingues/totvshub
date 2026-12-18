@@ -144,6 +144,8 @@ namespace TOTVSHub
             if (string.IsNullOrEmpty(folderPath) || !Directory.Exists(folderPath))
                 return result;
 
+            Dictionary<string, FileInfo> uniqueFiles = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+
             try
             {
                 List<string> dirsToScan = new List<string>();
@@ -154,37 +156,6 @@ namespace TOTVSHub
                 if (Directory.Exists(subLogs))
                     dirsToScan.Add(NormalizePath(subLogs));
 
-                List<string> priorityNames = new List<string>();
-                if (string.Equals(logTypeHint, "dbaccess", StringComparison.OrdinalIgnoreCase))
-                {
-                    priorityNames.Add("dbconsole.log");
-                    priorityNames.Add("dbaccess.log");
-                }
-                else if (string.Equals(logTypeHint, "smartview", StringComparison.OrdinalIgnoreCase))
-                {
-                    priorityNames.Add("smartview.log");
-                    priorityNames.Add("backend.log");
-                    priorityNames.Add("web.log");
-                }
-                else
-                {
-                    priorityNames.Add("console.log");
-                    priorityNames.Add("appserver.log");
-                }
-
-                foreach (string scanDir in dirsToScan)
-                {
-                    foreach (string name in priorityNames)
-                    {
-                        string candidate = Path.Combine(scanDir, name);
-                        if (File.Exists(candidate) && !result.Any(r => string.Equals(r, candidate, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            result.Add(candidate);
-                        }
-                    }
-                }
-
-                List<FileInfo> discovered = new List<FileInfo>();
                 foreach (string scanDir in dirsToScan)
                 {
                     string dirName = Path.GetFileName(scanDir.TrimEnd('\\'));
@@ -195,16 +166,12 @@ namespace TOTVSHub
                     foreach (string f in files)
                     {
                         if (!EhArquivoLogTextoValido(f, isDedicatedLogs)) continue;
-                        if (result.Any(r => string.Equals(r, f, StringComparison.OrdinalIgnoreCase))) continue;
-                        try { discovered.Add(new FileInfo(f)); } catch { }
+                        string normFile = NormalizePath(f);
+                        if (!uniqueFiles.ContainsKey(normFile))
+                        {
+                            try { uniqueFiles[normFile] = new FileInfo(f); } catch { }
+                        }
                     }
-                }
-
-                // Ordena dos mais recentes para os mais antigos (log de hoje sempre na 1a aba!)
-                foreach (FileInfo fi in discovered.OrderByDescending(x => x.LastWriteTimeUtc).ThenByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase))
-                {
-                    if (!result.Any(r => string.Equals(r, fi.FullName, StringComparison.OrdinalIgnoreCase)))
-                        result.Add(fi.FullName);
                 }
             }
             catch { }
@@ -214,14 +181,26 @@ namespace TOTVSHub
                 List<string> extras = ObterLogsCustomizadosPasta(folderPath);
                 foreach (string extraFile in extras)
                 {
-                    if (!string.IsNullOrEmpty(extraFile) && File.Exists(extraFile) &&
-                        !result.Any(r => string.Equals(r, extraFile, StringComparison.OrdinalIgnoreCase)))
+                    if (!string.IsNullOrEmpty(extraFile) && File.Exists(extraFile))
                     {
-                        result.Add(extraFile);
+                        string normExtra = NormalizePath(extraFile);
+                        if (!uniqueFiles.ContainsKey(normExtra))
+                        {
+                            try { uniqueFiles[normExtra] = new FileInfo(extraFile); } catch { }
+                        }
                     }
                 }
             }
             catch { }
+
+            // Garante que o primeiro log da lista (1a aba) seja SEMPRE o mais recente (por data de modificacao)
+            foreach (FileInfo fi in uniqueFiles.Values
+                .OrderByDescending(x => x.LastWriteTimeUtc)
+                .ThenByDescending(x => x.CreationTimeUtc)
+                .ThenByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                result.Add(fi.FullName);
+            }
 
             return result;
         }
