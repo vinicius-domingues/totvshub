@@ -86,6 +86,13 @@ namespace TOTVSHub
         private List<string> _ssmsOnlineDatabases = new List<string>();
 
         private bool _ssmsConnected = false;
+        private bool _ssmsHasSavedConn = false;
+        private bool _ssmsAutoConnecting = false;
+        private string _ssmsLastFeature = "menu";
+        private Border _ssmsToolCardStatusBadge;
+        private TextBlock _ssmsToolCardStatusText;
+        private TextBlock _ssmsToolCardSubText;
+        private TextBlock _ssmsToolCardOpenText;
         private bool _ssmsExecuting = false;
         private bool _ssmsBackupRunning = false;
         private SqlCommand _ssmsActiveCommand = null;
@@ -229,6 +236,18 @@ namespace TOTVSHub
                             _ssmsDatabase = d["database"].ToString().Trim();
                         if (d.ContainsKey("backupFolder") && d["backupFolder"] != null && !string.IsNullOrWhiteSpace(d["backupFolder"].ToString()))
                             _ssmsBackupFolder = d["backupFolder"].ToString().Trim();
+                        if (d.ContainsKey("lastFeature") && d["lastFeature"] != null && !string.IsNullOrWhiteSpace(d["lastFeature"].ToString()))
+                            _ssmsLastFeature = d["lastFeature"].ToString().Trim().ToLowerInvariant();
+                        if (d.ContainsKey("hasSavedConnection") && d["hasSavedConnection"] != null)
+                        {
+                            _ssmsHasSavedConn = Convert.ToBoolean(d["hasSavedConnection"]);
+                        }
+                        else
+                        {
+                            // Retrocompatibilidade: se ja existe ssms_conn.json com servidor e credenciais validas, conecta automatico
+                            _ssmsHasSavedConn = !string.IsNullOrWhiteSpace(_ssmsServer) &&
+                                (!_ssmsUseSqlAuth || (_ssmsRememberPassword && !string.IsNullOrEmpty(_ssmsPassword)));
+                        }
                     }
                 }
             }
@@ -265,6 +284,8 @@ namespace TOTVSHub
                 d["trustCert"] = _ssmsTrustServerCert;
                 d["database"] = _ssmsDatabase ?? "master";
                 d["backupFolder"] = _ssmsBackupFolder ?? DefaultSqlBackupFolder;
+                d["hasSavedConnection"] = _ssmsHasSavedConn;
+                d["lastFeature"] = string.IsNullOrWhiteSpace(_ssmsLastFeature) ? "menu" : _ssmsLastFeature;
                 JavaScriptSerializer js = new JavaScriptSerializer();
                 File.WriteAllText(connPath, js.Serialize(d), Encoding.UTF8);
             }
@@ -471,13 +492,16 @@ namespace TOTVSHub
             statusBadge.CornerRadius = new CornerRadius(8);
             statusBadge.Padding = new Thickness(8, 2, 8, 2);
             statusBadge.VerticalAlignment = VerticalAlignment.Top;
-            statusBadge.Child = new TextBlock
+            TextBlock statusBadgeTxt = new TextBlock
             {
-                Text = _ssmsConnected ? "● Conectado" : "SQL Server",
+                Text = _ssmsConnected ? "● Conectado" : (_ssmsHasSavedConn ? "● Reconexão automática" : "SQL Server"),
                 Foreground = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.AccentLightBlue,
                 FontSize = 10,
                 FontWeight = FontWeights.Bold
             };
+            statusBadge.Child = statusBadgeTxt;
+            _ssmsToolCardStatusBadge = statusBadge;
+            _ssmsToolCardStatusText = statusBadgeTxt;
             DockPanel.SetDock(statusBadge, Dock.Right);
             topRow.Children.Add(statusBadge);
 
@@ -489,14 +513,18 @@ namespace TOTVSHub
                 FontSize = 15.5,
                 FontWeight = FontWeights.Bold
             });
-            titleCol.Children.Add(new TextBlock
+            TextBlock subTxt = new TextBlock
             {
-                Text = _ssmsConnected ? ("Conectado em " + _ssmsServer) : "Queries • Backup (.bak) • Transações",
+                Text = _ssmsConnected
+                    ? ("Conectado em " + _ssmsServer)
+                    : (_ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações"),
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 2, 0, 0)
-            });
+            };
+            _ssmsToolCardSubText = subTxt;
+            titleCol.Children.Add(subTxt);
             topRow.Children.Add(titleCol);
             Grid.SetRow(topRow, 0);
             cardGrid.Children.Add(topRow);
@@ -525,13 +553,16 @@ namespace TOTVSHub
 
             TextBlock openTxt = new TextBlock
             {
-                Text = _ssmsConnected ? "Abrir SSMS →" : "Conectar ao Servidor →",
+                Text = (_ssmsConnected || _ssmsHasSavedConn)
+                    ? ("Abrir " + ObterRotuloUltimaFuncionalidadeSsms() + " →")
+                    : "Conectar ao Servidor →",
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            _ssmsToolCardOpenText = openTxt;
             DockPanel.SetDock(openTxt, Dock.Right);
             footer.Children.Add(openTxt);
 
@@ -551,6 +582,165 @@ namespace TOTVSHub
 
             _pageHost.Content = rootGrid;
             RegistrarAbaEmCache(HubActiveTab.Ferramentas, rootGrid);
+
+            // Se ja possui conexao salva, pre-conecta em segundo plano para ja exibir conectado e abrir instantaneamente
+            if (_ssmsHasSavedConn && !_ssmsConnected && !_ssmsAutoConnecting)
+            {
+                ConectarSsmsAutomaticoAsync(null, null);
+            }
+        }
+
+        private string ObterRotuloUltimaFuncionalidadeSsms()
+        {
+            string f = (_ssmsLastFeature ?? "menu").Trim().ToLowerInvariant();
+            if (f == "queries") return "Queries SQL";
+            if (f == "backup") return "Backup (.bak)";
+            if (f == "transactions") return "Transações";
+            return "SSMS";
+        }
+
+        private void AbrirUltimaFuncionalidadeSsms()
+        {
+            string f = (_ssmsLastFeature ?? "menu").Trim().ToLowerInvariant();
+            if (f == "queries") ShowSsmsQueriesView();
+            else if (f == "backup") ShowSsmsBackupView();
+            else if (f == "transactions") ShowSsmsTransactionsView();
+            else ShowSsmsHubView();
+        }
+
+        private void AtualizarBadgeCardSsmsHome(bool connecting)
+        {
+            if (_ssmsToolCardStatusBadge == null || _ssmsToolCardStatusText == null) return;
+            if (connecting)
+            {
+                _ssmsToolCardStatusBadge.Background = UiTheme.TagBg;
+                _ssmsToolCardStatusBadge.BorderBrush = UiTheme.AccentLightBlue;
+                _ssmsToolCardStatusText.Foreground = UiTheme.AccentLightBlue;
+                _ssmsToolCardStatusText.Text = "Conectando...";
+                if (_ssmsToolCardOpenText != null) _ssmsToolCardOpenText.Text = "Conectando...";
+            }
+            else if (_ssmsConnected)
+            {
+                _ssmsToolCardStatusBadge.Background = UiTheme.BrushFromHex("#064E3B");
+                _ssmsToolCardStatusBadge.BorderBrush = UiTheme.AccentGreen;
+                _ssmsToolCardStatusText.Foreground = UiTheme.AccentGreen;
+                _ssmsToolCardStatusText.Text = "● Conectado";
+                if (_ssmsToolCardSubText != null) _ssmsToolCardSubText.Text = "Conectado em " + _ssmsServer;
+                if (_ssmsToolCardOpenText != null) _ssmsToolCardOpenText.Text = "Abrir " + ObterRotuloUltimaFuncionalidadeSsms() + " →";
+            }
+            else
+            {
+                _ssmsToolCardStatusBadge.Background = UiTheme.TagBg;
+                _ssmsToolCardStatusBadge.BorderBrush = UiTheme.BorderSubtle;
+                _ssmsToolCardStatusText.Foreground = UiTheme.AccentLightBlue;
+                _ssmsToolCardStatusText.Text = _ssmsHasSavedConn ? "● Reconexão automática" : "SQL Server";
+                if (_ssmsToolCardSubText != null)
+                    _ssmsToolCardSubText.Text = _ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações";
+                if (_ssmsToolCardOpenText != null)
+                    _ssmsToolCardOpenText.Text = _ssmsHasSavedConn ? ("Abrir " + ObterRotuloUltimaFuncionalidadeSsms() + " →") : "Conectar ao Servidor →";
+            }
+        }
+
+        private void ConectarSsmsAutomaticoAsync(Action onSuccess, Action<string> onError)
+        {
+            if (_ssmsAutoConnecting) return;
+            if (string.IsNullOrWhiteSpace(_ssmsServer))
+            {
+                if (onError != null) onError("Servidor não configurado.");
+                return;
+            }
+            if (_ssmsUseSqlAuth && string.IsNullOrEmpty(_ssmsPassword))
+            {
+                if (onError != null) onError("Senha não salva.");
+                return;
+            }
+
+            _ssmsAutoConnecting = true;
+            AtualizarBadgeCardSsmsHome(true);
+
+            string srv = _ssmsServer;
+            bool useSql = _ssmsUseSqlAuth;
+            string usr = _ssmsUser;
+            string pwd = _ssmsPassword;
+            string encMode = _ssmsEncryptionMode;
+            bool trust = _ssmsTrustServerCert;
+            string connStr = ConstruirConnectionStringSsms(srv, useSql, usr, pwd, "master", encMode, trust);
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<string> dbs = new List<string>();
+                string ver = "";
+                string defaultBackupDir = null;
+                string err = null;
+
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(connStr))
+                    {
+                        conn.Open();
+                        ver = conn.ServerVersion;
+                        using (SqlCommand cmd = new SqlCommand("SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name", conn))
+                        {
+                            cmd.CommandTimeout = 10;
+                            using (SqlDataReader rdr = cmd.ExecuteReader())
+                            {
+                                while (rdr.Read())
+                                {
+                                    if (!rdr.IsDBNull(0)) dbs.Add(rdr.GetString(0));
+                                }
+                            }
+                        }
+                        try
+                        {
+                            using (SqlCommand cmdB = new SqlCommand("SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS NVARCHAR(500))", conn))
+                            {
+                                cmdB.CommandTimeout = 5;
+                                object bObj = cmdB.ExecuteScalar();
+                                if (bObj != null && bObj != DBNull.Value && !string.IsNullOrWhiteSpace(bObj.ToString()))
+                                    defaultBackupDir = bObj.ToString().Trim();
+                            }
+                        }
+                        catch { }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    err = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _ssmsAutoConnecting = false;
+                    if (!string.IsNullOrEmpty(err))
+                    {
+                        _ssmsConnected = false;
+                        AtualizarBadgeCardSsmsHome(false);
+                        if (onError != null) onError(err);
+                        return;
+                    }
+
+                    _ssmsServerVersion = ver;
+                    _ssmsOnlineDatabases = dbs;
+                    _ssmsConnected = true;
+
+                    if (!string.IsNullOrEmpty(defaultBackupDir) && string.Equals(_ssmsBackupFolder, DefaultSqlBackupFolder, StringComparison.OrdinalIgnoreCase))
+                        _ssmsBackupFolder = defaultBackupDir;
+
+                    if (string.IsNullOrEmpty(_ssmsDatabase) || !dbs.Any(x => string.Equals(x, _ssmsDatabase, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _ssmsDatabase = dbs.FirstOrDefault(x =>
+                            !string.Equals(x, "master", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(x, "tempdb", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(x, "model", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(x, "msdb", StringComparison.OrdinalIgnoreCase))
+                            ?? dbs.FirstOrDefault()
+                            ?? "master";
+                    }
+
+                    AtualizarBadgeCardSsmsHome(false);
+                    if (onSuccess != null) onSuccess();
+                }));
+            });
         }
 
         private void AbrirFluxoSsms(bool forceLoginDialog)
@@ -558,14 +748,30 @@ namespace TOTVSHub
             CarregarSsmsPreferenciasEHistorico();
             if (_ssmsConnected && !forceLoginDialog)
             {
-                ShowSsmsHubView();
+                AbrirUltimaFuncionalidadeSsms();
+                return;
+            }
+
+            if (!forceLoginDialog && _ssmsHasSavedConn && (!_ssmsUseSqlAuth || !string.IsNullOrEmpty(_ssmsPassword)))
+            {
+                ConectarSsmsAutomaticoAsync(
+                    delegate
+                    {
+                        AbrirUltimaFuncionalidadeSsms();
+                    },
+                    delegate
+                    {
+                        // Se falhar a reconexao automatica (ex: SQL parado ou senha alterada), abre o modal de conexao
+                        if (AbrirModalConectarSqlServer())
+                            AbrirUltimaFuncionalidadeSsms();
+                    });
                 return;
             }
 
             bool ok = AbrirModalConectarSqlServer();
             if (ok)
             {
-                ShowSsmsHubView();
+                AbrirUltimaFuncionalidadeSsms();
             }
         }
 
@@ -904,6 +1110,7 @@ namespace TOTVSHub
                         _ssmsServerVersion = ver;
                         _ssmsOnlineDatabases = dbs;
                         _ssmsConnected = true;
+                        _ssmsHasSavedConn = (!useSql || remember);
 
                         if (!string.IsNullOrEmpty(defaultBackupDir) && string.Equals(_ssmsBackupFolder, DefaultSqlBackupFolder, StringComparison.OrdinalIgnoreCase))
                             _ssmsBackupFolder = defaultBackupDir;
@@ -1018,7 +1225,7 @@ namespace TOTVSHub
                 left.Children.Add(b);
             };
 
-            addNavPill("Início", SsmsViewMode.SsmsMenu, delegate { ShowSsmsHubView(); });
+            addNavPill("Início", SsmsViewMode.SsmsMenu, delegate { _ssmsLastFeature = "menu"; SalvarSsmsConexaoPref(); ShowSsmsHubView(); });
             addNavPill("Queries SQL", SsmsViewMode.SsmsQueries, delegate { ShowSsmsQueriesView(); });
             addNavPill("Backup (.bak)", SsmsViewMode.SsmsBackup, delegate { ShowSsmsBackupView(); });
             addNavPill("Transações", SsmsViewMode.SsmsTransactions, delegate { ShowSsmsTransactionsView(); });
@@ -1289,6 +1496,11 @@ namespace TOTVSHub
             _isInDashboardView = false;
             _currentTab = HubActiveTab.Ferramentas;
             _ssmsViewMode = SsmsViewMode.SsmsBackup;
+            if (!string.Equals(_ssmsLastFeature, "backup", StringComparison.OrdinalIgnoreCase))
+            {
+                _ssmsLastFeature = "backup";
+                SalvarSsmsConexaoPref();
+            }
 
             Grid rootGrid = new Grid();
             rootGrid.Background = UiTheme.BgWindow;
@@ -2019,6 +2231,11 @@ namespace TOTVSHub
             _isInDashboardView = false;
             _currentTab = HubActiveTab.Ferramentas;
             _ssmsViewMode = SsmsViewMode.SsmsTransactions;
+            if (!string.Equals(_ssmsLastFeature, "transactions", StringComparison.OrdinalIgnoreCase))
+            {
+                _ssmsLastFeature = "transactions";
+                SalvarSsmsConexaoPref();
+            }
 
             Grid rootGrid = new Grid();
             rootGrid.Background = UiTheme.BgWindow;
@@ -2491,6 +2708,11 @@ namespace TOTVSHub
             _isInDashboardView = false;
             _currentTab = HubActiveTab.Ferramentas;
             _ssmsViewMode = SsmsViewMode.SsmsQueries;
+            if (!string.Equals(_ssmsLastFeature, "queries", StringComparison.OrdinalIgnoreCase))
+            {
+                _ssmsLastFeature = "queries";
+                SalvarSsmsConexaoPref();
+            }
 
             Grid rootGrid = new Grid();
             rootGrid.Background = UiTheme.BgWindow;

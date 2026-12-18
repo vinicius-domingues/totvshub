@@ -58,7 +58,7 @@ if "!ISCC!"=="" (
     exit /b 1
 )
 
-set "SETUP_VER=3.10.2"
+set "SETUP_VER=3.11.0"
 for /f "tokens=2 delims=""" %%v in ('findstr /i /c:"#define MyAppVersion" "%~dp0installer.iss"') do set "SETUP_VER=%%v"
 set "SETUP_NAME=TOTVSHub_Setup_v!SETUP_VER!.exe"
 
