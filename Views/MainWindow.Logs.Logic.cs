@@ -87,6 +87,57 @@ namespace TOTVSHub
             }
         }
 
+        private static bool EhArquivoLogTextoValido(string filePath, bool insideDedicatedLogsFolder)
+        {
+            if (string.IsNullOrEmpty(filePath)) return false;
+            string fileName = Path.GetFileName(filePath);
+            if (string.IsNullOrEmpty(fileName)) return false;
+
+            // Ignora marcadores internos do TOTVSHub
+            if (string.Equals(fileName, "binario_atualizado_por_totvshub.txt", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string ext = Path.GetExtension(fileName).ToLowerInvariant();
+            if (ext == ".log" || ext == ".out")
+                return true;
+
+            if (ext == ".txt")
+                return true;
+
+            // Arquivos sem extensao: aceita se estiver dentro de pasta de logs ou se parecer arquivo texto (sem bytes nulos)
+            if (string.IsNullOrEmpty(ext))
+            {
+                if (!insideDedicatedLogsFolder)
+                {
+                    string lower = fileName.ToLowerInvariant();
+                    if (!lower.Contains("log") && !lower.Contains("console") &&
+                        !lower.Contains("treports") && !lower.Contains("smartview") &&
+                        !lower.Contains("error") && !lower.Contains("agent"))
+                        return false;
+                }
+
+                try
+                {
+                    using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    {
+                        byte[] buf = new byte[512];
+                        int read = fs.Read(buf, 0, buf.Length);
+                        for (int i = 0; i < read; i++)
+                        {
+                            if (buf[i] == 0) return false;
+                        }
+                    }
+                    return true;
+                }
+                catch
+                {
+                    return insideDedicatedLogsFolder;
+                }
+            }
+
+            return false;
+        }
+
         private List<string> DescobrirArquivosDeLog(string folderPath, string logTypeHint)
         {
             List<string> result = new List<string>();
@@ -95,6 +146,14 @@ namespace TOTVSHub
 
             try
             {
+                List<string> dirsToScan = new List<string>();
+                string normMain = NormalizePath(folderPath);
+                dirsToScan.Add(normMain);
+
+                string subLogs = Path.Combine(normMain, "logs");
+                if (Directory.Exists(subLogs))
+                    dirsToScan.Add(NormalizePath(subLogs));
+
                 List<string> priorityNames = new List<string>();
                 if (string.Equals(logTypeHint, "dbaccess", StringComparison.OrdinalIgnoreCase))
                 {
@@ -113,22 +172,39 @@ namespace TOTVSHub
                     priorityNames.Add("appserver.log");
                 }
 
-                foreach (string name in priorityNames)
+                foreach (string scanDir in dirsToScan)
                 {
-                    string candidate = Path.Combine(folderPath, name);
-                    if (File.Exists(candidate))
+                    foreach (string name in priorityNames)
                     {
-                        result.Add(candidate);
+                        string candidate = Path.Combine(scanDir, name);
+                        if (File.Exists(candidate) && !result.Any(r => string.Equals(r, candidate, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            result.Add(candidate);
+                        }
                     }
                 }
 
-                string[] files = Directory.GetFiles(folderPath, "*.log", SearchOption.TopDirectoryOnly);
-                foreach (string f in files)
+                List<FileInfo> discovered = new List<FileInfo>();
+                foreach (string scanDir in dirsToScan)
                 {
-                    if (!result.Any(r => string.Equals(r, f, StringComparison.OrdinalIgnoreCase)))
+                    string dirName = Path.GetFileName(scanDir.TrimEnd('\\'));
+                    bool isDedicatedLogs = string.Equals(dirName, "logs", StringComparison.OrdinalIgnoreCase) ||
+                                           string.Equals(logTypeHint, "smartview", StringComparison.OrdinalIgnoreCase);
+
+                    string[] files = Directory.GetFiles(scanDir, "*", SearchOption.TopDirectoryOnly);
+                    foreach (string f in files)
                     {
-                        result.Add(f);
+                        if (!EhArquivoLogTextoValido(f, isDedicatedLogs)) continue;
+                        if (result.Any(r => string.Equals(r, f, StringComparison.OrdinalIgnoreCase))) continue;
+                        try { discovered.Add(new FileInfo(f)); } catch { }
                     }
+                }
+
+                // Ordena dos mais recentes para os mais antigos (log de hoje sempre na 1a aba!)
+                foreach (FileInfo fi in discovered.OrderByDescending(x => x.LastWriteTimeUtc).ThenByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!result.Any(r => string.Equals(r, fi.FullName, StringComparison.OrdinalIgnoreCase)))
+                        result.Add(fi.FullName);
                 }
             }
             catch { }

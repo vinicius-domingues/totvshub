@@ -28,6 +28,8 @@ namespace TOTVSHub
         private StackPanel _overviewCardsStack;
         private TextBlock _overviewLogTitle;
         private TextBlock _overviewLogPathText;
+        private Border _overviewLogTabsHost;
+        private string _overviewLastTabsSignature = "";
         private TextBox _overviewLogConsole;
         private TextBox _overviewSearchBox;
         private Button _overviewAutoScrollBtn;
@@ -93,6 +95,8 @@ namespace TOTVSHub
             {
                 _selectedOverviewServiceId = "";
                 _selectedOverviewActiveLogFile = "";
+                _overviewLastTabsSignature = "";
+                if (_overviewLogTabsHost != null) { _overviewLogTabsHost.Child = null; _overviewLogTabsHost.Visibility = Visibility.Collapsed; }
                 if (_overviewLogTitle != null) _overviewLogTitle.Text = "Nenhum Serviço Ativo";
                 if (_overviewLogPathText != null) _overviewLogPathText.Text = "Inicie um ambiente ou DBAccess para visualizar consumo e logs em tempo real";
                 if (_overviewLogConsole != null) _overviewLogConsole.Text = "Aguardando serviços ativos em execução...";
@@ -355,26 +359,58 @@ namespace TOTVSHub
 
         private void CarregarLogOverviewAsync(bool forceReload)
         {
-            if (string.IsNullOrEmpty(_selectedOverviewServiceId) || string.IsNullOrEmpty(_selectedOverviewLogPath))
+            if (string.IsNullOrEmpty(_selectedOverviewServiceId))
                 return;
 
             string targetFolder = _selectedOverviewLogPath;
             string typeHint = _selectedOverviewHint;
             string serviceName = _selectedOverviewServiceName;
 
+            if (string.Equals(typeHint, "smartview", StringComparison.OrdinalIgnoreCase))
+            {
+                string resolvedSvDir = ObterDiretorioLogsSmartView();
+                if (!string.IsNullOrEmpty(resolvedSvDir) && Directory.Exists(resolvedSvDir))
+                {
+                    targetFolder = resolvedSvDir;
+                    _selectedOverviewLogPath = resolvedSvDir;
+                }
+            }
+
+            if (string.IsNullOrEmpty(targetFolder))
+                return;
+
+            string currentSelectedFile = _selectedOverviewActiveLogFile;
+
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 List<string> logs = DescobrirArquivosDeLog(targetFolder, typeHint);
-                string activeLog = logs.FirstOrDefault();
+                string activeLog = null;
+                if (!string.IsNullOrEmpty(currentSelectedFile) &&
+                    logs.Any(l => string.Equals(l, currentSelectedFile, StringComparison.OrdinalIgnoreCase)) &&
+                    File.Exists(currentSelectedFile))
+                {
+                    activeLog = currentSelectedFile;
+                }
+                else
+                {
+                    activeLog = logs.FirstOrDefault();
+                }
+
+                string tabsSig = string.Join("|", logs.ToArray());
 
                 if (string.IsNullOrEmpty(activeLog) || !File.Exists(activeLog))
                 {
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
+                        if (_overviewLogTabsHost != null)
+                        {
+                            _overviewLogTabsHost.Child = null;
+                            _overviewLogTabsHost.Visibility = Visibility.Collapsed;
+                        }
                         if (_overviewLogTitle != null) _overviewLogTitle.Text = serviceName + " — Nenhum log encontrado";
                         if (_overviewLogPathText != null) _overviewLogPathText.Text = targetFolder;
                         if (_overviewLogConsole != null && forceReload)
-                            _overviewLogConsole.Text = "Nenhum arquivo de log (.log) encontrado na pasta do serviço.";
+                            _overviewLogConsole.Text = "Nenhum arquivo de log (.log, .txt ou texto) encontrado na pasta do serviço.";
                     }));
                     return;
                 }
@@ -382,7 +418,9 @@ namespace TOTVSHub
                 long len = 0;
                 try { len = new FileInfo(activeLog).Length; } catch { }
 
-                if (!forceReload && string.Equals(activeLog, _selectedOverviewActiveLogFile, StringComparison.OrdinalIgnoreCase) && len == _overviewLastFileLength)
+                bool tabsChanged = !string.Equals(tabsSig, _overviewLastTabsSignature, StringComparison.OrdinalIgnoreCase);
+
+                if (!forceReload && !tabsChanged && string.Equals(activeLog, _selectedOverviewActiveLogFile, StringComparison.OrdinalIgnoreCase) && len == _overviewLastFileLength)
                     return;
 
                 _selectedOverviewActiveLogFile = activeLog;
@@ -391,6 +429,42 @@ namespace TOTVSHub
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
+                    if (_overviewLogTabsHost != null)
+                    {
+                        if (logs.Count > 1)
+                        {
+                            if (tabsChanged || _overviewLogTabsHost.Child == null)
+                            {
+                                _overviewLastTabsSignature = tabsSig;
+                                SolidColorBrush cardBrush = UiTheme.BgCard as SolidColorBrush;
+                                Color fadeCol = cardBrush != null ? cardBrush.Color : Color.FromRgb(17, 24, 39);
+                                _overviewLogTabsHost.Child = CriarBarraAbasLogsEstiloNotepad(
+                                    logs,
+                                    delegate { return _selectedOverviewActiveLogFile; },
+                                    delegate(string pickedPath)
+                                    {
+                                        if (!string.Equals(_selectedOverviewActiveLogFile, pickedPath, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            _selectedOverviewActiveLogFile = pickedPath;
+                                            _overviewLastFileLength = 0;
+                                            CarregarLogOverviewAsync(true);
+                                        }
+                                    },
+                                    false,
+                                    UiTheme.BrushFromHex("#0B0F19"),
+                                    fadeCol,
+                                    "");
+                            }
+                            _overviewLogTabsHost.Visibility = Visibility.Visible;
+                        }
+                        else
+                        {
+                            _overviewLastTabsSignature = tabsSig;
+                            _overviewLogTabsHost.Child = null;
+                            _overviewLogTabsHost.Visibility = Visibility.Collapsed;
+                        }
+                    }
+
                     _cachedOverviewLogContent = content;
                     if (_overviewLogTitle != null)
                         _overviewLogTitle.Text = string.Format("{0} — {1}", serviceName, Path.GetFileName(activeLog));

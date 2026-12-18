@@ -120,37 +120,83 @@ namespace TOTVSHub
 
         private string ObterDiretorioLogsSmartView()
         {
-            string root = _smartViewDetectedFolder;
-            if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+            List<string> rootsToCheck = new List<string>();
+            if (!string.IsNullOrEmpty(_smartViewDetectedFolder) && Directory.Exists(_smartViewDetectedFolder))
             {
-                if (Directory.Exists(@"C:\TOTVS\smart-view"))
-                    root = @"C:\TOTVS\smart-view";
+                string norm = NormalizePath(_smartViewDetectedFolder);
+                rootsToCheck.Add(norm);
+                try
+                {
+                    DirectoryInfo di = new DirectoryInfo(norm);
+                    if (di.Parent != null && di.Parent.Exists)
+                    {
+                        rootsToCheck.Add(di.Parent.FullName);
+                        if (di.Parent.Parent != null && di.Parent.Parent.Exists)
+                            rootsToCheck.Add(di.Parent.Parent.FullName);
+                    }
+                }
+                catch { }
             }
 
-            if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
+            string[] defaultRoots = new string[]
             {
-                string directLogs = Path.Combine(root, "logs");
-                if (Directory.Exists(directLogs)) return directLogs;
+                @"C:\TOTVS\smart-view",
+                @"C:\TOTVS\SmartView",
+                @"C:\TOTVS\smartview",
+                @"D:\TOTVS\smart-view",
+                @"D:\TOTVS\SmartView"
+            };
+            foreach (string dr in defaultRoots)
+            {
+                if (Directory.Exists(dr))
+                    rootsToCheck.Add(dr);
+            }
 
-                string deploysDir = Path.Combine(root, "deployments");
-                if (Directory.Exists(deploysDir))
+            // 1. Prioriza qualquer pasta "logs" existente que contenha arquivos (ou a primeira pasta "logs" existente)
+            string firstExistingLogsDir = null;
+            foreach (string r in rootsToCheck)
+            {
+                if (string.IsNullOrEmpty(r) || !Directory.Exists(r)) continue;
+                try
                 {
-                    try
+                    string folderName = Path.GetFileName(r.TrimEnd('\\'));
+                    if (string.Equals(folderName, "logs", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (Directory.GetFiles(r).Length > 0) return r;
+                        if (firstExistingLogsDir == null) firstExistingLogsDir = r;
+                    }
+
+                    string directLogs = Path.Combine(r, "logs");
+                    if (Directory.Exists(directLogs))
+                    {
+                        if (Directory.GetFiles(directLogs).Length > 0) return directLogs;
+                        if (firstExistingLogsDir == null) firstExistingLogsDir = directLogs;
+                    }
+
+                    string deploysDir = Path.Combine(r, "deployments");
+                    if (Directory.Exists(deploysDir))
                     {
                         foreach (string sub in Directory.GetDirectories(deploysDir))
                         {
                             string logSub = Path.Combine(sub, "logs");
-                            if (Directory.Exists(logSub)) return logSub;
-                            if (Directory.GetFiles(sub, "*.log").Length > 0) return sub;
+                            if (Directory.Exists(logSub))
+                            {
+                                if (Directory.GetFiles(logSub).Length > 0) return logSub;
+                                if (firstExistingLogsDir == null) firstExistingLogsDir = logSub;
+                            }
                         }
                     }
-                    catch { }
                 }
-
-                return root;
+                catch { }
             }
 
-            return _smartViewDetectedFolder;
+            if (!string.IsNullOrEmpty(firstExistingLogsDir))
+                return firstExistingLogsDir;
+
+            if (!string.IsNullOrEmpty(_smartViewDetectedFolder) && Directory.Exists(_smartViewDetectedFolder))
+                return _smartViewDetectedFolder;
+
+            return rootsToCheck.Count > 0 ? rootsToCheck[0] : _smartViewDetectedFolder;
         }
 
         private int ResolverPidSmartViewFallbackWmi()

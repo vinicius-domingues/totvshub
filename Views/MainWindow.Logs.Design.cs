@@ -588,117 +588,246 @@ namespace TOTVSHub
             PreencherAbasArquivosLog(_logTabsHost, logFiles);
         }
 
-        private void PreencherAbasArquivosLog(Border host, List<string> logFiles)
+        private UIElement CriarBarraAbasLogsEstiloNotepad(
+            List<string> logFiles,
+            Func<string> getActivePath,
+            Action<string> onSelectPath,
+            bool allowRemoveCustom,
+            Brush activeBgBrush,
+            Color fadeBaseColor,
+            string emptyMessage)
         {
+            if (logFiles == null || logFiles.Count == 0)
+            {
+                return new TextBlock
+                {
+                    Text = emptyMessage ?? "Nenhum arquivo de log encontrado.",
+                    Foreground = UiTheme.TextMuted,
+                    FontSize = 11.5,
+                    Margin = new Thickness(2, 6, 2, 6)
+                };
+            }
+
+            Grid stripGrid = new Grid();
+            stripGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Seta esquerda
+            stripGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Abas + fades
+            stripGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Seta direita
+
             ScrollViewer tabScroll = new ScrollViewer();
-            tabScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            tabScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
             tabScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            tabScroll.CanContentScroll = false;
 
             StackPanel tabsContainer = new StackPanel();
             tabsContainer.Orientation = Orientation.Horizontal;
 
-            if (logFiles == null || logFiles.Count == 0)
-            {
-                TextBlock emptyTxt = new TextBlock();
-                emptyTxt.Text = "Nenhum arquivo .log encontrado na pasta: " + _activeLogFolderPath;
-                emptyTxt.Foreground = UiTheme.TextMuted;
-                emptyTxt.FontSize = 12;
-                emptyTxt.Margin = new Thickness(0, 6, 0, 8);
-                tabsContainer.Children.Add(emptyTxt);
-            }
-            else
-            {
-                List<Action> updateTabVisuals = new List<Action>();
+            List<Action> updateTabVisuals = new List<Action>();
 
-                foreach (string filePath in logFiles)
+            foreach (string filePath in logFiles)
+            {
+                string capturedPath = filePath;
+                string fileName = Path.GetFileName(capturedPath);
+                bool isCustom = allowRemoveCustom && EhLogCustomizado(_activeLogFolderPath, capturedPath);
+
+                Border tabItem = new Border();
+                tabItem.Height = 30;
+                tabItem.Padding = new Thickness(10, 0, isCustom ? 6 : 12, 0);
+                tabItem.Margin = new Thickness(0, 0, 5, 0);
+                tabItem.CornerRadius = new CornerRadius(6, 6, 0, 0);
+                tabItem.Cursor = Cursors.Hand;
+                tabItem.BorderThickness = new Thickness(1, 1, 1, 0);
+                tabItem.ToolTip = capturedPath;
+
+                StackPanel inner = new StackPanel();
+                inner.Orientation = Orientation.Horizontal;
+                inner.VerticalAlignment = VerticalAlignment.Center;
+
+                TextBlock icon = new TextBlock();
+                icon.Text = "📄 ";
+                icon.FontSize = 10.5;
+                icon.VerticalAlignment = VerticalAlignment.Center;
+                inner.Children.Add(icon);
+
+                TextBlock label = new TextBlock();
+                label.Text = fileName;
+                label.FontSize = 11.5;
+                label.VerticalAlignment = VerticalAlignment.Center;
+                inner.Children.Add(label);
+
+                if (isCustom)
                 {
-                    string capturedPath = filePath;
-                    string fileName = Path.GetFileName(capturedPath);
-                    bool isCustom = EhLogCustomizado(_activeLogFolderPath, capturedPath);
-
-                    Border tabItem = new Border();
-                    tabItem.Height = 32;
-                    tabItem.Padding = new Thickness(12, 0, isCustom ? 8 : 14, 0);
-                    tabItem.Margin = new Thickness(0, 0, 6, 0);
-                    tabItem.CornerRadius = new CornerRadius(6, 6, 0, 0);
-                    tabItem.Cursor = Cursors.Hand;
-                    tabItem.BorderThickness = new Thickness(1, 1, 1, 0);
-                    tabItem.ToolTip = capturedPath;
-
-                    StackPanel inner = new StackPanel();
-                    inner.Orientation = Orientation.Horizontal;
-                    inner.VerticalAlignment = VerticalAlignment.Center;
-
-                    TextBlock icon = new TextBlock();
-                    icon.Text = "📄 ";
-                    icon.FontSize = 11;
-                    icon.VerticalAlignment = VerticalAlignment.Center;
-                    inner.Children.Add(icon);
-
-                    TextBlock label = new TextBlock();
-                    label.Text = fileName;
-                    label.FontSize = 12;
-                    label.VerticalAlignment = VerticalAlignment.Center;
-                    inner.Children.Add(label);
-
-                    if (isCustom)
-                    {
-                        Button btnRemove = UiTheme.CreateFramelessIconButton(
-                            new TextBlock
-                            {
-                                Text = "✕",
-                                FontSize = 10,
-                                FontWeight = FontWeights.Bold,
-                                Foreground = UiTheme.TextMuted,
-                                VerticalAlignment = VerticalAlignment.Center
-                            },
-                            "Remover monitoramento deste arquivo de log");
-                        btnRemove.Padding = new Thickness(4, 2, 2, 2);
-                        btnRemove.Margin = new Thickness(6, 0, 0, 0);
-                        btnRemove.Click += delegate(object s, RoutedEventArgs e)
+                    Button btnRemove = UiTheme.CreateFramelessIconButton(
+                        new TextBlock
                         {
-                            e.Handled = true;
-                            RemoverArquivoLogMonitorado(capturedPath);
-                        };
-                        inner.Children.Add(btnRemove);
-                    }
-
-                    tabItem.Child = inner;
-
-                    Action refreshTabState = delegate
+                            Text = "✕",
+                            FontSize = 10,
+                            FontWeight = FontWeights.Bold,
+                            Foreground = UiTheme.TextMuted,
+                            VerticalAlignment = VerticalAlignment.Center
+                        },
+                        "Remover monitoramento deste arquivo de log");
+                    btnRemove.Padding = new Thickness(4, 2, 2, 2);
+                    btnRemove.Margin = new Thickness(5, 0, 0, 0);
+                    btnRemove.Click += delegate(object s, RoutedEventArgs e)
                     {
-                        bool isSelected = string.Equals(_activeLogFilePath, capturedPath, StringComparison.OrdinalIgnoreCase);
-                        tabItem.Background = isSelected ? UiTheme.BrushFromHex("#060A10") : Brushes.Transparent;
-                        tabItem.BorderBrush = isSelected ? UiTheme.BorderSubtle : Brushes.Transparent;
-                        label.FontWeight = isSelected ? FontWeights.Bold : FontWeights.Normal;
-                        label.Foreground = isSelected ? UiTheme.AccentLightBlue : UiTheme.TextSecondary;
+                        e.Handled = true;
+                        RemoverArquivoLogMonitorado(capturedPath);
                     };
-
-                    refreshTabState();
-                    updateTabVisuals.Add(refreshTabState);
-
-                    tabItem.MouseLeftButtonUp += delegate
-                    {
-                        try
-                        {
-                            if (!string.Equals(_activeLogFilePath, capturedPath, StringComparison.OrdinalIgnoreCase))
-                            {
-                                _activeLogFilePath = capturedPath;
-                                if (_logsBreadcrumbSub != null) _logsBreadcrumbSub.Text = fileName;
-                                _activeLogLastFileLength = 0;
-                                foreach (Action act in updateTabVisuals) act();
-                                RecarregarLogSelecionadoAsync();
-                            }
-                        }
-                        catch { }
-                    };
-
-                    tabsContainer.Children.Add(tabItem);
+                    inner.Children.Add(btnRemove);
                 }
+
+                tabItem.Child = inner;
+
+                Action refreshTabState = delegate
+                {
+                    string cur = getActivePath != null ? getActivePath() : null;
+                    bool isSelected = string.Equals(cur, capturedPath, StringComparison.OrdinalIgnoreCase);
+                    tabItem.Background = isSelected ? activeBgBrush : Brushes.Transparent;
+                    tabItem.BorderBrush = isSelected ? UiTheme.BorderSubtle : Brushes.Transparent;
+                    label.FontWeight = isSelected ? FontWeights.Bold : FontWeights.Normal;
+                    label.Foreground = isSelected ? UiTheme.AccentLightBlue : UiTheme.TextSecondary;
+                };
+
+                refreshTabState();
+                updateTabVisuals.Add(refreshTabState);
+
+                tabItem.MouseLeftButtonUp += delegate
+                {
+                    try
+                    {
+                        if (onSelectPath != null) onSelectPath(capturedPath);
+                        foreach (Action act in updateTabVisuals) act();
+                    }
+                    catch { }
+                };
+
+                tabsContainer.Children.Add(tabItem);
             }
 
             tabScroll.Content = tabsContainer;
-            host.Child = tabScroll;
+
+            // Roda do mouse rola horizontalmente sobre a barra de abas
+            tabScroll.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
+            {
+                if (tabScroll.ScrollableWidth > 1)
+                {
+                    double next = tabScroll.HorizontalOffset - (e.Delta > 0 ? 120 : -120);
+                    tabScroll.ScrollToHorizontalOffset(Math.Max(0, Math.Min(tabScroll.ScrollableWidth, next)));
+                    e.Handled = true;
+                }
+            };
+
+            // Camada de abas + gradientes de esmaecimento (esquerda e direita)
+            Grid tabsLayer = new Grid { ClipToBounds = true };
+            tabsLayer.Children.Add(tabScroll);
+
+            Color fadeOpaque = Color.FromArgb(255, fadeBaseColor.R, fadeBaseColor.G, fadeBaseColor.B);
+            Color fadeClear = Color.FromArgb(0, fadeBaseColor.R, fadeBaseColor.G, fadeBaseColor.B);
+
+            Rectangle leftFade = new Rectangle
+            {
+                Width = 30,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+                Fill = new LinearGradientBrush(fadeOpaque, fadeClear, new Point(0, 0.5), new Point(1, 0.5))
+            };
+            tabsLayer.Children.Add(leftFade);
+
+            Rectangle rightFade = new Rectangle
+            {
+                Width = 34,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+                Fill = new LinearGradientBrush(fadeClear, fadeOpaque, new Point(0, 0.5), new Point(1, 0.5))
+            };
+            tabsLayer.Children.Add(rightFade);
+
+            // Botoes de seta estilo Notepad++ (esquerda e direita)
+            Button btnLeft = UiTheme.CreateActionButton("◀", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnLeft.Width = 24;
+            btnLeft.Height = 26;
+            btnLeft.Padding = new Thickness(0);
+            btnLeft.FontSize = 9.5;
+            btnLeft.Margin = new Thickness(0, 0, 4, 2);
+            btnLeft.VerticalAlignment = VerticalAlignment.Center;
+            btnLeft.ToolTip = "Mover abas para a esquerda";
+            btnLeft.Visibility = Visibility.Collapsed;
+            btnLeft.Click += delegate
+            {
+                double next = Math.Max(0, tabScroll.HorizontalOffset - 180);
+                tabScroll.ScrollToHorizontalOffset(next);
+            };
+
+            Button btnRight = UiTheme.CreateActionButton("▶", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnRight.Width = 24;
+            btnRight.Height = 26;
+            btnRight.Padding = new Thickness(0);
+            btnRight.FontSize = 9.5;
+            btnRight.Margin = new Thickness(4, 0, 0, 2);
+            btnRight.VerticalAlignment = VerticalAlignment.Center;
+            btnRight.ToolTip = "Mover abas para a direita";
+            btnRight.Visibility = Visibility.Collapsed;
+            btnRight.Click += delegate
+            {
+                double next = Math.Min(tabScroll.ScrollableWidth, tabScroll.HorizontalOffset + 180);
+                tabScroll.ScrollToHorizontalOffset(next);
+            };
+
+            Action updateScrollArrowsAndFade = delegate
+            {
+                bool hasOverflow = tabScroll.ScrollableWidth > 1.0;
+                bool canLeft = tabScroll.HorizontalOffset > 1.0;
+                bool canRight = tabScroll.HorizontalOffset < (tabScroll.ScrollableWidth - 1.0);
+
+                btnLeft.Visibility = hasOverflow ? Visibility.Visible : Visibility.Collapsed;
+                btnRight.Visibility = hasOverflow ? Visibility.Visible : Visibility.Collapsed;
+                btnLeft.IsEnabled = canLeft;
+                btnRight.IsEnabled = canRight;
+                btnLeft.Opacity = canLeft ? 1.0 : 0.35;
+                btnRight.Opacity = canRight ? 1.0 : 0.35;
+
+                leftFade.Visibility = canLeft ? Visibility.Visible : Visibility.Collapsed;
+                rightFade.Visibility = canRight ? Visibility.Visible : Visibility.Collapsed;
+            };
+
+            tabScroll.ScrollChanged += delegate { updateScrollArrowsAndFade(); };
+            tabScroll.SizeChanged += delegate { updateScrollArrowsAndFade(); };
+            tabScroll.Loaded += delegate { updateScrollArrowsAndFade(); };
+
+            Grid.SetColumn(btnLeft, 0);
+            Grid.SetColumn(tabsLayer, 1);
+            Grid.SetColumn(btnRight, 2);
+            stripGrid.Children.Add(btnLeft);
+            stripGrid.Children.Add(tabsLayer);
+            stripGrid.Children.Add(btnRight);
+
+            return stripGrid;
+        }
+
+        private void PreencherAbasArquivosLog(Border host, List<string> logFiles)
+        {
+            SolidColorBrush hdrBrush = UiTheme.BgHeader as SolidColorBrush;
+            Color fadeColor = hdrBrush != null ? hdrBrush.Color : Color.FromRgb(15, 23, 42);
+
+            host.Child = CriarBarraAbasLogsEstiloNotepad(
+                logFiles,
+                delegate { return _activeLogFilePath; },
+                delegate(string capturedPath)
+                {
+                    if (!string.Equals(_activeLogFilePath, capturedPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _activeLogFilePath = capturedPath;
+                        if (_logsBreadcrumbSub != null) _logsBreadcrumbSub.Text = Path.GetFileName(capturedPath);
+                        _activeLogLastFileLength = 0;
+                        RecarregarLogSelecionadoAsync();
+                    }
+                },
+                true,
+                UiTheme.BrushFromHex("#060A10"),
+                fadeColor,
+                "Nenhum arquivo de log encontrado na pasta: " + _activeLogFolderPath);
         }
     }
 }

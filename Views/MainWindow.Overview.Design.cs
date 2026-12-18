@@ -359,9 +359,10 @@ namespace TOTVSHub
             panel.Padding = new Thickness(14);
 
             Grid g = new Grid();
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Header
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Search
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Notepad++ Log Tabs
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 3: Console
 
             DockPanel topDock = new DockPanel();
             topDock.Margin = new Thickness(0, 0, 0, 8);
@@ -461,7 +462,7 @@ namespace TOTVSHub
             searchBorder.CornerRadius = new CornerRadius(6);
             searchBorder.Padding = new Thickness(10, 4, 10, 4);
             searchBorder.Height = 30;
-            searchBorder.Margin = new Thickness(0, 0, 0, 10);
+            searchBorder.Margin = new Thickness(0, 0, 0, 8);
 
             DockPanel searchDock = new DockPanel();
             UIElement searchIcon = UiTheme.CreateSearchIcon();
@@ -499,6 +500,12 @@ namespace TOTVSHub
             Grid.SetRow(searchBorder, 1);
             g.Children.Add(searchBorder);
 
+            _overviewLogTabsHost = new Border();
+            _overviewLogTabsHost.Margin = new Thickness(0, 0, 0, 0);
+            _overviewLogTabsHost.Visibility = Visibility.Collapsed;
+            Grid.SetRow(_overviewLogTabsHost, 2);
+            g.Children.Add(_overviewLogTabsHost);
+
             Border consoleBorder = new Border();
             consoleBorder.Background = UiTheme.BrushFromHex("#0B0F19");
             consoleBorder.BorderBrush = UiTheme.BorderSubtle;
@@ -520,7 +527,7 @@ namespace TOTVSHub
             _overviewLogConsole.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
 
             consoleBorder.Child = _overviewLogConsole;
-            Grid.SetRow(consoleBorder, 2);
+            Grid.SetRow(consoleBorder, 3);
             g.Children.Add(consoleBorder);
 
             panel.Child = g;
@@ -727,6 +734,9 @@ namespace TOTVSHub
                 _selectedOverviewLogPath = item.FolderPath;
                 _selectedOverviewPid = item.Pid;
                 _selectedOverviewHint = item.TypeHint;
+                _selectedOverviewActiveLogFile = "";
+                _overviewLastFileLength = 0;
+                _overviewLastTabsSignature = "";
                 AtualizarBordasSelecaoOverview();
                 CarregarLogOverviewAsync(true);
             };
