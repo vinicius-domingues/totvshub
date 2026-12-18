@@ -98,13 +98,13 @@ namespace TOTVSHub
                         PreencherVersaoBinarioDbAccess();
                         ParseDbMonitorIni();
                         TestarStatusDbAccess();
+                    AtualizarStatusEPidSmartViewSync();
                     }
                     catch { }
 
                     try
                     {
-                        if (_smartViewPort7017 != null) TestarPortaTcp(_smartViewPort7017);
-                        if (_smartViewPort7019 != null) TestarPortaTcp(_smartViewPort7019);
+                        AtualizarStatusEPidSmartViewSync();
                     }
                     catch { }
                 }

@@ -241,30 +241,13 @@ namespace TOTVSHub
 
         public static int GetProcessIdByTcpPort(int port)
         {
+            if (port <= 0) return 0;
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo();
-                psi.FileName = "netstat.exe";
-                psi.Arguments = "-ano -p tcp";
-                psi.RedirectStandardOutput = true;
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                using (Process p = Process.Start(psi))
-                {
-                    if (p != null)
-                    {
-                        string output = p.StandardOutput.ReadToEnd();
-                        p.WaitForExit(1000);
-                        string pattern = @":(?<p>" + port + @")\s+.*?(?:LISTENING|ESCUTANDO)\s+(?<pid>\d+)";
-                        var m = System.Text.RegularExpressions.Regex.Match(output, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                        if (m.Success)
-                        {
-                            int pid;
-                            if (int.TryParse(m.Groups["pid"].Value, out pid))
-                                return pid;
-                        }
-                    }
-                }
+                Dictionary<int, int> map = GetListeningTcpPortsMap();
+                int pid;
+                if (map.TryGetValue(port, out pid) && pid > 0)
+                    return pid;
             }
             catch { }
             return 0;
@@ -277,7 +260,7 @@ namespace TOTVSHub
             {
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "netstat.exe";
-                psi.Arguments = "-ano -p tcp";
+                psi.Arguments = "-ano";
                 psi.RedirectStandardOutput = true;
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
@@ -292,7 +275,10 @@ namespace TOTVSHub
                             string[] lines = output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                             foreach (string line in lines)
                             {
-                                string upper = line.ToUpperInvariant();
+                                string trimmedLine = line.TrimStart();
+                                if (!trimmedLine.StartsWith("TCP", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                string upper = trimmedLine.ToUpperInvariant();
                                 if (!upper.Contains("LISTENING") && !upper.Contains("ESCUTANDO"))
                                     continue;
 

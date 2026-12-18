@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -32,6 +33,10 @@ namespace TOTVSHub
         private DateTime _svLastUpdatedTime = DateTime.Now;
         private string _smartViewDetectedFolder;
         private int _smartViewPid = 0;
+        private double _smartViewCpuPercent = 0;
+        private long _smartViewRamMb = 0;
+        private TimeSpan _smartViewLastCpuTime = TimeSpan.Zero;
+        private DateTime _smartViewLastCpuSampleTime = DateTime.MinValue;
         private string _smartViewSavedFolderPrefPath;
         private string _smartViewNotesPrefPath;
         private Dictionary<int, string> _smartViewNotes = new Dictionary<int, string>();
@@ -148,6 +153,111 @@ namespace TOTVSHub
             return _smartViewDetectedFolder;
         }
 
+        private int ResolverPidSmartViewFallbackWmi()
+        {
+            // 1. Tenta localizar servico Windows do SmartView / TReports com ProcessId > 0
+            try
+            {
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                    "SELECT Name, DisplayName, PathName, ProcessId, State FROM Win32_Service WHERE ProcessId > 0"))
+                {
+                    foreach (ManagementObject obj in s.Get())
+                    {
+                        string combined = string.Format("{0} {1} {2}",
+                            obj["Name"] != null ? obj["Name"].ToString() : "",
+                            obj["DisplayName"] != null ? obj["DisplayName"].ToString() : "",
+                            obj["PathName"] != null ? obj["PathName"].ToString() : "").ToLowerInvariant();
+
+                        if (combined.Contains("smartview") || combined.Contains("smart-view") ||
+                            combined.Contains("smart view") || combined.Contains("treports"))
+                        {
+                            int svcPid = Convert.ToInt32(obj["ProcessId"]);
+                            if (svcPid > 0) return svcPid;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Fallback por linha de comando ou nome de processo
+            try
+            {
+                using (ManagementObjectSearcher ps = new ManagementObjectSearcher(
+                    "SELECT ProcessId, Name, ExecutablePath, CommandLine FROM Win32_Process"))
+                {
+                    foreach (ManagementObject obj in ps.Get())
+                    {
+                        string combined = string.Format("{0} {1} {2}",
+                            obj["Name"] != null ? obj["Name"].ToString() : "",
+                            obj["ExecutablePath"] != null ? obj["ExecutablePath"].ToString() : "",
+                            obj["CommandLine"] != null ? obj["CommandLine"].ToString() : "").ToLowerInvariant();
+
+                        if (combined.Contains("smartview") || combined.Contains("smart-view") || combined.Contains("treports"))
+                        {
+                            int procPid = Convert.ToInt32(obj["ProcessId"]);
+                            if (procPid > 0) return procPid;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return 0;
+        }
+
+        private void AtualizarStatusEPidSmartViewSync()
+        {
+            if (_smartViewPort7017 != null) TestarPortaTcp(_smartViewPort7017);
+            if (_smartViewPort7019 != null) TestarPortaTcp(_smartViewPort7019);
+
+            bool anyOpen = (_smartViewPort7017 != null && _smartViewPort7017.IsOpen) ||
+                           (_smartViewPort7019 != null && _smartViewPort7019.IsOpen);
+
+            if (!anyOpen)
+            {
+                _smartViewPid = 0;
+                _smartViewCpuPercent = 0;
+                _smartViewRamMb = 0;
+                return;
+            }
+
+            int pid = NativeWin32.GetProcessIdByTcpPort(7017);
+            if (pid <= 0) pid = NativeWin32.GetProcessIdByTcpPort(7019);
+
+            // Se nao achou pela porta ou se a porta esta sob HTTP.sys (PID 4), tenta achar o processo real do SmartView
+            if (pid <= 0 || pid == 4)
+            {
+                int wmiPid = ResolverPidSmartViewFallbackWmi();
+                if (wmiPid > 0) pid = wmiPid;
+            }
+
+            _smartViewPid = pid;
+
+            if (pid > 0)
+            {
+                if (string.IsNullOrEmpty(_smartViewDetectedFolder))
+                {
+                    string exePath = NativeWin32.GetProcessImagePathSafe(pid);
+                    if (!string.IsNullOrEmpty(exePath))
+                    {
+                        _smartViewDetectedFolder = Path.GetDirectoryName(exePath);
+                        SalvarSmartViewPrefFolder(_smartViewDetectedFolder);
+                    }
+                }
+
+                double svCpu;
+                long svRam;
+                NativeWin32.GetProcessCpuAndRam(pid, ref _smartViewLastCpuTime, ref _smartViewLastCpuSampleTime, out svCpu, out svRam);
+                _smartViewCpuPercent = svCpu;
+                _smartViewRamMb = svRam;
+            }
+            else
+            {
+                _smartViewCpuPercent = 0;
+                _smartViewRamMb = 0;
+            }
+        }
+
         private void AtualizarEstadoSmartViewLeveAsync()
         {
             if (_isCheckingSmartView) return;
@@ -157,21 +267,7 @@ namespace TOTVSHub
             {
                 try
                 {
-                    TestarPortaTcp(_smartViewPort7017);
-                    TestarPortaTcp(_smartViewPort7019);
-
-                    int pid = NativeWin32.GetProcessIdByTcpPort(7017);
-                    if (pid == 0) pid = NativeWin32.GetProcessIdByTcpPort(7019);
-                    _smartViewPid = pid;
-                    if (pid > 0 && string.IsNullOrEmpty(_smartViewDetectedFolder))
-                    {
-                        string exePath = NativeWin32.GetProcessImagePathSafe(pid);
-                        if (!string.IsNullOrEmpty(exePath))
-                        {
-                            _smartViewDetectedFolder = Path.GetDirectoryName(exePath);
-                            SalvarSmartViewPrefFolder(_smartViewDetectedFolder);
-                        }
-                    }
+                    AtualizarStatusEPidSmartViewSync();
 
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
@@ -204,21 +300,7 @@ namespace TOTVSHub
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                TestarPortaTcp(_smartViewPort7017);
-                TestarPortaTcp(_smartViewPort7019);
-
-                int pid = NativeWin32.GetProcessIdByTcpPort(7017);
-                if (pid == 0) pid = NativeWin32.GetProcessIdByTcpPort(7019);
-                _smartViewPid = pid;
-                if (pid > 0 && string.IsNullOrEmpty(_smartViewDetectedFolder))
-                {
-                    string exePath = NativeWin32.GetProcessImagePathSafe(pid);
-                    if (!string.IsNullOrEmpty(exePath))
-                    {
-                        _smartViewDetectedFolder = Path.GetDirectoryName(exePath);
-                        SalvarSmartViewPrefFolder(_smartViewDetectedFolder);
-                    }
-                }
+                AtualizarStatusEPidSmartViewSync();
 
 
 

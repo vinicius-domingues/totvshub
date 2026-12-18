@@ -609,6 +609,7 @@ namespace TOTVSHub
             pidTxt.FontSize = 11;
             pidTxt.Foreground = UiTheme.TextMuted;
             pidTxt.Margin = new Thickness(0, 0, 12, 0);
+            _overviewPidTexts[item.Id] = pidTxt;
             metaRow.Children.Add(pidTxt);
 
             if (!string.IsNullOrEmpty(item.Port))

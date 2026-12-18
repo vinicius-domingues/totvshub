@@ -48,6 +48,7 @@ namespace TOTVSHub
         private TextBlock _overviewSummarySvText;
 
         private readonly Dictionary<string, Border> _overviewCardBorders = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, TextBlock> _overviewPidTexts = new Dictionary<string, TextBlock>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, TextBlock> _overviewCpuTexts = new Dictionary<string, TextBlock>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, TextBlock> _overviewRamTexts = new Dictionary<string, TextBlock>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Border> _overviewCpuBars = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +81,7 @@ namespace TOTVSHub
             if (_overviewCardsStack == null) return;
             _overviewCardsStack.Children.Clear();
             _overviewCardBorders.Clear();
+            _overviewPidTexts.Clear();
             _overviewCpuTexts.Clear();
             _overviewRamTexts.Clear();
             _overviewCpuBars.Clear();
@@ -212,6 +214,16 @@ namespace TOTVSHub
                 }
             }
 
+            // Atualiza CPU e RAM ao vivo do SmartView se estiver em execução
+            if (_smartViewPid > 0)
+            {
+                double svCpu;
+                long svRam;
+                NativeWin32.GetProcessCpuAndRam(_smartViewPid, ref _smartViewLastCpuTime, ref _smartViewLastCpuSampleTime, out svCpu, out svRam);
+                _smartViewCpuPercent = svCpu;
+                _smartViewRamMb = svRam;
+            }
+
             ativos = ObterServicosAtivos();
             double sumCpu = 0;
             long sumRam = 0;
@@ -220,6 +232,10 @@ namespace TOTVSHub
             {
                 sumCpu += item.CpuPercent;
                 sumRam += item.RamMb;
+
+                TextBlock pidTxt;
+                if (_overviewPidTexts.TryGetValue(item.Id, out pidTxt))
+                    pidTxt.Text = string.Format("PID: {0}", item.Pid > 0 ? item.Pid.ToString() : "-");
 
                 TextBlock cpuTxt;
                 if (_overviewCpuTexts.TryGetValue(item.Id, out cpuTxt))
@@ -496,26 +512,19 @@ namespace TOTVSHub
                 svItem.TypeHint = "smartview";
                 svItem.Port = "7017 / 7019";
                 svItem.Pid = _smartViewPid;
-                svItem.CpuPercent = 0;
-                svItem.RamMb = 0;
+                svItem.CpuPercent = _smartViewCpuPercent;
+                svItem.RamMb = _smartViewRamMb;
                 svItem.FolderPath = ObterDiretorioLogsSmartView();
 
-                if (_smartViewPid > 0)
+                if (_smartViewPid > 0 && svItem.RamMb <= 0)
                 {
-                    try
-                    {
-                        using (Process p = Process.GetProcessById(_smartViewPid))
-                        {
-                            long ws = p.WorkingSet64;
-                            if (ws <= 0) ws = p.PagedMemorySize64;
-                            if (ws > 0)
-                            {
-                                svItem.RamMb = (long)Math.Round(ws / (1024.0 * 1024.0));
-                                if (svItem.RamMb == 0) svItem.RamMb = 1;
-                            }
-                        }
-                    }
-                    catch { }
+                    double svCpu;
+                    long svRam;
+                    NativeWin32.GetProcessCpuAndRam(_smartViewPid, ref _smartViewLastCpuTime, ref _smartViewLastCpuSampleTime, out svCpu, out svRam);
+                    _smartViewCpuPercent = svCpu;
+                    _smartViewRamMb = svRam;
+                    svItem.CpuPercent = svCpu;
+                    svItem.RamMb = svRam;
                 }
 
                 list.Add(svItem);
