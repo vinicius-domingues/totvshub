@@ -32,7 +32,7 @@ namespace TOTVSHub
         private long _licenseRamMb = 0;
         private TimeSpan _licenseLastCpuTime = TimeSpan.Zero;
         private DateTime _licenseLastCpuSample = DateTime.MinValue;
-        private StackPanel _licenseContentPanel;
+        private Grid _licenseContentPanel;
         private TextBlock _licenseFolderLabel;
         private TextBlock _licenseLastUpdateLabel;
         private TextBlock _licenseStatsLabel;
@@ -67,16 +67,87 @@ namespace TOTVSHub
             catch { }
         }
 
+        private bool LerLicenseDoDbAccessIni(out string host, out string port, out string secaoOrigem, out string iniPathUsado)
+        {
+            host = null;
+            port = null;
+            secaoOrigem = null;
+            iniPathUsado = null;
+
+            string iniPath = null;
+            if (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.IniPath) && File.Exists(_dbAccessConfig.IniPath))
+            {
+                iniPath = _dbAccessConfig.IniPath;
+            }
+            else if (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.FolderPath))
+            {
+                string cand = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess.ini");
+                if (File.Exists(cand)) iniPath = cand;
+            }
+
+            if (string.IsNullOrEmpty(iniPath) || !File.Exists(iniPath))
+                return false;
+
+            iniPathUsado = iniPath;
+            try
+            {
+                List<IniSection> secs = ParseIniFile(iniPath);
+
+                // 1. Verifica [LICENSECLIENT] ou [License] ativo no dbaccess.ini
+                IniSection licSec = secs.FirstOrDefault(s => !s.IsCommented &&
+                    (string.Equals((s.Name ?? "").Trim(), "LICENSECLIENT", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals((s.Name ?? "").Trim(), "License", StringComparison.OrdinalIgnoreCase)));
+                if (licSec != null)
+                {
+                    IniEntry eHost = licSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                        (string.Equals((e.Key ?? "").Trim(), "Server", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals((e.Key ?? "").Trim(), "LicenseServer", StringComparison.OrdinalIgnoreCase)));
+                    IniEntry ePort = licSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                        (string.Equals((e.Key ?? "").Trim(), "Port", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals((e.Key ?? "").Trim(), "LicensePort", StringComparison.OrdinalIgnoreCase)));
+                    if (eHost != null && !string.IsNullOrWhiteSpace(eHost.Value))
+                    {
+                        host = eHost.Value.Trim();
+                        port = (ePort != null && !string.IsNullOrWhiteSpace(ePort.Value)) ? ePort.Value.Trim() : "5555";
+                        secaoOrigem = "[" + licSec.Name.Trim() + "]";
+                        return true;
+                    }
+                }
+
+                // 2. Verifica [General] -> LicenseServer / LicensePort ativo no dbaccess.ini
+                IniSection genSec = secs.FirstOrDefault(s => !s.IsCommented &&
+                    string.Equals((s.Name ?? "").Trim(), "General", StringComparison.OrdinalIgnoreCase));
+                if (genSec != null)
+                {
+                    IniEntry eHost = genSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                        string.Equals((e.Key ?? "").Trim(), "LicenseServer", StringComparison.OrdinalIgnoreCase));
+                    IniEntry ePort = genSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                        string.Equals((e.Key ?? "").Trim(), "LicensePort", StringComparison.OrdinalIgnoreCase));
+                    if (eHost != null && !string.IsNullOrWhiteSpace(eHost.Value))
+                    {
+                        host = eHost.Value.Trim();
+                        port = (ePort != null && !string.IsNullOrWhiteSpace(ePort.Value)) ? ePort.Value.Trim() : "5555";
+                        secaoOrigem = "[General]";
+                        return true;
+                    }
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
         private void DetectarEndpointLicenseDosInis()
         {
             string host = null;
             int port = 5555;
 
-            if (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.LicenseServer))
+            string dbHost, dbPort, dbSec, dbIni;
+            if (LerLicenseDoDbAccessIni(out dbHost, out dbPort, out dbSec, out dbIni))
             {
-                host = _dbAccessConfig.LicenseServer.Trim();
+                host = dbHost;
                 int pDb;
-                if (int.TryParse(_dbAccessConfig.LicensePort, out pDb) && pDb > 0)
+                if (int.TryParse(dbPort, out pDb) && pDb > 0)
                     port = pDb;
             }
 
@@ -298,16 +369,10 @@ namespace TOTVSHub
             Grid.SetRow(divider, 2);
             rootGrid.Children.Add(divider);
 
-            ScrollViewer sv = new ScrollViewer();
-            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            sv.Padding = new Thickness(20, 4, 20, 18);
-
-            _licenseContentPanel = new StackPanel();
-            _licenseContentPanel.VerticalAlignment = VerticalAlignment.Top;
-            sv.Content = _licenseContentPanel;
-            Grid.SetRow(sv, 3);
-            rootGrid.Children.Add(sv);
+            _licenseContentPanel = new Grid();
+            _licenseContentPanel.Margin = new Thickness(20, 4, 20, 16);
+            Grid.SetRow(_licenseContentPanel, 3);
+            rootGrid.Children.Add(_licenseContentPanel);
 
             _pageHost.Content = rootGrid;
             RegistrarAbaEmCache(HubActiveTab.License, rootGrid);
@@ -501,6 +566,9 @@ namespace TOTVSHub
         {
             if (_licenseContentPanel == null) return;
             _licenseContentPanel.Children.Clear();
+            _licenseContentPanel.RowDefinitions.Clear();
+            _licenseContentPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Card Principal License Server
+            _licenseContentPanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 50/50 Ambientes | SpecialKey
             AtualizarTextoBarraInfoLicense();
 
             bool avaliandoInicial = (!_licenseHasCheckedOnce || (_licenseIsChecking && !_licensePortOpen));
@@ -663,35 +731,89 @@ namespace TOTVSHub
             cardGrid.Children.Add(rightCol);
 
             mainCard.Child = cardGrid;
+            Grid.SetRow(mainCard, 0);
             _licenseContentPanel.Children.Add(mainCard);
 
-            // Lista de servicos/ambientes que apontam para License Server
+            // Divisao 50% / 50%: Esquerda = Ambientes e DBAccess usando License | Direita = SpecialKey
             string filter = (_licenseFilterText ?? "").Trim().ToLowerInvariant();
 
-            TextBlock lblClients = new TextBlock();
-            lblClients.Text = "Ambientes e Serviços usando License Server";
-            lblClients.Foreground = UiTheme.TextPrimary;
-            lblClients.FontSize = 13.5;
-            lblClients.FontWeight = FontWeights.Bold;
-            lblClients.Margin = new Thickness(0, 4, 0, 10);
-            _licenseContentPanel.Children.Add(lblClients);
+            Grid splitGrid = new Grid();
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            if (_dbAccessConfig != null && !string.IsNullOrWhiteSpace(_dbAccessConfig.LicenseServer))
+            Border leftPane = ConstruirPainelAmbientesLicense(filter);
+            Grid.SetColumn(leftPane, 0);
+            splitGrid.Children.Add(leftPane);
+
+            Border rightPane = ConstruirPainelSpecialKeysLicense(filter);
+            Grid.SetColumn(rightPane, 2);
+            splitGrid.Children.Add(rightPane);
+
+            Grid.SetRow(splitGrid, 1);
+            _licenseContentPanel.Children.Add(splitGrid);
+        }
+
+        private Border ConstruirPainelAmbientesLicense(string filter)
+        {
+            Border pane = new Border
             {
-                string ep = _dbAccessConfig.LicenseServer + ":" + _dbAccessConfig.LicensePort;
-                string fPath = _dbAccessConfig.FolderPath ?? "";
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 12, 14, 12)
+            };
+
+            Grid paneGrid = new Grid();
+            paneGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            paneGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel listPanel = new StackPanel();
+            int consumidoresAtivos = 0;
+
+            // 1. Validacao explicita do dbaccess.ini (verifica [LICENSECLIENT] e [General] > LicenseServer ativos)
+            string dbHost, dbPort, dbSec, dbIniPath;
+            bool dbUsaLicense = LerLicenseDoDbAccessIni(out dbHost, out dbPort, out dbSec, out dbIniPath);
+
+            if (dbUsaLicense)
+            {
+                consumidoresAtivos++;
+                string ep = string.Format("{0}:{1}", dbHost, string.IsNullOrEmpty(dbPort) ? "5555" : dbPort);
+                string labelDb = string.Format("DBAccess  •  dbaccess.ini {0}", dbSec);
                 if (string.IsNullOrEmpty(filter) ||
                     "dbaccess".Contains(filter) ||
+                    "dbaccess.ini".Contains(filter) ||
                     ep.ToLowerInvariant().Contains(filter) ||
-                    fPath.ToLowerInvariant().Contains(filter))
+                    (dbIniPath ?? "").ToLowerInvariant().Contains(filter))
                 {
-                    _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense("DBAccess", ep, fPath));
+                    listPanel.Children.Add(CriarLinhaConsumidorLicense(labelDb, ep, dbIniPath ?? "", true));
+                }
+            }
+            else if (!string.IsNullOrEmpty(dbIniPath))
+            {
+                if (string.IsNullOrEmpty(filter) ||
+                    "dbaccess".Contains(filter) ||
+                    "dbaccess.ini".Contains(filter))
+                {
+                    listPanel.Children.Add(CriarLinhaConsumidorLicense(
+                        "DBAccess  •  dbaccess.ini",
+                        "Não utiliza LicenseServer",
+                        dbIniPath,
+                        false));
                 }
             }
 
+            // 2. Todos os AppServers nao ocultos que configuram [LICENSECLIENT]
             if (_ambientes != null)
             {
-                foreach (AmbienteInfo amb in _ambientes.Where(a => !_hiddenDirs.Contains(a.AppDir)).OrderBy(a => a.NomeIni))
+                IEnumerable<AmbienteInfo> envs = _ambientes
+                    .Where(a => a != null &&
+                                !_hiddenDirs.Contains(a.AppDir) &&
+                                (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                    .OrderBy(a => a.NomeIni, StringComparer.OrdinalIgnoreCase);
+
+                foreach (AmbienteInfo amb in envs)
                 {
                     string h = null, p = null;
                     Dictionary<string, string> sec;
@@ -702,31 +824,100 @@ namespace TOTVSHub
                     }
                     if (!string.IsNullOrWhiteSpace(h) || !string.IsNullOrWhiteSpace(p))
                     {
-                        string ep = string.Format("{0}:{1}", h ?? "127.0.0.1", p ?? "5555");
+                        consumidoresAtivos++;
+                        string ep = string.Format("{0}:{1}", string.IsNullOrWhiteSpace(h) ? "127.0.0.1" : h.Trim(), string.IsNullOrWhiteSpace(p) ? "5555" : p.Trim());
                         string aPath = amb.AppDir ?? "";
                         if (string.IsNullOrEmpty(filter) ||
                             (amb.NomeIni ?? "").ToLowerInvariant().Contains(filter) ||
                             ep.ToLowerInvariant().Contains(filter) ||
                             aPath.ToLowerInvariant().Contains(filter))
                         {
-                            _licenseContentPanel.Children.Add(CriarLinhaConsumidorLicense(amb.NomeIni, ep, aPath));
+                            listPanel.Children.Add(CriarLinhaConsumidorLicense(amb.NomeIni, ep, aPath, true));
                         }
                     }
                 }
             }
 
-            RenderizarSecaoSpecialKeysLicense(filter);
+            if (listPanel.Children.Count == 0)
+            {
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = "Nenhum ambiente ou dbaccess.ini usando License Server encontrado para o filtro atual.",
+                    Foreground = UiTheme.TextMuted,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(4, 10, 4, 0)
+                });
+            }
+
+            DockPanel headDock = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            Border countPill = new Border
+            {
+                Background = UiTheme.TagBg,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 2, 8, 2),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            countPill.Child = new TextBlock
+            {
+                Text = string.Format("{0} conectado(s)", consumidoresAtivos),
+                Foreground = UiTheme.AccentLightBlue,
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold
+            };
+            DockPanel.SetDock(countPill, Dock.Right);
+            headDock.Children.Add(countPill);
+
+            headDock.Children.Add(new TextBlock
+            {
+                Text = "Ambientes e DBAccess usando License Server",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+
+            Grid.SetRow(headDock, 0);
+            paneGrid.Children.Add(headDock);
+
+            ScrollViewer svLeft = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            svLeft.Content = listPanel;
+            Grid.SetRow(svLeft, 1);
+            paneGrid.Children.Add(svLeft);
+
+            pane.Child = paneGrid;
+            return pane;
         }
 
-        private void RenderizarSecaoSpecialKeysLicense(string filter)
+        private Border ConstruirPainelSpecialKeysLicense(string filter)
         {
-            if (_licenseContentPanel == null || _ambientes == null) return;
+            Border pane = new Border
+            {
+                Background = UiTheme.BgHeader,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 12, 14, 12)
+            };
 
-            List<AmbienteInfo> visiveis = _ambientes
-                .Where(a => a != null &&
-                            !_hiddenDirs.Contains(a.AppDir) &&
-                            (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
-                .ToList();
+            Grid paneGrid = new Grid();
+            paneGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            paneGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            List<AmbienteInfo> visiveis = _ambientes != null
+                ? _ambientes
+                    .Where(a => a != null &&
+                                !_hiddenDirs.Contains(a.AppDir) &&
+                                (!_ignoreOldFolders || string.IsNullOrEmpty(a.AppDir) || a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) < 0))
+                    .ToList()
+                : new List<AmbienteInfo>();
 
             Dictionary<string, int> keyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             HashSet<string> todasKeysEmUso = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -749,7 +940,7 @@ namespace TOTVSHub
                 return !string.IsNullOrEmpty(sk) && keyCounts.TryGetValue(sk, out c) && c > 1;
             });
 
-            DockPanel headerDock = new DockPanel { Margin = new Thickness(0, 18, 0, 10) };
+            DockPanel headerDock = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
 
             Border badgeSummary = new Border
             {
@@ -757,16 +948,16 @@ namespace TOTVSHub
                 BorderBrush = dupEnvsCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(9, 2, 9, 2),
+                Padding = new Thickness(8, 2, 8, 2),
                 VerticalAlignment = VerticalAlignment.Center
             };
             TextBlock badgeTxt = new TextBlock
             {
                 Text = dupEnvsCount > 0
-                    ? string.Format("⚠ {0} base(s) com SpecialKey duplicada", dupEnvsCount)
-                    : "✓ Todas as SpecialKeys são únicas",
+                    ? string.Format("⚠ {0} duplicada(s)", dupEnvsCount)
+                    : "✓ Todas únicas",
                 Foreground = dupEnvsCount > 0 ? UiTheme.AccentRed : UiTheme.AccentGreen,
-                FontSize = 11,
+                FontSize = 10.5,
                 FontWeight = FontWeights.Bold
             };
             badgeSummary.Child = badgeTxt;
@@ -775,14 +966,19 @@ namespace TOTVSHub
 
             TextBlock lblSec = new TextBlock
             {
-                Text = string.Format("SpecialKey das Bases Não Ocultas ({0})", visiveis.Count),
+                Text = string.Format("SpecialKey ({0})", visiveis.Count),
                 Foreground = UiTheme.TextPrimary,
-                FontSize = 13.5,
+                FontSize = 13,
                 FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
             headerDock.Children.Add(lblSec);
-            _licenseContentPanel.Children.Add(headerDock);
+
+            Grid.SetRow(headerDock, 0);
+            paneGrid.Children.Add(headerDock);
+
+            StackPanel listPanel = new StackPanel();
 
             List<AmbienteInfo> ordenados = visiveis
                 .OrderBy(a =>
@@ -815,20 +1011,41 @@ namespace TOTVSHub
                     BorderBrush = isDup ? UiTheme.AccentRed : UiTheme.BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(14, 9, 14, 9),
+                    Padding = new Thickness(12, 9, 12, 9),
                     Margin = new Thickness(0, 0, 0, 6)
                 };
 
-                DockPanel dp = new DockPanel();
+                StackPanel rowStack = new StackPanel();
 
-                StackPanel rightPanel = new StackPanel
+                DockPanel topRow = new DockPanel();
+                if (isDup)
                 {
-                    Orientation = Orientation.Horizontal,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(10, 0, 0, 0)
-                };
-                DockPanel.SetDock(rightPanel, Dock.Right);
+                    Button btnFixKey = UiTheme.CreateActionButton("Alterar prefixo", "#D97706", "#F59E0B");
+                    btnFixKey.Height = 24;
+                    btnFixKey.Padding = new Thickness(9, 0, 9, 0);
+                    btnFixKey.FontSize = 10.5;
+                    btnFixKey.Margin = new Thickness(8, 0, 0, 0);
+                    btnFixKey.ToolTip = "Adicionar algumas letras na frente do SpecialKey para eliminar a duplicidade";
+                    btnFixKey.Click += delegate
+                    {
+                        AbrirModalAlterarPrefixoSpecialKey(capAmb, todasKeysEmUso);
+                    };
+                    DockPanel.SetDock(btnFixKey, Dock.Right);
+                    topRow.Children.Add(btnFixKey);
+                }
 
+                topRow.Children.Add(new TextBlock
+                {
+                    Text = string.Format("{0}  ({1})", capAmb.NomeIni, capAmb.PastaBase),
+                    Foreground = UiTheme.TextPrimary,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                rowStack.Children.Add(topRow);
+
+                WrapPanel bottomWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
                 if (isDup)
                 {
                     Border dupPill = new Border
@@ -837,63 +1054,54 @@ namespace TOTVSHub
                         BorderBrush = UiTheme.AccentRed,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(5),
-                        Padding = new Thickness(7, 2, 7, 2),
-                        Margin = new Thickness(0, 0, 8, 0),
+                        Padding = new Thickness(6, 2, 6, 2),
+                        Margin = new Thickness(0, 0, 6, 2),
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     dupPill.Child = new TextBlock
                     {
                         Text = string.Format("DUPLICADO ({0}x)", cnt),
                         Foreground = Brushes.White,
-                        FontSize = 9.5,
+                        FontSize = 9,
                         FontWeight = FontWeights.Bold
                     };
-                    rightPanel.Children.Add(dupPill);
+                    bottomWrap.Children.Add(dupPill);
                 }
 
                 Border keyPill = CreateMetaPill("SpecialKey", string.IsNullOrEmpty(sk) ? "(não definido)" : sk);
-                keyPill.Margin = new Thickness(0, 0, isDup ? 8 : 0, 0);
+                keyPill.Margin = new Thickness(0, 0, 0, 2);
                 keyPill.VerticalAlignment = VerticalAlignment.Center;
                 if (isDup) keyPill.BorderBrush = UiTheme.AccentRed;
-                rightPanel.Children.Add(keyPill);
+                bottomWrap.Children.Add(keyPill);
 
-                if (isDup)
-                {
-                    Button btnFixKey = UiTheme.CreateActionButton("Alterar prefixo", "#D97706", "#F59E0B");
-                    btnFixKey.Height = 26;
-                    btnFixKey.Padding = new Thickness(10, 0, 10, 0);
-                    btnFixKey.FontSize = 11;
-                    btnFixKey.ToolTip = "Adicionar algumas letras na frente do SpecialKey para eliminar a duplicidade";
-                    btnFixKey.Click += delegate
-                    {
-                        AbrirModalAlterarPrefixoSpecialKey(capAmb, todasKeysEmUso);
-                    };
-                    rightPanel.Children.Add(btnFixKey);
-                }
+                rowStack.Children.Add(bottomWrap);
 
-                dp.Children.Add(rightPanel);
-
-                StackPanel leftPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                leftPanel.Children.Add(new TextBlock
-                {
-                    Text = string.Format("{0}  ({1})", capAmb.NomeIni, capAmb.PastaBase),
-                    Foreground = UiTheme.TextPrimary,
-                    FontSize = 12.5,
-                    FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-                leftPanel.Children.Add(new TextBlock
-                {
-                    Text = capAmb.AppDir ?? "",
-                    Foreground = UiTheme.TextMuted,
-                    FontSize = 10.5,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-                dp.Children.Add(leftPanel);
-
-                row.Child = dp;
-                _licenseContentPanel.Children.Add(row);
+                row.Child = rowStack;
+                listPanel.Children.Add(row);
             }
+
+            if (listPanel.Children.Count == 0)
+            {
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = "Nenhuma base encontrada para o filtro atual.",
+                    Foreground = UiTheme.TextMuted,
+                    FontSize = 12,
+                    Margin = new Thickness(4, 10, 4, 0)
+                });
+            }
+
+            ScrollViewer svRight = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            svRight.Content = listPanel;
+            Grid.SetRow(svRight, 1);
+            paneGrid.Children.Add(svRight);
+
+            pane.Child = paneGrid;
+            return pane;
         }
 
         private static string SugerirPrefixoUnicoSpecialKey(AmbienteInfo amb, string currentKey, HashSet<string> usedKeys)
@@ -1110,28 +1318,30 @@ namespace TOTVSHub
             dlg.ShowDialog();
         }
 
-        private Border CriarLinhaConsumidorLicense(string nome, string endpoint, string path)
+        private Border CriarLinhaConsumidorLicense(string nome, string endpoint, string path, bool ativo)
         {
             Border b = new Border();
             b.Background = UiTheme.BgCard;
-            b.BorderBrush = UiTheme.BorderSubtle;
+            b.BorderBrush = ativo ? UiTheme.BorderSubtle : UiTheme.BrushFromHex(UiTheme.IsDark ? "#334155" : "#CBD5E1");
             b.BorderThickness = new Thickness(1);
             b.CornerRadius = new CornerRadius(8);
-            b.Padding = new Thickness(14, 10, 14, 10);
+            b.Padding = new Thickness(12, 9, 12, 9);
             b.Margin = new Thickness(0, 0, 0, 6);
+            if (!ativo) b.Opacity = 0.78;
 
             DockPanel dp = new DockPanel();
             TextBlock right = new TextBlock();
             right.Text = endpoint;
-            right.Foreground = UiTheme.AccentLightBlue;
-            right.FontSize = 12;
-            right.FontWeight = FontWeights.SemiBold;
+            right.Foreground = ativo ? UiTheme.AccentLightBlue : UiTheme.TextMuted;
+            right.FontSize = 11.5;
+            right.FontWeight = ativo ? FontWeights.SemiBold : FontWeights.Normal;
             right.VerticalAlignment = VerticalAlignment.Center;
+            right.Margin = new Thickness(10, 0, 0, 0);
             DockPanel.SetDock(right, Dock.Right);
             dp.Children.Add(right);
 
             StackPanel left = new StackPanel();
-            TextBlock t1 = new TextBlock { Text = nome, Foreground = UiTheme.TextPrimary, FontSize = 12.5, FontWeight = FontWeights.SemiBold };
+            TextBlock t1 = new TextBlock { Text = nome, Foreground = UiTheme.TextPrimary, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             TextBlock t2 = new TextBlock { Text = path, Foreground = UiTheme.TextMuted, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
             left.Children.Add(t1);
             left.Children.Add(t2);

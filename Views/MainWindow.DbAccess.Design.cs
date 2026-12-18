@@ -920,7 +920,8 @@ namespace TOTVSHub
 
                     int monPort = _dbAccessConfig.MonitorPort > 0 ? _dbAccessConfig.MonitorPort : 7890;
                     metaWrap.Children.Add(CreateMetaPill("Porta", monPort.ToString()));
-                    metaWrap.Children.Add(CreateMetaPill("License", _dbAccessConfig.LicenseServer + ":" + _dbAccessConfig.LicensePort));
+                    if (!string.IsNullOrWhiteSpace(_dbAccessConfig.LicenseServer))
+                        metaWrap.Children.Add(CreateMetaPill("License", _dbAccessConfig.LicenseServer + ":" + (string.IsNullOrWhiteSpace(_dbAccessConfig.LicensePort) ? "5555" : _dbAccessConfig.LicensePort)));
 
                     HashSet<string> dbmsSet = new HashSet<string>(_dbAccessConfig.Environments.Select(e => e.Dbms).Where(d => !string.IsNullOrEmpty(d)), StringComparer.OrdinalIgnoreCase);
                     if (dbmsSet.Count > 0)

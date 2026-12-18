@@ -236,16 +236,45 @@ namespace TOTVSHub
                         _dbAccessConfig.Environments.Clear();
         
                         
-                        IniSection generalSec = sections.FirstOrDefault(s => string.Equals(s.Name, "General", StringComparison.OrdinalIgnoreCase));
+                        _dbAccessConfig.LicenseServer = "";
+                        _dbAccessConfig.LicensePort = "";
+
+                        IniSection licClientSec = sections.FirstOrDefault(s => !s.IsCommented &&
+                            (string.Equals(s.Name, "LICENSECLIENT", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(s.Name, "License", StringComparison.OrdinalIgnoreCase)));
+                        if (licClientSec != null)
+                        {
+                            IniEntry sEntry = licClientSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                                (string.Equals(e.Key, "Server", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(e.Key, "LicenseServer", StringComparison.OrdinalIgnoreCase)));
+                            if (sEntry != null && !string.IsNullOrWhiteSpace(sEntry.Value))
+                                _dbAccessConfig.LicenseServer = sEntry.Value.Trim();
+
+                            IniEntry pEntry = licClientSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                                (string.Equals(e.Key, "Port", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(e.Key, "LicensePort", StringComparison.OrdinalIgnoreCase)));
+                            if (pEntry != null && !string.IsNullOrWhiteSpace(pEntry.Value))
+                                _dbAccessConfig.LicensePort = pEntry.Value.Trim();
+                        }
+
+                        IniSection generalSec = sections.FirstOrDefault(s => !s.IsCommented && string.Equals(s.Name, "General", StringComparison.OrdinalIgnoreCase));
                         if (generalSec != null)
                         {
-                            IniEntry licServerEntry = generalSec.Entries.FirstOrDefault(e => string.Equals(e.Key, "LicenseServer", StringComparison.OrdinalIgnoreCase));
-                            if (licServerEntry != null && !string.IsNullOrEmpty(licServerEntry.Value))
-                                _dbAccessConfig.LicenseServer = licServerEntry.Value;
-        
-                            IniEntry licPortEntry = generalSec.Entries.FirstOrDefault(e => string.Equals(e.Key, "LicensePort", StringComparison.OrdinalIgnoreCase));
-                            if (licPortEntry != null && !string.IsNullOrEmpty(licPortEntry.Value))
-                                _dbAccessConfig.LicensePort = licPortEntry.Value;
+                            if (string.IsNullOrWhiteSpace(_dbAccessConfig.LicenseServer))
+                            {
+                                IniEntry licServerEntry = generalSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                                    string.Equals(e.Key, "LicenseServer", StringComparison.OrdinalIgnoreCase));
+                                if (licServerEntry != null && !string.IsNullOrWhiteSpace(licServerEntry.Value))
+                                    _dbAccessConfig.LicenseServer = licServerEntry.Value.Trim();
+                            }
+
+                            if (string.IsNullOrWhiteSpace(_dbAccessConfig.LicensePort))
+                            {
+                                IniEntry licPortEntry = generalSec.Entries.FirstOrDefault(e => !e.IsPureComment && !e.IsCommented &&
+                                    string.Equals(e.Key, "LicensePort", StringComparison.OrdinalIgnoreCase));
+                                if (licPortEntry != null && !string.IsNullOrWhiteSpace(licPortEntry.Value))
+                                    _dbAccessConfig.LicensePort = licPortEntry.Value.Trim();
+                            }
                         }
         
                         
