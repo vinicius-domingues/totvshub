@@ -271,6 +271,7 @@ namespace TOTVSHub
             catch { }
 
             _baseAmbientes = found.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            SincronizarContadoresAbasEmCache();
         }
 
         private static void ColetarInisAmbiente(string dir, int depth, int maxDepth, bool ignoreOld, List<string> results)
@@ -491,6 +492,7 @@ namespace TOTVSHub
 
         private void RenderizarCardsAmbientesCompletos()
         {
+            SincronizarContadoresAbasEmCache();
             if (_baseEnvsCardsContainer == null) return;
 
             if (_baseEnvsRootPathLabel != null)

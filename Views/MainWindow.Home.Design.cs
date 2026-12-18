@@ -511,6 +511,7 @@ namespace TOTVSHub
 
         private void RenderizarCards()
         {
+            SincronizarContadoresAbasEmCache();
             if (_cardsContainer == null) return;
             PararAnimacaoPulse(_cardsContainer);
         
@@ -1751,6 +1752,7 @@ namespace TOTVSHub
                             ? string.Format("{0} de {1} {2} ({3} {4})", ativosCount, totalVisiveis, ativoTxt, _hiddenDirs.Count, ocultoTxt)
                             : string.Format("{0} de {1} {2}", ativosCount, totalVisiveis, ativoTxt);
                     }
+                    SincronizarContadoresAbasEmCache();
                 }
 
         private void PerguntarBaixarOuInformarD1(AmbienteInfo amb, bool atualizarBase = true)

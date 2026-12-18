@@ -19,6 +19,14 @@ namespace TOTVSHub
             new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
         private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _cachedAlertCounts =
             new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Border> _cachedBaseEnvBadgeBorders =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _cachedBaseEnvBadgeTexts =
+            new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, Border> _cachedAppServerBadgeBorders =
+            new System.Collections.Generic.Dictionary<HubActiveTab, Border>();
+        private readonly System.Collections.Generic.Dictionary<HubActiveTab, TextBlock> _cachedAppServerBadgeTexts =
+            new System.Collections.Generic.Dictionary<HubActiveTab, TextBlock>();
 
         public HubActiveTab CurrentTab
         {
@@ -33,6 +41,7 @@ namespace TOTVSHub
             if (_alertBadge != null) _cachedAlertBadges[tab] = _alertBadge;
             if (_alertCountText != null) _cachedAlertCounts[tab] = _alertCountText;
             SincronizarAlertBadgesEmCache();
+            SincronizarContadoresAbasEmCache();
         }
 
         private void InvalidarCacheAbas()
@@ -40,6 +49,80 @@ namespace TOTVSHub
             _cachedTabViews.Clear();
             _cachedAlertBadges.Clear();
             _cachedAlertCounts.Clear();
+            _cachedBaseEnvBadgeBorders.Clear();
+            _cachedBaseEnvBadgeTexts.Clear();
+            _cachedAppServerBadgeBorders.Clear();
+            _cachedAppServerBadgeTexts.Clear();
+        }
+
+        private int ContarAmbientesNaoOcultos()
+        {
+            if (_baseAmbientes == null) return 0;
+            int count = 0;
+            foreach (BaseAmbienteInfo b in _baseAmbientes)
+            {
+                if (b == null || string.IsNullOrEmpty(b.FullPath)) continue;
+                if (_ignoreOldFolders && !string.IsNullOrEmpty(b.Name) &&
+                    b.Name.IndexOf(".old", StringComparison.OrdinalIgnoreCase) >= 0)
+                    continue;
+                if (_hiddenBaseEnvDirs != null &&
+                    (_hiddenBaseEnvDirs.Contains(b.FullPath) || _hiddenBaseEnvDirs.Contains(NormalizePath(b.FullPath))))
+                    continue;
+                count++;
+            }
+            return count;
+        }
+
+        private int ContarAppServersNaoOcultos()
+        {
+            if (_ambientes == null) return 0;
+            int count = 0;
+            foreach (AmbienteInfo a in _ambientes)
+            {
+                if (a == null || string.IsNullOrEmpty(a.AppDir)) continue;
+                if (_ignoreOldFolders &&
+                    a.AppDir.IndexOf(".old", StringComparison.OrdinalIgnoreCase) >= 0)
+                    continue;
+                if (_hiddenDirs != null &&
+                    (_hiddenDirs.Contains(a.AppDir) || _hiddenDirs.Contains(NormalizePath(a.AppDir))))
+                    continue;
+                count++;
+            }
+            return count;
+        }
+
+        private void SincronizarContadoresAbasEmCache()
+        {
+            if (Dispatcher != null && !Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(SincronizarContadoresAbasEmCache));
+                return;
+            }
+
+            int baseCount = ContarAmbientesNaoOcultos();
+            int appCount = ContarAppServersNaoOcultos();
+
+            foreach (var kv in _cachedBaseEnvBadgeBorders)
+            {
+                if (kv.Value != null)
+                    kv.Value.Visibility = baseCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            foreach (var kv in _cachedBaseEnvBadgeTexts)
+            {
+                if (kv.Value != null)
+                    kv.Value.Text = baseCount.ToString();
+            }
+
+            foreach (var kv in _cachedAppServerBadgeBorders)
+            {
+                if (kv.Value != null)
+                    kv.Value.Visibility = appCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            foreach (var kv in _cachedAppServerBadgeTexts)
+            {
+                if (kv.Value != null)
+                    kv.Value.Text = appCount.ToString();
+            }
         }
 
         private void SincronizarAlertBadgesEmCache()
@@ -79,6 +162,7 @@ namespace TOTVSHub
                 TextBlock cntTxt;
                 if (_cachedAlertCounts.TryGetValue(tab, out cntTxt) && cntTxt != null) _alertCountText = cntTxt;
                 SincronizarAlertBadgesEmCache();
+                SincronizarContadoresAbasEmCache();
 
                 switch (tab)
                 {
@@ -180,26 +264,40 @@ namespace TOTVSHub
             tabContainer.VerticalAlignment = VerticalAlignment.Bottom;
             tabContainer.Margin = new Thickness(0, 0, 0, 0);
 
-            // Tab 1 (esquerda de AppServer): Ambientes (pastas completas protheus + tec)
-            string baseEnvCountStr = (_baseAmbientes != null && _baseAmbientes.Count > 0) ? _baseAmbientes.Count.ToString() : null;
+            // Tab 1 (esquerda de AppServer): Ambientes (pastas completas protheus + tec) - apenas nao ocultos
+            int baseEnvCount = ContarAmbientesNaoOcultos();
+            Border baseBadgeBorder;
+            TextBlock baseBadgeText;
             UIElement tabBasesAmbientes = CreateBrowserTabItem(
                 "Ambientes",
                 CreateTabLayersIcon(activeTab == HubActiveTab.BasesAmbientes ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
                 activeTab == HubActiveTab.BasesAmbientes,
-                baseEnvCountStr,
+                baseEnvCount > 0 ? baseEnvCount.ToString() : "",
                 null,
-                delegate { SwitchToTab(HubActiveTab.BasesAmbientes); });
+                delegate { SwitchToTab(HubActiveTab.BasesAmbientes); },
+                true,
+                out baseBadgeBorder,
+                out baseBadgeText);
+            if (baseBadgeBorder != null) _cachedBaseEnvBadgeBorders[activeTab] = baseBadgeBorder;
+            if (baseBadgeText != null) _cachedBaseEnvBadgeTexts[activeTab] = baseBadgeText;
             tabContainer.Children.Add(tabBasesAmbientes);
 
-            // Tab 2: AppServer
-            string ambCountStr = (_ambientes != null && _ambientes.Count > 0) ? _ambientes.Count.ToString() : null;
+            // Tab 2: AppServer - apenas nao ocultos
+            int appServerCount = ContarAppServersNaoOcultos();
+            Border appBadgeBorder;
+            TextBlock appBadgeText;
             UIElement tabAmbientes = CreateBrowserTabItem(
                 "AppServer",
                 CreateTabGridIcon(activeTab == HubActiveTab.Ambientes ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
                 activeTab == HubActiveTab.Ambientes,
-                ambCountStr,
+                appServerCount > 0 ? appServerCount.ToString() : "",
                 null,
-                delegate { SwitchToTab(HubActiveTab.Ambientes); });
+                delegate { SwitchToTab(HubActiveTab.Ambientes); },
+                true,
+                out appBadgeBorder,
+                out appBadgeText);
+            if (appBadgeBorder != null) _cachedAppServerBadgeBorders[activeTab] = appBadgeBorder;
+            if (appBadgeText != null) _cachedAppServerBadgeTexts[activeTab] = appBadgeText;
             tabContainer.Children.Add(tabAmbientes);
 
             // Tab 2: DBAccess (sem sinal de ligado na aba)
@@ -253,6 +351,24 @@ namespace TOTVSHub
             Brush statusDotBrush,
             Action onClick)
         {
+            Border unusedBorder;
+            TextBlock unusedText;
+            return CreateBrowserTabItem(label, icon, isActive, badgeText, statusDotBrush, onClick, false, out unusedBorder, out unusedText);
+        }
+
+        private UIElement CreateBrowserTabItem(
+            string label,
+            UIElement icon,
+            bool isActive,
+            string badgeText,
+            Brush statusDotBrush,
+            Action onClick,
+            bool alwaysCreateDynamicBadge,
+            out Border outBadgeBorder,
+            out TextBlock outBadgeText)
+        {
+            outBadgeBorder = null;
+            outBadgeText = null;
             Border tabBorder = new Border();
             tabBorder.Height = 36;
             tabBorder.Padding = new Thickness(14, 0, 14, 0);
@@ -302,7 +418,7 @@ namespace TOTVSHub
                 dot.VerticalAlignment = VerticalAlignment.Center;
                 contentStack.Children.Add(dot);
             }
-            else if (!string.IsNullOrEmpty(badgeText))
+            else if (alwaysCreateDynamicBadge || !string.IsNullOrEmpty(badgeText))
             {
                 Border badge = new Border();
                 badge.Background = isActive ? UiTheme.TagBg : UiTheme.BrushFromHex("#1E293B");
@@ -310,14 +426,18 @@ namespace TOTVSHub
                 badge.Padding = new Thickness(6, 1, 6, 1);
                 badge.Margin = new Thickness(7, 0, 0, 0);
                 badge.VerticalAlignment = VerticalAlignment.Center;
+                badge.Visibility = !string.IsNullOrEmpty(badgeText) ? Visibility.Visible : Visibility.Collapsed;
 
                 TextBlock badgeTxt = new TextBlock();
-                badgeTxt.Text = badgeText;
+                badgeTxt.Text = badgeText ?? "";
                 badgeTxt.FontSize = 10;
                 badgeTxt.FontWeight = FontWeights.Bold;
                 badgeTxt.Foreground = isActive ? UiTheme.AccentLightBlue : UiTheme.TextMuted;
                 badge.Child = badgeTxt;
                 contentStack.Children.Add(badge);
+
+                outBadgeBorder = badge;
+                outBadgeText = badgeTxt;
             }
 
             innerGrid.Children.Add(contentStack);
