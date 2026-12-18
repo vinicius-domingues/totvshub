@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using Path = System.IO.Path;
 
@@ -48,7 +49,15 @@ namespace TOTVSHub
             public bool HasB;
             public string FullPathA;
             public string FullPathB;
-            public int Priority; // 1 = Ausente no 1o (Amarelo), 2 = Ausente no 2o (Azul), 3 = Presente em ambos
+            public int Priority; // 0 = Diferente (Vermelho), 1 = Ausente no 1o (Amarelo), 2 = Ausente no 2o (Azul), 3 = Igual
+        }
+
+        private class FolderTagOption
+        {
+            public string Label;
+            public string RelativePrefix;
+            public int Depth;
+            public bool HasDiff;
         }
 
         private List<BaseAmbienteInfo> _baseAmbientes = new List<BaseAmbienteInfo>();
@@ -1005,8 +1014,9 @@ namespace TOTVSHub
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Selectors A vs B
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Search & filters
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Vertical legend
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 3: Diff rows
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 4: Footer
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 3: Folder tags (Tudo / protheus / tec / systemload / appserver...)
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 4: Results + Centered loading spinner
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 5: Footer
 
             // Linha 0: Selectors
             Grid selGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -1136,28 +1146,122 @@ namespace TOTVSHub
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 8, 12, 8),
-                Margin = new Thickness(0, 0, 0, 10)
+                Margin = new Thickness(0, 0, 0, 8)
             };
             StackPanel legendStack = new StackPanel { Orientation = Orientation.Vertical };
+            legendStack.Children.Add(CriarItemLegendaDiff("#EF4444", "Diferente (vermelho)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#F59E0B", "Ausente no primeiro ambiente (amarelo)"));
             legendStack.Children.Add(CriarItemLegendaDiff("#38BDF8", "Ausente no segundo ambiente (azul)"));
-            legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Presente em ambos (ignora data e tamanho)"));
+            legendStack.Children.Add(CriarItemLegendaDiff("#64748B", "Igual"));
             legendBox.Child = legendStack;
             Grid.SetRow(legendBox, 2);
             g.Children.Add(legendBox);
 
-            // Linha 3: ScrollViewer dos resultados
-            ScrollViewer sv = new ScrollViewer
+            // Linha 3: Tags de pastas mapeadas (comeca em 'Tudo')
+            Border tagsBox = new Border
             {
+                Background = UiTheme.BgCard,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 7, 10, 5),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            ScrollViewer tagsScroll = new ScrollViewer
+            {
+                MaxHeight = 76,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
+            WrapPanel tagsWrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            tagsScroll.Content = tagsWrap;
+            tagsBox.Child = tagsScroll;
+            Grid.SetRow(tagsBox, 3);
+            g.Children.Add(tagsBox);
+
+            // Linha 4: Resultados + Overlay de Loading centralizado
+            Grid resultsHost = new Grid();
+
+            ScrollViewer sv = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Visibility = Visibility.Collapsed
+            };
             StackPanel rowsPanel = new StackPanel();
             sv.Content = rowsPanel;
-            Grid.SetRow(sv, 3);
-            g.Children.Add(sv);
+            resultsHost.Children.Add(sv);
 
-            // Linha 4: Footer
+            // Loading centralizado com icone animado
+            StackPanel loadingOverlay = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Visible
+            };
+
+            Grid spinnerHost = new Grid
+            {
+                Width = 40,
+                Height = 40,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            Ellipse spinnerTrack = new Ellipse
+            {
+                Width = 36,
+                Height = 36,
+                Stroke = UiTheme.BorderSubtle,
+                StrokeThickness = 3.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            spinnerHost.Children.Add(spinnerTrack);
+
+            Canvas spinnerCanvas = new Canvas { Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path spinnerArc = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 18,2 A 16,16 0 0 1 34,18"),
+                Stroke = UiTheme.AccentLightBlue,
+                StrokeThickness = 3.5,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+            RotateTransform spinRot = new RotateTransform(0, 18, 18);
+            spinnerArc.RenderTransform = spinRot;
+            DoubleAnimation spinAnim = new DoubleAnimation(0, 360, new Duration(TimeSpan.FromMilliseconds(900)));
+            spinAnim.RepeatBehavior = RepeatBehavior.Forever;
+            spinRot.BeginAnimation(RotateTransform.AngleProperty, spinAnim);
+            spinnerCanvas.Children.Add(spinnerArc);
+            spinnerHost.Children.Add(spinnerCanvas);
+
+            loadingOverlay.Children.Add(spinnerHost);
+
+            TextBlock lblLoadingTitle = new TextBlock
+            {
+                Text = "Comparando ambientes...",
+                Foreground = UiTheme.TextPrimary,
+                FontSize = 13.5,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            TextBlock lblLoadingSub = new TextBlock
+            {
+                Text = "Mapeando pastas e arquivos",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 11.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 3, 0, 0)
+            };
+            loadingOverlay.Children.Add(lblLoadingTitle);
+            loadingOverlay.Children.Add(lblLoadingSub);
+            resultsHost.Children.Add(loadingOverlay);
+
+            Grid.SetRow(resultsHost, 4);
+            g.Children.Add(resultsHost);
+
+            // Linha 5: Footer
             DockPanel footerDock = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             Button btnClose = UiTheme.CreateActionButton("Fechar", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
             btnClose.Padding = new Thickness(16, 7, 16, 7);
@@ -1174,13 +1278,78 @@ namespace TOTVSHub
             };
             footerDock.Children.Add(lblStatus);
 
-            Grid.SetRow(footerDock, 4);
+            Grid.SetRow(footerDock, 5);
             g.Children.Add(footerDock);
 
             List<FolderDiffEntry> cachedEntries = new List<FolderDiffEntry>();
+            List<FolderTagOption> mappedFolderTags = new List<FolderTagOption>();
+            string activeFolderPrefix = "";
             int scanGeneration = 0;
 
-            Action renderFilteredRows = delegate
+            Action renderFilteredRows = null;
+            Action renderFolderTags = null;
+
+            renderFolderTags = delegate
+            {
+                tagsWrap.Children.Clear();
+                foreach (FolderTagOption opt in mappedFolderTags)
+                {
+                    FolderTagOption capOpt = opt;
+                    bool isSelected = string.Equals(activeFolderPrefix, capOpt.RelativePrefix, StringComparison.OrdinalIgnoreCase);
+
+                    Border chip = new Border
+                    {
+                        Background = isSelected ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : UiTheme.TagBg,
+                        BorderBrush = isSelected ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : (capOpt.HasDiff ? UiTheme.AccentRed : UiTheme.BorderSubtle),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(10),
+                        Padding = new Thickness(9, 3, 9, 3),
+                        Margin = new Thickness(0, 0, 6, 5),
+                        Cursor = Cursors.Hand,
+                        ToolTip = string.IsNullOrEmpty(capOpt.RelativePrefix) ? "Exibir todas as pastas e arquivos" : capOpt.RelativePrefix
+                    };
+
+                    StackPanel chipSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    if (capOpt.HasDiff && !string.IsNullOrEmpty(capOpt.RelativePrefix))
+                    {
+                        chipSp.Children.Add(new Border
+                        {
+                            Width = 6,
+                            Height = 6,
+                            CornerRadius = new CornerRadius(3),
+                            Background = isSelected ? Brushes.White : UiTheme.BrushFromHex("#EF4444"),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(0, 0, 5, 0)
+                        });
+                    }
+                    chipSp.Children.Add(new TextBlock
+                    {
+                        Text = capOpt.Label,
+                        Foreground = isSelected ? Brushes.White : UiTheme.TextPrimary,
+                        FontSize = 11,
+                        FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold,
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                    chip.Child = chipSp;
+
+                    chip.MouseLeftButtonUp += delegate
+                    {
+                        if (string.IsNullOrEmpty(capOpt.RelativePrefix))
+                            activeFolderPrefix = "";
+                        else if (string.Equals(activeFolderPrefix, capOpt.RelativePrefix, StringComparison.OrdinalIgnoreCase))
+                            activeFolderPrefix = "";
+                        else
+                            activeFolderPrefix = capOpt.RelativePrefix;
+
+                        renderFolderTags();
+                        renderFilteredRows();
+                    };
+
+                    tagsWrap.Children.Add(chip);
+                }
+            };
+
+            renderFilteredRows = delegate
             {
                 rowsPanel.Children.Clear();
                 string q = (txtSearch.Text ?? "").Trim().ToLowerInvariant();
@@ -1189,10 +1358,18 @@ namespace TOTVSHub
                 bool onlyDiff = chkOnlyDiff.IsChecked == true;
                 ComboBoxItem typeItem = cmbType.SelectedItem as ComboBoxItem;
                 string typeTag = typeItem != null && typeItem.Tag != null ? typeItem.Tag.ToString() : "all";
+                string folderPrefixWithSep = string.IsNullOrEmpty(activeFolderPrefix) ? "" : (activeFolderPrefix + "\\");
 
                 List<FolderDiffEntry> list = new List<FolderDiffEntry>();
                 foreach (FolderDiffEntry e in cachedEntries)
                 {
+                    if (!string.IsNullOrEmpty(activeFolderPrefix))
+                    {
+                        bool inFolder =
+                            string.Equals(e.RelativePath, activeFolderPrefix, StringComparison.OrdinalIgnoreCase) ||
+                            e.RelativePath.StartsWith(folderPrefixWithSep, StringComparison.OrdinalIgnoreCase);
+                        if (!inFolder) continue;
+                    }
                     if (onlyDiff && e.Priority == 3) continue;
                     if (typeTag == "files" && e.IsDirectory) continue;
                     if (typeTag == "dirs" && !e.IsDirectory) continue;
@@ -1305,14 +1482,15 @@ namespace TOTVSHub
                     Grid.SetColumn(tPath, 2);
                     rg.Children.Add(tPath);
 
-                    string textA = cap.HasA ? "Presente" : "(ausente)";
-                    string textB = cap.HasB ? "Presente" : "(ausente)";
+                    string textA = cap.Priority == 0 ? "Diferente" : (cap.HasA ? "Presente" : "(ausente)");
+                    string textB = cap.Priority == 0 ? "Diferente" : (cap.HasB ? "Presente" : "(ausente)");
 
                     TextBlock tA = new TextBlock
                     {
                         Text = textA,
-                        Foreground = cap.HasA ? UiTheme.TextPrimary : UiTheme.TextMuted,
+                        Foreground = cap.Priority == 0 ? UiTheme.AccentRed : (cap.HasA ? UiTheme.TextPrimary : UiTheme.TextMuted),
                         FontSize = 11,
+                        FontWeight = cap.Priority == 0 ? FontWeights.SemiBold : FontWeights.Normal,
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(0, 0, 10, 0)
                     };
@@ -1322,8 +1500,9 @@ namespace TOTVSHub
                     TextBlock tB = new TextBlock
                     {
                         Text = textB,
-                        Foreground = cap.HasB ? UiTheme.TextPrimary : UiTheme.TextMuted,
+                        Foreground = cap.Priority == 0 ? UiTheme.AccentRed : (cap.HasB ? UiTheme.TextPrimary : UiTheme.TextMuted),
                         FontSize = 11,
+                        FontWeight = cap.Priority == 0 ? FontWeights.SemiBold : FontWeights.Normal,
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     Grid.SetColumn(tB, 4);
@@ -1337,7 +1516,7 @@ namespace TOTVSHub
                 {
                     rowsPanel.Children.Add(new TextBlock
                     {
-                        Text = string.Format("Exibindo os primeiros {0} itens de {1}. Use o campo de busca acima para refinar.", maxRender, list.Count),
+                        Text = string.Format("Exibindo os primeiros {0} itens de {1}. Use as tags de pasta ou busca acima para refinar.", maxRender, list.Count),
                         Foreground = UiTheme.AccentAmber,
                         FontSize = 11.5,
                         FontWeight = FontWeights.SemiBold,
@@ -1358,24 +1537,28 @@ namespace TOTVSHub
 
                 bool ignoreLogsOld = chkIgnoreLogsOld.IsChecked == true;
                 int myGen = ++scanGeneration;
+                activeFolderPrefix = "";
 
                 rowsPanel.Children.Clear();
-                rowsPanel.Children.Add(new TextBlock
-                {
-                    Text = string.Format("Comparando todas as pastas e arquivos de '{0}' vs '{1}'...", a.Name, b.Name),
-                    Foreground = UiTheme.AccentLightBlue,
-                    FontSize = 12.5,
-                    Margin = new Thickness(6, 14, 6, 0)
-                });
-                lblStatus.Text = "Analisando diretórios e arquivos em segundo plano...";
+                tagsWrap.Children.Clear();
+                sv.Visibility = Visibility.Collapsed;
+                loadingOverlay.Visibility = Visibility.Visible;
+                lblLoadingTitle.Text = "Comparando ambientes...";
+                lblLoadingSub.Text = string.Format("{0}  vs  {1}", a.Name, b.Name);
+                lblStatus.Text = "Mapeando pastas e arquivos em segundo plano...";
 
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     List<FolderDiffEntry> computed = CompararPastasCompleta(a.FullPath, b.FullPath, ignoreLogsOld);
+                    List<FolderTagOption> folderTags = ConstruirTagsPastasComparacao(computed);
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         if (myGen != scanGeneration) return;
                         cachedEntries = computed;
+                        mappedFolderTags = folderTags;
+                        loadingOverlay.Visibility = Visibility.Collapsed;
+                        sv.Visibility = Visibility.Visible;
+                        renderFolderTags();
                         renderFilteredRows();
                     }));
                 });
@@ -1396,6 +1579,19 @@ namespace TOTVSHub
             dlg.ShowDialog();
         }
 
+        private static void MarcarAncestraisComDiferenca(string relPath, HashSet<string> dirsWithDiff)
+        {
+            if (string.IsNullOrEmpty(relPath)) return;
+            string cur = relPath;
+            while (true)
+            {
+                int sep = cur.LastIndexOf('\\');
+                if (sep <= 0) break;
+                cur = cur.Substring(0, sep);
+                dirsWithDiff.Add(cur);
+            }
+        }
+
         private static List<FolderDiffEntry> CompararPastasCompleta(string rootA, string rootB, bool ignoreLogsAndOld)
         {
             Dictionary<string, string> dirsA = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1407,30 +1603,9 @@ namespace TOTVSHub
             MapearDiretorioRecursivo(rootB, rootB, ignoreLogsAndOld, dirsB, filesB);
 
             List<FolderDiffEntry> results = new List<FolderDiffEntry>();
+            HashSet<string> dirsWithDiff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // Pastas (apenas existencia por nome/caminho relativo)
-            HashSet<string> allDirs = new HashSet<string>(dirsA.Keys, StringComparer.OrdinalIgnoreCase);
-            foreach (string k in dirsB.Keys) allDirs.Add(k);
-
-            foreach (string rel in allDirs)
-            {
-                string pa, pb;
-                bool hasA = dirsA.TryGetValue(rel, out pa);
-                bool hasB = dirsB.TryGetValue(rel, out pb);
-                int prio = (hasA && hasB) ? 3 : (!hasA ? 1 : 2);
-                results.Add(new FolderDiffEntry
-                {
-                    RelativePath = rel,
-                    IsDirectory = true,
-                    HasA = hasA,
-                    HasB = hasB,
-                    FullPathA = pa,
-                    FullPathB = pb,
-                    Priority = prio
-                });
-            }
-
-            // Arquivos (apenas existencia por nome/caminho relativo — ignora data, peso e conteudo)
+            // 1. Arquivos (apenas existencia por nome/caminho relativo — ignora data, peso e conteudo)
             HashSet<string> allFiles = new HashSet<string>(filesA.Keys, StringComparer.OrdinalIgnoreCase);
             foreach (string k in filesB.Keys) allFiles.Add(k);
 
@@ -1440,10 +1615,17 @@ namespace TOTVSHub
                 bool hasA = filesA.TryGetValue(rel, out pa);
                 bool hasB = filesB.TryGetValue(rel, out pb);
 
+                // Se existe como arquivo em um ambiente e como pasta no outro, eh Diferente (Vermelho)
+                bool conflictWithDir = (hasA && dirsB.ContainsKey(rel)) || (hasB && dirsA.ContainsKey(rel));
+
                 int prio;
-                if (!hasA && hasB) prio = 1; // Ausente no 1o (Amarelo)
+                if (conflictWithDir) prio = 0; // Diferente (Vermelho)
+                else if (!hasA && hasB) prio = 1; // Ausente no 1o (Amarelo)
                 else if (hasA && !hasB) prio = 2; // Ausente no 2o (Azul)
-                else prio = 3; // Presente em ambos (ignora data/tamanho/conteudo)
+                else prio = 3; // Igual (existe nos dois com mesmo nome, ignora data e peso)
+
+                if (prio != 3)
+                    MarcarAncestraisComDiferenca(rel, dirsWithDiff);
 
                 results.Add(new FolderDiffEntry
                 {
@@ -1457,11 +1639,115 @@ namespace TOTVSHub
                 });
             }
 
+            // 2. Pastas (marca ancestrais de pastas ausentes tambem)
+            HashSet<string> allDirs = new HashSet<string>(dirsA.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (string k in dirsB.Keys) allDirs.Add(k);
+
+            foreach (string rel in allDirs)
+            {
+                bool hasA = dirsA.ContainsKey(rel);
+                bool hasB = dirsB.ContainsKey(rel);
+                if (hasA != hasB)
+                    MarcarAncestraisComDiferenca(rel, dirsWithDiff);
+            }
+
+            foreach (string rel in allDirs)
+            {
+                string pa, pb;
+                bool hasA = dirsA.TryGetValue(rel, out pa);
+                bool hasB = dirsB.TryGetValue(rel, out pb);
+                bool conflictWithFile = (hasA && filesB.ContainsKey(rel)) || (hasB && filesA.ContainsKey(rel));
+
+                int prio;
+                if (conflictWithFile || (hasA && hasB && dirsWithDiff.Contains(rel)))
+                    prio = 0; // Diferente (Vermelho): pasta presente nos dois, mas com itens diferentes dentro
+                else if (!hasA && hasB)
+                    prio = 1; // Ausente no 1o (Amarelo)
+                else if (hasA && !hasB)
+                    prio = 2; // Ausente no 2o (Azul)
+                else
+                    prio = 3; // Igual
+
+                results.Add(new FolderDiffEntry
+                {
+                    RelativePath = rel,
+                    IsDirectory = true,
+                    HasA = hasA,
+                    HasB = hasB,
+                    FullPathA = pa,
+                    FullPathB = pb,
+                    Priority = prio
+                });
+            }
+
             return results
                 .OrderBy(e => e.Priority)
                 .ThenBy(e => e.IsDirectory ? 0 : 1)
                 .ThenBy(e => e.RelativePath, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+
+        private static List<FolderTagOption> ConstruirTagsPastasComparacao(List<FolderDiffEntry> entries)
+        {
+            List<FolderTagOption> tags = new List<FolderTagOption>();
+            tags.Add(new FolderTagOption
+            {
+                Label = "Tudo",
+                RelativePrefix = "",
+                Depth = 0,
+                HasDiff = entries.Any(e => e.Priority != 3)
+            });
+
+            if (entries == null || entries.Count == 0)
+                return tags;
+
+            // Mapeia todas as pastas (ate profundidade 4) presentes nos dois ambientes
+            List<FolderDiffEntry> dirEntries = entries
+                .Where(e => e.IsDirectory && !string.IsNullOrEmpty(e.RelativePath))
+                .ToList();
+
+            Dictionary<string, int> leafCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            List<FolderTagOption> rawDirs = new List<FolderTagOption>();
+
+            foreach (FolderDiffEntry d in dirEntries)
+            {
+                string[] parts = d.RelativePath.Split(new char[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0 || parts.Length > 4) continue;
+
+                string leaf = parts[parts.Length - 1];
+                int cnt;
+                leafCounts.TryGetValue(leaf, out cnt);
+                leafCounts[leaf] = cnt + 1;
+
+                rawDirs.Add(new FolderTagOption
+                {
+                    Label = leaf,
+                    RelativePrefix = d.RelativePath,
+                    Depth = parts.Length,
+                    HasDiff = d.Priority != 3
+                });
+            }
+
+            // Se houver duas pastas com o mesmo nome em caminhos diferentes, exibe "pai\pasta" para diferenciar
+            foreach (FolderTagOption opt in rawDirs)
+            {
+                int cnt;
+                if (leafCounts.TryGetValue(opt.Label, out cnt) && cnt > 1)
+                {
+                    string[] parts = opt.RelativePrefix.Split(new char[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 2)
+                        opt.Label = parts[parts.Length - 2] + "\\" + parts[parts.Length - 1];
+                }
+            }
+
+            foreach (FolderTagOption opt in rawDirs
+                .OrderBy(o => o.Depth)
+                .ThenBy(o => o.Label, StringComparer.OrdinalIgnoreCase))
+            {
+                tags.Add(opt);
+            }
+
+            return tags;
         }
 
         private static void MapearDiretorioRecursivo(
