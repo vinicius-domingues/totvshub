@@ -1424,8 +1424,8 @@ namespace TOTVSHub
                         if (!silencioso)
                         {
                             if (StyledDialog.AskYesNo(this, "Verificador de Atualizações",
-                                "Não foi possível consultar o servidor de atualizações.",
-                                "Servidor: " + (sourceLabel ?? "-") + "\nDetalhe: " + errorMsg + "\n\nDeseja abrir a pasta de atualizações no Google Drive?"))
+                                "Não foi possível verificar atualizações no momento.",
+                                "Retorno: " + errorMsg + "\n\nDeseja abrir a pasta de atualizações no Google Drive?"))
                             {
                                 AbrirDriveAtualizacoes();
                             }
@@ -1436,7 +1436,7 @@ namespace TOTVSHub
                     if (string.IsNullOrWhiteSpace(latestVersion))
                     {
                         if (!silencioso)
-                            StyledDialog.Info(this, "Verificador de Atualizações", "Nenhuma versão encontrada no servidor configurado.", "Servidor: " + sourceLabel);
+                            StyledDialog.Info(this, "Verificador de Atualizações", "Nenhuma versão disponível foi retornada no momento.");
                         return;
                     }
 
@@ -1470,8 +1470,8 @@ namespace TOTVSHub
 
                         if (!silencioso)
                         {
-                            string detail = string.Format("Versão instalada: v{0}\nVersão disponível no servidor: v{1}\nServidor: {2}",
-                                UiTheme.AppVersion, cleanLatest, sourceLabel);
+                            string detail = string.Format("Versão instalada: v{0}\nVersão disponível: v{1}",
+                                UiTheme.AppVersion, cleanLatest);
                             if (!string.IsNullOrEmpty(expectedSha256))
                                 detail += "\nSHA-256 oficial: " + expectedSha256;
                             StyledDialog.Info(this, "TOTVSHub Atualizado", "Você já está usando a versão mais recente!", detail);
@@ -1522,7 +1522,7 @@ namespace TOTVSHub
             header.Children.Add(title);
 
             TextBlock sub = new TextBlock();
-            sub.Text = string.Format("Versão atual: v{0}   •   Fonte: {1}", UiTheme.AppVersion, sourceLabel ?? "-");
+            sub.Text = string.Format("Versão atual: v{0}", UiTheme.AppVersion);
             sub.Foreground = UiTheme.TextSecondary;
             sub.FontSize = 11.5;
             sub.Margin = new Thickness(0, 4, 0, 8);

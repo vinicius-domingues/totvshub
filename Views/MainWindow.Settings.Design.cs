@@ -751,14 +751,14 @@ namespace TOTVSHub
             profileStack.Children.Add(updTitle);
 
             TextBlock updSub = new TextBlock();
-            updSub.Text = "Deixe vazio para consultar automaticamente o servidor TOTVSHub (http://10.171.83.139:5050/api/version). Aceita JSON ou .txt.";
+            updSub.Text = "Deixe vazio para usar a verificação padrão do TOTVSHub. Aceita JSON ou .txt.";
             updSub.Foreground = UiTheme.TextMuted;
             updSub.FontSize = 11;
             updSub.Margin = new Thickness(0, 2, 0, 6);
             profileStack.Children.Add(updSub);
 
             DockPanel manifestDock = new DockPanel();
-            TextBox txtManifestUrl = CreateTextSettingBox("http://10.171.83.139:5050/api/version (padrão)");
+            TextBox txtManifestUrl = CreateTextSettingBox("URL personalizada (opcional)");
             txtManifestUrl.Text = _updateManifestUrl ?? "";
 
             Button btnSaveManifest = UiTheme.CreateActionButton("Salvar URL", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
