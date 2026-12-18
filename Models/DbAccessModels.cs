@@ -38,6 +38,7 @@ namespace TOTVSHub
         public string ServiceName { get; set; }
         public string BinaryVersion { get; set; }
         public bool IsService { get; set; }
+        public bool RunningAsService { get; set; }
         public long LatencyMs { get; set; }
         public string StatusSummary { get; set; }
         public List<DbAccessEnvironment> Environments { get; set; }

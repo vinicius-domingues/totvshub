@@ -647,32 +647,177 @@ namespace TOTVSHub
                     return pids;
                 }
 
-        private void IniciarPorLinhaDeComandoOuServico(AmbienteInfo amb, bool preferService = true)
+        private static bool ServicoWindowsExiste(string serviceName)
                 {
-                    bool startedService = false;
-                    if (preferService && amb.IsServiceRegistered && !string.IsNullOrEmpty(amb.ServiceName))
+                    if (string.IsNullOrWhiteSpace(serviceName)) return false;
+                    try
+                    {
+                        ServiceController[] svcs = ServiceController.GetServices();
+                        for (int i = 0; i < svcs.Length; i++)
+                        {
+                            bool match = string.Equals(svcs[i].ServiceName, serviceName, StringComparison.OrdinalIgnoreCase);
+                            svcs[i].Dispose();
+                            if (match) return true;
+                        }
+                    }
+                    catch { }
+                    return false;
+                }
+
+        private string EncontrarServicoPorExePath(string exePath)
+                {
+                    if (string.IsNullOrWhiteSpace(exePath)) return null;
+                    string targetNorm = NormalizePath(exePath);
+                    try
+                    {
+                        using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                            "SELECT Name, PathName FROM Win32_Service WHERE PathName LIKE '%appserver%'"))
+                        {
+                            foreach (ManagementObject o in s.Get())
+                            {
+                                string rawPath = o["PathName"] != null ? o["PathName"].ToString() : "";
+                                string svcName = o["Name"] != null ? o["Name"].ToString() : "";
+                                string exeNorm = ExtractExeFromServicePathName(rawPath);
+                                if (!string.IsNullOrEmpty(svcName) && !string.IsNullOrEmpty(exeNorm) &&
+                                    string.Equals(exeNorm, targetNorm, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    return svcName;
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                    return null;
+                }
+
+        private string GarantirSecaoServiceNoIni(AmbienteInfo amb)
+                {
+                    if (amb == null || string.IsNullOrWhiteSpace(amb.IniPath) || !File.Exists(amb.IniPath))
+                        return amb != null ? amb.ServiceName : null;
+
+                    string existingServiceForExe = EncontrarServicoPorExePath(amb.ExePath);
+                    if (!string.IsNullOrEmpty(existingServiceForExe))
+                    {
+                        amb.IsServiceRegistered = true;
+                        amb.ServiceName = existingServiceForExe;
+                        return existingServiceForExe;
+                    }
+
+                    Encoding enc = Encoding.Default;
+                    string[] lines = File.ReadAllLines(amb.IniPath, enc);
+                    List<string> lineList = new List<string>(lines);
+
+                    int serviceSecStart = -1;
+                    int serviceSecEnd = lineList.Count;
+                    string existingName = null;
+                    string existingDisplay = null;
+
+                    for (int i = 0; i < lineList.Count; i++)
+                    {
+                        string tr = (lineList[i] ?? "").Trim();
+                        if (tr.StartsWith("[") && tr.EndsWith("]"))
+                        {
+                            string secName = tr.Substring(1, tr.Length - 2).Trim();
+                            if (serviceSecStart >= 0)
+                            {
+                                serviceSecEnd = i;
+                                break;
+                            }
+                            if (string.Equals(secName, "SERVICE", StringComparison.OrdinalIgnoreCase))
+                            {
+                                serviceSecStart = i;
+                            }
+                        }
+                        else if (serviceSecStart >= 0 && !tr.StartsWith(";") && !tr.StartsWith("#"))
+                        {
+                            int eq = tr.IndexOf('=');
+                            if (eq > 0)
+                            {
+                                string k = tr.Substring(0, eq).Trim();
+                                string v = tr.Substring(eq + 1).Trim();
+                                if (string.Equals(k, "Name", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(v))
+                                    existingName = v;
+                                else if (string.Equals(k, "DisplayName", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(v))
+                                    existingDisplay = v;
+                            }
+                        }
+                    }
+
+                    string rawBase = !string.IsNullOrWhiteSpace(amb.NomeIni) ? amb.NomeIni.Trim() : (amb.PastaBase ?? "Protheus");
+                    string safeSuffix = Regex.Replace(rawBase, @"[^A-Za-z0-9_\-\.]", "_");
+                    if (string.IsNullOrWhiteSpace(safeSuffix)) safeSuffix = "Protheus";
+
+                    string finalName = existingName;
+                    if (string.IsNullOrWhiteSpace(finalName))
+                    {
+                        string candidate = "TOTVS_AppServer_" + safeSuffix;
+                        int idx = 2;
+                        while (ServicoWindowsExiste(candidate))
+                        {
+                            candidate = "TOTVS_AppServer_" + safeSuffix + "_" + idx;
+                            idx++;
+                        }
+                        finalName = candidate;
+                    }
+
+                    string finalDisplay = !string.IsNullOrWhiteSpace(existingDisplay)
+                        ? existingDisplay
+                        : ("TOTVS AppServer - " + rawBase);
+
+                    bool modified = false;
+                    if (serviceSecStart < 0)
+                    {
+                        if (lineList.Count > 0 && !string.IsNullOrWhiteSpace(lineList[lineList.Count - 1]))
+                            lineList.Add("");
+                        lineList.Add("[SERVICE]");
+                        lineList.Add("Name=" + finalName);
+                        lineList.Add("DisplayName=" + finalDisplay);
+                        modified = true;
+                    }
+                    else
+                    {
+                        int insertPos = serviceSecEnd;
+                        while (insertPos > serviceSecStart + 1 && string.IsNullOrWhiteSpace(lineList[insertPos - 1]))
+                            insertPos--;
+
+                        if (string.IsNullOrWhiteSpace(existingName))
+                        {
+                            lineList.Insert(insertPos, "Name=" + finalName);
+                            insertPos++;
+                            modified = true;
+                        }
+                        if (string.IsNullOrWhiteSpace(existingDisplay))
+                        {
+                            lineList.Insert(insertPos, "DisplayName=" + finalDisplay);
+                            modified = true;
+                        }
+                    }
+
+                    if (modified)
                     {
                         try
                         {
-                            using (ServiceController sc = new ServiceController(amb.ServiceName))
+                            File.WriteAllLines(amb.IniPath, lineList.ToArray(), enc);
+                            Dictionary<string, string> secDict;
+                            if (!amb.IniSectionsMap.TryGetValue("SERVICE", out secDict))
                             {
-                                if (sc.Status == ServiceControllerStatus.Stopped || sc.Status == ServiceControllerStatus.Paused)
-                                {
-                                    sc.Start();
-                                    sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8));
-                                    startedService = true;
-                                }
-                                else if (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending)
-                                {
-                                    startedService = true;
-                                }
+                                secDict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                                amb.IniSectionsMap["SERVICE"] = secDict;
                             }
+                            secDict["Name"] = finalName;
+                            secDict["DisplayName"] = finalDisplay;
                         }
                         catch { }
                     }
 
+                    return finalName;
+                }
+
+        private bool IniciarComoConsoleSync(AmbienteInfo amb, out string errorDetail)
+                {
+                    errorDetail = null;
                     string shortcutPath = null;
-                    if (!startedService && Directory.Exists(amb.AppDir))
+                    if (Directory.Exists(amb.AppDir))
                     {
                         try
                         {
@@ -685,7 +830,7 @@ namespace TOTVSHub
                         catch { }
                     }
 
-                    if (!startedService && !string.IsNullOrEmpty(shortcutPath) && File.Exists(shortcutPath))
+                    if (!string.IsNullOrEmpty(shortcutPath) && File.Exists(shortcutPath))
                     {
                         try
                         {
@@ -693,17 +838,18 @@ namespace TOTVSHub
                             psiLnk.FileName = shortcutPath;
                             psiLnk.WorkingDirectory = amb.AppDir;
                             psiLnk.UseShellExecute = true;
+                            psiLnk.WindowStyle = ProcessWindowStyle.Normal;
                             Process startedLnk = Process.Start(psiLnk);
                             if (startedLnk != null)
                             {
                                 try { amb.Pid = startedLnk.Id; } catch { }
                             }
-                            return;
+                            return true;
                         }
                         catch { }
                     }
 
-                    if (!startedService && File.Exists(amb.ExePath))
+                    if (File.Exists(amb.ExePath))
                     {
                         try
                         {
@@ -712,13 +858,123 @@ namespace TOTVSHub
                             psi.Arguments = "-console";
                             psi.WorkingDirectory = amb.AppDir;
                             psi.UseShellExecute = true;
+                            psi.WindowStyle = ProcessWindowStyle.Normal;
                             Process started = Process.Start(psi);
                             if (started != null)
                             {
                                 try { amb.Pid = started.Id; } catch { }
                             }
+                            return true;
+                        }
+                        catch (Exception ex)
+                        {
+                            errorDetail = "Erro ao iniciar AppServer em Console: " + ex.Message;
+                            return false;
+                        }
+                    }
+
+                    errorDetail = "Executável do AppServer não encontrado em " + (amb.AppDir ?? "");
+                    return false;
+                }
+
+        private bool IniciarComoServicoSync(AmbienteInfo amb, out string errorDetail)
+                {
+                    errorDetail = null;
+                    if (amb == null || !File.Exists(amb.ExePath))
+                    {
+                        errorDetail = "Executável do AppServer não encontrado.";
+                        return false;
+                    }
+
+                    string svcName = GarantirSecaoServiceNoIni(amb);
+                    if (string.IsNullOrWhiteSpace(svcName))
+                    {
+                        errorDetail = "Não foi possível determinar ou configurar a seção [SERVICE] no appserver.ini.";
+                        return false;
+                    }
+
+                    // Se ainda nao estiver registrado como servico no Windows, registra com appserver.exe -install
+                    if (!ServicoWindowsExiste(svcName))
+                    {
+                        string installCmd = string.Format("/c cd /d \"{0}\" && \"{1}\" -install", amb.AppDir, amb.ExePath);
+                        if (NativeWin32.IsCurrentProcessElevated())
+                            ExecutarComandoSilencioso("cmd.exe", installCmd, 15000);
+                        else
+                            ExecutarComandoElevado("cmd.exe", installCmd, 15000);
+
+                        Thread.Sleep(1000);
+
+                        string detectedByPath = EncontrarServicoPorExePath(amb.ExePath);
+                        if (!string.IsNullOrEmpty(detectedByPath))
+                            svcName = detectedByPath;
+                    }
+
+                    if (!ServicoWindowsExiste(svcName))
+                    {
+                        errorDetail = string.Format("Não foi possível registrar o serviço \"{0}\" (verifique permissões de Administrador / UAC e a seção [SERVICE] no appserver.ini).", svcName);
+                        return false;
+                    }
+
+                    amb.IsServiceRegistered = true;
+                    amb.ServiceName = svcName;
+
+                    bool startedService = false;
+                    try
+                    {
+                        using (ServiceController sc = new ServiceController(svcName))
+                        {
+                            if (sc.Status == ServiceControllerStatus.Stopped || sc.Status == ServiceControllerStatus.Paused)
+                            {
+                                sc.Start();
+                                sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
+                                startedService = true;
+                            }
+                            else if (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending)
+                            {
+                                startedService = true;
+                            }
+                        }
+                    }
+                    catch { }
+
+                    if (!startedService)
+                    {
+                        string safeSvc = svcName.Replace("\"", "");
+                        string startCmd = string.Format("/c net.exe start \"{0}\" || sc.exe start \"{0}\"", safeSvc);
+                        if (!NativeWin32.IsCurrentProcessElevated())
+                            ExecutarComandoElevado("cmd.exe", startCmd, 15000);
+                        else
+                            ExecutarComandoSilencioso("cmd.exe", startCmd, 10000);
+
+                        Thread.Sleep(800);
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(svcName))
+                            {
+                                startedService = (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending);
+                            }
                         }
                         catch { }
+                    }
+
+                    if (!startedService)
+                    {
+                        errorDetail = string.Format("O serviço \"{0}\" foi configurado, mas não iniciou. Verifique conflito de portas ou permissões de Administrador.", svcName);
+                    }
+                    return startedService;
+                }
+
+        private void IniciarPorLinhaDeComandoOuServico(AmbienteInfo amb, bool preferService = true)
+                {
+                    string err;
+                    if (preferService)
+                    {
+                        if (!IniciarComoServicoSync(amb, out err))
+                            IniciarComoConsoleSync(amb, out err);
+                    }
+                    else
+                    {
+                        IniciarComoConsoleSync(amb, out err);
                     }
                 }
 
@@ -866,15 +1122,28 @@ namespace TOTVSHub
 
         private void IniciarAmbienteAsync(AmbienteInfo amb, Action onStartedCallback)
                 {
+                    IniciarAmbienteComModoAsync(amb, amb != null && amb.IsServiceRegistered, onStartedCallback);
+                }
+
+        private void IniciarAmbienteComModoAsync(AmbienteInfo amb, bool asService, Action onStartedCallback)
+                {
+                    if (amb == null) return;
                     if (amb.State == EnvRunState.Initializing || amb.State == EnvRunState.Stopping)
                         return;
 
                     RegistrarAmbienteRecente(amb);
+
+                    bool needSwitchMode = false;
                     if (amb.State == EnvRunState.Active)
                     {
-                        if (onStartedCallback != null)
-                            onStartedCallback();
-                        return;
+                        if (amb.RunningAsService == asService)
+                        {
+                            if (onStartedCallback != null)
+                                onStartedCallback();
+                            return;
+                        }
+                        // Modo exclusivo: esta rodando no modo oposto -> encerra o atual antes de subir o novo
+                        needSwitchMode = true;
                     }
 
                     bool clearedWarn = _envsNeedingRestart.Remove(amb.AppDir);
@@ -884,14 +1153,25 @@ namespace TOTVSHub
 
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        string errorDetail = null;
                         try
                         {
-                            IniciarPorLinhaDeComandoOuServico(amb, amb.IsServiceRegistered);
+                            if (needSwitchMode)
+                            {
+                                PararPorPidOuServico(amb);
+                                Thread.Sleep(700);
+                            }
+
+                            if (asService)
+                                IniciarComoServicoSync(amb, out errorDetail);
+                            else
+                                IniciarComoConsoleSync(amb, out errorDetail);
+
                             Thread.Sleep(1000);
 
-                            // Aguarda ate 10s o AppServer ficar ativo (em background, sem travar UI/bandeja)
+                            // Aguarda ate 12s o AppServer ficar ativo (em background, sem travar UI/bandeja)
                             int waitedMs = 0;
-                            while (waitedMs < 10000)
+                            while (waitedMs < 12000)
                             {
                                 SincronizarEstadoProcessosEServicos(new List<AmbienteInfo> { amb }, fetchUser, true);
                                 if (amb.State == EnvRunState.Active) break;
@@ -902,25 +1182,38 @@ namespace TOTVSHub
                             if (amb.State == EnvRunState.Initializing)
                                 amb.State = EnvRunState.Stopped;
                         }
-                        catch
+                        catch (Exception ex)
                         {
+                            errorDetail = ex.Message;
                             if (amb.State == EnvRunState.Initializing)
                                 amb.State = EnvRunState.Stopped;
                         }
                         finally
                         {
+                            string capturedErr = errorDetail;
+                            string modoLabel = asService ? "Serviço" : "Console";
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
                                 AtualizarResumoEVisualCards();
                                 if (amb.State == EnvRunState.Active)
                                 {
-                                    RegistrarUsoFuncionalidade("iniciou ambiente"); NotificarWindows("Ambiente Iniciado", string.Format("{0} está em execução.", amb.NomeIni));
+                                    RegistrarUsoFuncionalidade(asService ? "iniciou ambiente como serviço" : "iniciou ambiente como console");
+                                    NotificarWindows("Ambiente Iniciado (" + modoLabel + ")", string.Format("{0} está em execução em modo {1}.", amb.NomeIni, modoLabel));
                                     if (onStartedCallback != null)
                                         onStartedCallback();
                                 }
                                 else
                                 {
-                                    NotificarWindows("Falha ao Iniciar", string.Format("Não foi possível confirmar a inicialização de {0}.", amb.NomeIni), System.Windows.Forms.ToolTipIcon.Warning);
+                                    NotificarWindows("Falha ao Iniciar (" + modoLabel + ")",
+                                        !string.IsNullOrEmpty(capturedErr) ? capturedErr : string.Format("Não foi possível confirmar a inicialização de {0}.", amb.NomeIni),
+                                        System.Windows.Forms.ToolTipIcon.Warning);
+
+                                    if (!string.IsNullOrEmpty(capturedErr) && IsVisible)
+                                    {
+                                        StyledDialog.Info(this,
+                                            string.Format("Falha ao Iniciar {0} como {1}", amb.NomeIni, modoLabel),
+                                            capturedErr);
+                                    }
                                 }
                             }));
                         }
@@ -1000,7 +1293,11 @@ namespace TOTVSHub
                         {
                             PararPorPidOuServico(amb);
                             Thread.Sleep(800);
-                            IniciarPorLinhaDeComandoOuServico(amb, wasService);
+                            string restartErr;
+                            if (wasService)
+                                IniciarComoServicoSync(amb, out restartErr);
+                            else
+                                IniciarComoConsoleSync(amb, out restartErr);
                             Thread.Sleep(1000);
 
                             int waitedMs = 0;
@@ -1110,6 +1407,176 @@ namespace TOTVSHub
                     }
         
                     return null;
+                }
+
+        private string LocalizarPastaSystemLoad(AmbienteInfo amb)
+                {
+                    if (amb == null) return null;
+
+                    string rootPathVal = ObterChaveIniQualquerSecao(amb, "ROOTPATH");
+                    if (!string.IsNullOrWhiteSpace(rootPathVal))
+                    {
+                        string rpClean = rootPathVal.Trim().Trim('"').Trim();
+                        if (Directory.Exists(rpClean))
+                            return Path.Combine(NormalizePath(rpClean), "systemload");
+
+                        if (!string.IsNullOrEmpty(amb.AppDir))
+                        {
+                            string combined = Path.Combine(amb.AppDir, rpClean.TrimStart('\\', '/'));
+                            if (Directory.Exists(combined))
+                                return Path.Combine(NormalizePath(combined), "systemload");
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(amb.AppDir))
+                    {
+                        DirectoryInfo cur = new DirectoryInfo(amb.AppDir);
+                        for (int i = 0; i < 4 && cur != null; i++)
+                        {
+                            string candData = Path.Combine(cur.FullName, "protheus", "protheus_data");
+                            if (Directory.Exists(candData))
+                                return Path.Combine(NormalizePath(candData), "systemload");
+
+                            string candDataDirect = Path.Combine(cur.FullName, "protheus_data");
+                            if (Directory.Exists(candDataDirect))
+                                return Path.Combine(NormalizePath(candDataDirect), "systemload");
+
+                            cur = cur.Parent;
+                        }
+                    }
+
+                    return null;
+                }
+
+        private static string LocalizarPastaBraExpedicao(string selectedDir)
+                {
+                    if (string.IsNullOrWhiteSpace(selectedDir) || !Directory.Exists(selectedDir))
+                        return null;
+
+                    string norm = selectedDir.TrimEnd('\\', '/');
+                    if (string.Equals(Path.GetFileName(norm), "bra", StringComparison.OrdinalIgnoreCase))
+                        return norm;
+
+                    string directBra = Path.Combine(norm, "bra");
+                    if (Directory.Exists(directBra))
+                        return directBra;
+
+                    // Busca em largura ate profundidade 3 por uma subpasta exatamente chamada "bra"
+                    Queue<KeyValuePair<string, int>> queue = new Queue<KeyValuePair<string, int>>();
+                    queue.Enqueue(new KeyValuePair<string, int>(norm, 0));
+
+                    while (queue.Count > 0)
+                    {
+                        KeyValuePair<string, int> item = queue.Dequeue();
+                        if (item.Value >= 3) continue;
+                        try
+                        {
+                            string[] subDirs = Directory.GetDirectories(item.Key);
+                            for (int i = 0; i < subDirs.Length; i++)
+                            {
+                                string name = Path.GetFileName(subDirs[i]);
+                                if (string.Equals(name, "bra", StringComparison.OrdinalIgnoreCase))
+                                    return subDirs[i];
+                                queue.Enqueue(new KeyValuePair<string, int>(subDirs[i], item.Value + 1));
+                            }
+                        }
+                        catch { }
+                    }
+
+                    return null;
+                }
+
+        private void AtualizarDicionarioExpedicaoContinua(AmbienteInfo amb)
+                {
+                    if (amb == null) return;
+
+                    string systemLoadDir = LocalizarPastaSystemLoad(amb);
+                    if (string.IsNullOrWhiteSpace(systemLoadDir))
+                    {
+                        StyledDialog.Info(this,
+                            "Pasta systemload não localizada",
+                            string.Format("Não foi possível identificar o ROOTPATH do ambiente {0}.", amb.NomeIni),
+                            "Verifique se a chave ROOTPATH está configurada corretamente no appserver.ini.");
+                        return;
+                    }
+
+                    bool confirm = StyledDialog.AskYesNo(this,
+                        "Atualizar Dicionário — Expedição Contínua",
+                        string.Format("Selecione a pasta da Expedição Contínua para atualizar o dicionário de {0}.", amb.NomeIni),
+                        string.Format("• O TOTVSHub localizará automaticamente a pasta \"bra\" dentro da pasta selecionada.\n• Todo o conteúdo de \"bra\" será copiado (sobrescrevendo arquivos existentes) para a pasta systemload deste AppServer:\n  {0}\n\nDeseja selecionar a pasta da Expedição Contínua agora?", systemLoadDir));
+                    if (!confirm) return;
+
+                    IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                    string initialDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    string downloadsDir = Path.Combine(initialDir, "Downloads");
+                    if (Directory.Exists(downloadsDir)) initialDir = downloadsDir;
+
+                    string selectedDir = NativeWin32.PickFolderModern(hwnd, "Selecione a pasta da Expedição Contínua (contendo a pasta 'bra')", initialDir);
+                    if (string.IsNullOrWhiteSpace(selectedDir)) return;
+
+                    string braDir = LocalizarPastaBraExpedicao(selectedDir);
+                    if (string.IsNullOrEmpty(braDir))
+                    {
+                        StyledDialog.Info(this,
+                            "Pasta \"bra\" não encontrada",
+                            "Não foi localizada nenhuma pasta chamada \"bra\" dentro do diretório selecionado.",
+                            string.Format("Pasta selecionada:\n{0}\n\nSelecione a pasta descompactada da Expedição Contínua que contenha a subpasta \"bra\" (ou selecione a própria pasta \"bra\").", selectedDir));
+                        return;
+                    }
+
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        int copiedCount = 0;
+                        long totalBytes = 0;
+                        string errMsg = null;
+
+                        try
+                        {
+                            if (!Directory.Exists(systemLoadDir))
+                                Directory.CreateDirectory(systemLoadDir);
+
+                            string[] allFiles = Directory.GetFiles(braDir, "*", SearchOption.AllDirectories);
+                            for (int i = 0; i < allFiles.Length; i++)
+                            {
+                                string srcFile = allFiles[i];
+                                string relPath = srcFile.Substring(braDir.Length).TrimStart('\\', '/');
+                                string dstFile = Path.Combine(systemLoadDir, relPath);
+                                string dstSubDir = Path.GetDirectoryName(dstFile);
+                                if (!string.IsNullOrEmpty(dstSubDir) && !Directory.Exists(dstSubDir))
+                                    Directory.CreateDirectory(dstSubDir);
+
+                                File.Copy(srcFile, dstFile, true);
+                                copiedCount++;
+                                try { totalBytes += new FileInfo(srcFile).Length; } catch { }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            errMsg = ex.Message;
+                        }
+
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (!string.IsNullOrEmpty(errMsg))
+                            {
+                                StyledDialog.Info(this,
+                                    "Erro ao Atualizar Dicionário",
+                                    string.Format("Falha durante a cópia de \"bra\" para systemload ({0} arquivo(s) copiado(s) antes do erro).", copiedCount),
+                                    errMsg);
+                            }
+                            else
+                            {
+                                double mb = totalBytes / (1024.0 * 1024.0);
+                                RegistrarUsoFuncionalidade("atualizou dicionário");
+                                NotificarWindows("Dicionário Atualizado",
+                                    string.Format("{0}: {1} arquivo(s) copiado(s) de bra para systemload.", amb.NomeIni, copiedCount));
+                                StyledDialog.Info(this,
+                                    "Dicionário Atualizado com Sucesso",
+                                    string.Format("{0} arquivo(s) ({1:0.0} MB) foram atualizados na pasta systemload de {2}.", copiedCount, mb, amb.NomeIni),
+                                    string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\nAgora você já pode executar o UPDDISTR no ambiente.", braDir, systemLoadDir));
+                            }
+                        }));
+                    });
                 }
 
         private string LocalizarPastaApo(AmbienteInfo amb)

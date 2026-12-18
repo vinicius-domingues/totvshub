@@ -1119,17 +1119,30 @@ namespace TOTVSHub
         
                     
                     Button btnStart = UiTheme.CreateActionButton(
-                        UiTheme.CreatePlayIcon(Brushes.White, 13),
+                        UiTheme.CreateTerminalPlayIcon(Brushes.White, 13),
                         "#059669",
                         "#10B981");
                     btnStart.Width = 34;
                     btnStart.Height = 26;
                     btnStart.HorizontalAlignment = HorizontalAlignment.Right;
                     btnStart.Padding = new Thickness(0);
-                    btnStart.Margin = new Thickness(0, 2, 0, 2);
-                    btnStart.ToolTip = "Iniciar";
-                    btnStart.Click += delegate { IniciarAmbienteAsync(amb, null); };
+                    btnStart.Margin = new Thickness(0, 2, 4, 2);
+                    btnStart.ToolTip = "Iniciar como Console (appserver.exe -console)";
+                    btnStart.Click += delegate { IniciarAmbienteComModoAsync(amb, false, null); };
                     amb.BtnStart = btnStart;
+
+                    Button btnStartService = UiTheme.CreateActionButton(
+                        UiTheme.CreateServiceGearIcon(Brushes.White, 13),
+                        "#0284C7",
+                        "#0EA5E9");
+                    btnStartService.Width = 34;
+                    btnStartService.Height = 26;
+                    btnStartService.HorizontalAlignment = HorizontalAlignment.Right;
+                    btnStartService.Padding = new Thickness(0);
+                    btnStartService.Margin = new Thickness(0, 2, 0, 2);
+                    btnStartService.ToolTip = "Iniciar como Serviço Windows (configura [SERVICE] e -install se necessário)";
+                    btnStartService.Click += delegate { IniciarAmbienteComModoAsync(amb, true, null); };
+                    amb.BtnStartService = btnStartService;
         
                     Button btnRestart = UiTheme.CreateActionButton(
                         UiTheme.CreateRestartIcon(Brushes.White, 13),
@@ -1139,7 +1152,7 @@ namespace TOTVSHub
                     btnRestart.Height = 26;
                     btnRestart.HorizontalAlignment = HorizontalAlignment.Right;
                     btnRestart.Padding = new Thickness(0);
-                    btnRestart.Margin = new Thickness(0, 2, 0, 2);
+                    btnRestart.Margin = new Thickness(0, 2, 4, 2);
                     btnRestart.ToolTip = "Reiniciar";
                     btnRestart.Click += delegate { ReiniciarAmbienteAsync(amb); };
                     amb.BtnRestart = btnRestart;
@@ -1229,6 +1242,32 @@ namespace TOTVSHub
                         accessButtonsStack.Children.Add(btnCustom);
                     }
         
+                    StackPanel vsBtnContent = new StackPanel();
+                    vsBtnContent.Orientation = Orientation.Horizontal;
+                    vsBtnContent.VerticalAlignment = VerticalAlignment.Center;
+                    vsBtnContent.HorizontalAlignment = HorizontalAlignment.Left;
+                    UIElement vsIcon = UiTheme.CreateVsCodeRibbonIcon(13);
+                    FrameworkElement vsIconFe = vsIcon as FrameworkElement;
+                    if (vsIconFe != null) vsIconFe.Margin = new Thickness(0, 0, 6, 0);
+                    vsBtnContent.Children.Add(vsIcon);
+                    TextBlock vsTxt = new TextBlock();
+                    vsTxt.Text = "Atualizar fontes";
+                    vsTxt.Foreground = Brushes.White;
+                    vsTxt.FontSize = 11;
+                    vsTxt.FontWeight = FontWeights.SemiBold;
+                    vsTxt.VerticalAlignment = VerticalAlignment.Center;
+                    vsBtnContent.Children.Add(vsTxt);
+
+                    Button btnAtualizarFontes = UiTheme.CreateActionButton(vsBtnContent, "#1E3A5F", "#007ACC");
+                    btnAtualizarFontes.Width = UiTheme.WebButtonWidth;
+                    btnAtualizarFontes.Height = 26;
+                    btnAtualizarFontes.Padding = new Thickness(8, 0, 8, 0);
+                    btnAtualizarFontes.Margin = new Thickness(0, 2, 0, 2);
+                    btnAtualizarFontes.HorizontalContentAlignment = HorizontalAlignment.Left;
+                    btnAtualizarFontes.ToolTip = "Sincroniza este ambiente no servers.json do TDS-VSCode (lastConnectedServer) e abre o VS Code";
+                    btnAtualizarFontes.Click += delegate { AtualizarFontesVsCode(amb); };
+                    accessButtonsStack.Children.Add(btnAtualizarFontes);
+
                     Grid.SetRow(accessButtonsStack, 0);
                     Grid.SetColumn(accessButtonsStack, 2);
                     cardGrid.Children.Add(accessButtonsStack);
@@ -1260,6 +1299,11 @@ namespace TOTVSHub
                     menuDots.Items.Add(CriarMenuItemCardComNew("card_substituir_rpo", "Substituir RPO", UiTheme.CreateExchangeIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         AbrirModalSubstituirRpo(amb);
+                    }));
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_atualizar_dicionario", "Atualizar dicionário", UiTheme.CreateDictionaryBookIcon(UiTheme.AccentLightBlue, 14), delegate
+                    {
+                        AtualizarDicionarioExpedicaoContinua(amb);
                     }));
 
                     menuDots.Items.Add(CriarMenuItemCardComNew("card_atualizar_webapp", "Atualizar WebApp", UiTheme.CreateGlobeIcon(UiTheme.TextSecondary, 14), delegate
@@ -1347,10 +1391,21 @@ namespace TOTVSHub
                         menuDots.IsOpen = true;
                     };
         
+                    StackPanel startRow = new StackPanel();
+                    startRow.Orientation = Orientation.Horizontal;
+                    startRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    startRow.Children.Add(btnStart);
+                    startRow.Children.Add(btnStartService);
+
+                    StackPanel ctrlRow = new StackPanel();
+                    ctrlRow.Orientation = Orientation.Horizontal;
+                    ctrlRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    ctrlRow.Children.Add(btnRestart);
+                    ctrlRow.Children.Add(btnStop);
+
                     powerDotsStack.Children.Add(btnDots);
-                    powerDotsStack.Children.Add(btnStart);
-                    powerDotsStack.Children.Add(btnRestart);
-                    powerDotsStack.Children.Add(btnStop);
+                    powerDotsStack.Children.Add(startRow);
+                    powerDotsStack.Children.Add(ctrlRow);
         
                     Grid.SetRow(powerDotsStack, 0);
                     Grid.SetColumn(powerDotsStack, 3);
@@ -1612,10 +1667,36 @@ namespace TOTVSHub
                         amb.StatusText.Foreground = UiTheme.AccentGreen;
         
                         amb.BtnStart.Visibility = Visibility.Visible;
+                        if (amb.BtnStartService != null) amb.BtnStartService.Visibility = Visibility.Visible;
                         amb.BtnRestart.Visibility = Visibility.Visible;
                         amb.BtnStop.Visibility = Visibility.Visible;
-                        amb.BtnStart.IsEnabled = false;
-                        amb.BtnStart.Opacity = 0.30;
+
+                        // Apenas um modo por vez: desabilita o modo atual e permite alternar para o oposto
+                        if (amb.RunningAsService)
+                        {
+                            amb.BtnStart.IsEnabled = true;
+                            amb.BtnStart.Opacity = 1.0;
+                            amb.BtnStart.ToolTip = "Alternar para Console (para o Serviço e inicia appserver.exe -console)";
+                            if (amb.BtnStartService != null)
+                            {
+                                amb.BtnStartService.IsEnabled = false;
+                                amb.BtnStartService.Opacity = 0.30;
+                                amb.BtnStartService.ToolTip = "Já está em execução como Serviço Windows";
+                            }
+                        }
+                        else
+                        {
+                            amb.BtnStart.IsEnabled = false;
+                            amb.BtnStart.Opacity = 0.30;
+                            amb.BtnStart.ToolTip = "Já está em execução como Console";
+                            if (amb.BtnStartService != null)
+                            {
+                                amb.BtnStartService.IsEnabled = true;
+                                amb.BtnStartService.Opacity = 1.0;
+                                amb.BtnStartService.ToolTip = "Alternar para Serviço Windows (encerra o Console e inicia o Serviço)";
+                            }
+                        }
+
                         amb.BtnRestart.IsEnabled = true;
                         amb.BtnRestart.Opacity = 1.0;
                         amb.BtnStop.IsEnabled = true;
@@ -1632,10 +1713,16 @@ namespace TOTVSHub
                         amb.StatusText.Foreground = UiTheme.AccentAmber;
         
                         amb.BtnStart.Visibility = Visibility.Visible;
+                        if (amb.BtnStartService != null) amb.BtnStartService.Visibility = Visibility.Visible;
                         amb.BtnRestart.Visibility = Visibility.Visible;
                         amb.BtnStop.Visibility = Visibility.Visible;
                         amb.BtnStart.IsEnabled = false;
                         amb.BtnStart.Opacity = 0.30;
+                        if (amb.BtnStartService != null)
+                        {
+                            amb.BtnStartService.IsEnabled = false;
+                            amb.BtnStartService.Opacity = 0.30;
+                        }
                         amb.BtnRestart.IsEnabled = false;
                         amb.BtnRestart.Opacity = 0.30;
                         amb.BtnStop.IsEnabled = false;
@@ -1652,10 +1739,16 @@ namespace TOTVSHub
                         amb.StatusText.Foreground = UiTheme.AccentAmber;
         
                         amb.BtnStart.Visibility = Visibility.Visible;
+                        if (amb.BtnStartService != null) amb.BtnStartService.Visibility = Visibility.Visible;
                         amb.BtnRestart.Visibility = Visibility.Visible;
                         amb.BtnStop.Visibility = Visibility.Visible;
                         amb.BtnStart.IsEnabled = false;
                         amb.BtnStart.Opacity = 0.30;
+                        if (amb.BtnStartService != null)
+                        {
+                            amb.BtnStartService.IsEnabled = false;
+                            amb.BtnStartService.Opacity = 0.30;
+                        }
                         amb.BtnRestart.IsEnabled = false;
                         amb.BtnRestart.Opacity = 0.30;
                         amb.BtnStop.IsEnabled = false;
@@ -1672,10 +1765,18 @@ namespace TOTVSHub
                         amb.StatusText.Foreground = UiTheme.TextSecondary;
         
                         amb.BtnStart.Visibility = Visibility.Visible;
+                        if (amb.BtnStartService != null) amb.BtnStartService.Visibility = Visibility.Visible;
                         amb.BtnRestart.Visibility = Visibility.Visible;
                         amb.BtnStop.Visibility = Visibility.Visible;
                         amb.BtnStart.IsEnabled = true;
                         amb.BtnStart.Opacity = 1.0;
+                        amb.BtnStart.ToolTip = "Iniciar como Console (appserver.exe -console)";
+                        if (amb.BtnStartService != null)
+                        {
+                            amb.BtnStartService.IsEnabled = true;
+                            amb.BtnStartService.Opacity = 1.0;
+                            amb.BtnStartService.ToolTip = "Iniciar como Serviço Windows (configura [SERVICE] e -install se necessário)";
+                        }
                         amb.BtnRestart.IsEnabled = false;
                         amb.BtnRestart.Opacity = 0.30;
                         amb.BtnStop.IsEnabled = false;

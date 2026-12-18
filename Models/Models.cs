@@ -92,6 +92,7 @@ namespace TOTVSHub
         public TextBlock RamUsageText { get; set; }
         public StackPanel MetricsPanel { get; set; }
         public Button BtnStart { get; set; }
+        public Button BtnStartService { get; set; }
         public Button BtnRestart { get; set; }
         public Button BtnStop { get; set; }
         public Button BtnWeb { get; set; }

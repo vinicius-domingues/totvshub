@@ -703,8 +703,12 @@ namespace TOTVSHub
                         return null;
 
                     Border card = new Border();
-                    card.Background = _dbAccessConfig.IsRunning ? UiTheme.BgCardConsoleActive : UiTheme.BgCard;
-                    card.BorderBrush = _dbAccessConfig.IsRunning ? UiTheme.AccentGreen : UiTheme.BorderSubtle;
+                    card.Background = _dbAccessConfig.IsRunning
+                        ? (_dbAccessConfig.RunningAsService ? UiTheme.BgCardServiceActive : UiTheme.BgCardConsoleActive)
+                        : UiTheme.BgCard;
+                    card.BorderBrush = _dbAccessConfig.IsRunning
+                        ? (_dbAccessConfig.RunningAsService ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : UiTheme.AccentGreen)
+                        : UiTheme.BorderSubtle;
                     card.BorderThickness = new Thickness(1);
                     card.CornerRadius = new CornerRadius(12);
                     card.Padding = new Thickness(16, 14, 16, 14);
@@ -928,6 +932,8 @@ namespace TOTVSHub
                         metaWrap.Children.Add(CreateMetaPill("DBMS", string.Join(", ", dbmsSet.ToArray())));
                     if (!string.IsNullOrEmpty(_dbAccessConfig.BinaryVersion))
                         metaWrap.Children.Add(CreateMetaPill("Binário", _dbAccessConfig.BinaryVersion));
+                    if (_dbAccessConfig.IsRunning)
+                        metaWrap.Children.Add(CreateMetaPill("Modo", _dbAccessConfig.RunningAsService ? "Serviço" : "Console"));
 
                     Grid.SetColumn(metaWrap, 0);
                     metaContainer.Children.Add(metaWrap);
@@ -1028,15 +1034,35 @@ namespace TOTVSHub
                         menuDots.IsOpen = true;
                     };
 
-                    Button btnStart = UiTheme.CreateActionButton(UiTheme.CreatePlayIcon(Brushes.White, 13), "#059669", "#10B981");
-                    btnStart.Width = 34; btnStart.Height = 26; btnStart.Padding = new Thickness(0); btnStart.Margin = new Thickness(0, 2, 0, 2);
-                    btnStart.ToolTip = "Iniciar DBAccess";
-                    btnStart.IsEnabled = !_dbAccessConfig.IsRunning;
-                    btnStart.Opacity = _dbAccessConfig.IsRunning ? 0.3 : 1.0;
-                    btnStart.Click += delegate { IniciarDbAccessAsync(); };
+                    bool runningAsConsole = _dbAccessConfig.IsRunning && !_dbAccessConfig.RunningAsService;
+                    bool runningAsService = _dbAccessConfig.IsRunning && _dbAccessConfig.RunningAsService;
+
+                    Button btnStartConsole = UiTheme.CreateActionButton(UiTheme.CreateTerminalPlayIcon(Brushes.White, 13), "#059669", "#10B981");
+                    btnStartConsole.Width = 34; btnStartConsole.Height = 26; btnStartConsole.Padding = new Thickness(0); btnStartConsole.Margin = new Thickness(0, 2, 4, 2);
+                    btnStartConsole.ToolTip = runningAsService
+                        ? "Alternar para Console (para o Serviço e abre a janela do DBAccess)"
+                        : "Iniciar DBAccess como Console (abre a janela)";
+                    btnStartConsole.IsEnabled = !runningAsConsole;
+                    btnStartConsole.Opacity = runningAsConsole ? 0.3 : 1.0;
+                    btnStartConsole.Click += delegate { IniciarDbAccessComModoAsync(false); };
+
+                    Button btnStartService = UiTheme.CreateActionButton(UiTheme.CreateServiceGearIcon(Brushes.White, 13), "#0284C7", "#0EA5E9");
+                    btnStartService.Width = 34; btnStartService.Height = 26; btnStartService.Padding = new Thickness(0); btnStartService.Margin = new Thickness(0, 2, 0, 2);
+                    btnStartService.ToolTip = runningAsConsole
+                        ? "Alternar para Serviço Windows (encerra o Console e inicia o Serviço)"
+                        : "Iniciar DBAccess como Serviço Windows";
+                    btnStartService.IsEnabled = !runningAsService;
+                    btnStartService.Opacity = runningAsService ? 0.3 : 1.0;
+                    btnStartService.Click += delegate { IniciarDbAccessComModoAsync(true); };
+
+                    StackPanel startRow = new StackPanel();
+                    startRow.Orientation = Orientation.Horizontal;
+                    startRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    startRow.Children.Add(btnStartConsole);
+                    startRow.Children.Add(btnStartService);
 
                     Button btnRestart = UiTheme.CreateActionButton(UiTheme.CreateRestartIcon(Brushes.White, 13), "#D97706", "#F59E0B");
-                    btnRestart.Width = 34; btnRestart.Height = 26; btnRestart.Padding = new Thickness(0); btnRestart.Margin = new Thickness(0, 2, 0, 2);
+                    btnRestart.Width = 34; btnRestart.Height = 26; btnRestart.Padding = new Thickness(0); btnRestart.Margin = new Thickness(0, 2, 4, 2);
                     btnRestart.ToolTip = "Reiniciar DBAccess";
                     btnRestart.IsEnabled = _dbAccessConfig.IsRunning;
                     btnRestart.Opacity = _dbAccessConfig.IsRunning ? 1.0 : 0.3;
@@ -1049,10 +1075,15 @@ namespace TOTVSHub
                     btnStop.Opacity = _dbAccessConfig.IsRunning ? 1.0 : 0.3;
                     btnStop.Click += delegate { PararDbAccessAsync(); };
 
+                    StackPanel ctrlRow = new StackPanel();
+                    ctrlRow.Orientation = Orientation.Horizontal;
+                    ctrlRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    ctrlRow.Children.Add(btnRestart);
+                    ctrlRow.Children.Add(btnStop);
+
                     powerDotsStack.Children.Add(btnDots);
-                    powerDotsStack.Children.Add(btnStart);
-                    powerDotsStack.Children.Add(btnRestart);
-                    powerDotsStack.Children.Add(btnStop);
+                    powerDotsStack.Children.Add(startRow);
+                    powerDotsStack.Children.Add(ctrlRow);
 
                     Grid.SetRow(powerDotsStack, 0);
                     Grid.SetColumn(powerDotsStack, 2);

@@ -547,13 +547,55 @@ namespace TOTVSHub
                     }
                     sw.Stop();
 
+                    bool svcRunning = false;
+                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
+                            {
+                                svcRunning = (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending);
+                            }
+                        }
+                        catch { }
+
+                        if (svcRunning && _dbAccessConfig.ProcessId <= 0)
+                        {
+                            try
+                            {
+                                string safeSvc = _dbAccessConfig.ServiceName.Replace("\\", "\\\\").Replace("'", "\\'");
+                                using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                                    string.Format("SELECT ProcessId FROM Win32_Service WHERE Name = '{0}'", safeSvc)))
+                                {
+                                    foreach (ManagementObject o in s.Get())
+                                    {
+                                        if (o["ProcessId"] != null)
+                                        {
+                                            int svcPid = Convert.ToInt32(o["ProcessId"]);
+                                            if (svcPid > 0)
+                                            {
+                                                _dbAccessConfig.ProcessId = svcPid;
+                                                _dbAccessConfig.IsRunning = true;
+                                                if (string.IsNullOrEmpty(_dbAccessConfig.ProcessName))
+                                                    _dbAccessConfig.ProcessName = "dbaccess";
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+
+                    _dbAccessConfig.RunningAsService = (_dbAccessConfig.IsRunning && svcRunning);
                     _dbAccessConfig.IsPortOpen = portOpen;
                     _dbAccessConfig.LatencyMs = portOpen ? sw.ElapsedMilliseconds : -1;
 
+                    string modoStr = _dbAccessConfig.RunningAsService ? "Serviço" : "Console";
                     if (_dbAccessConfig.IsPortOpen && _dbAccessConfig.IsRunning)
                     {
-                        _dbAccessConfig.StatusSummary = string.Format("Ativo (PID {0}, Porta {1} respondendo em {2}ms)",
-                            _dbAccessConfig.ProcessId, targetPort, _dbAccessConfig.LatencyMs);
+                        _dbAccessConfig.StatusSummary = string.Format("Ativo em {0} (PID {1}, Porta {2} respondendo em {3}ms)",
+                            modoStr, _dbAccessConfig.ProcessId, targetPort, _dbAccessConfig.LatencyMs);
                     }
                     else if (_dbAccessConfig.IsPortOpen)
                     {
@@ -562,8 +604,8 @@ namespace TOTVSHub
                     }
                     else if (_dbAccessConfig.IsRunning)
                     {
-                        _dbAccessConfig.StatusSummary = string.Format("Processo em execução (PID {0}), porta {1} fechada",
-                            _dbAccessConfig.ProcessId, targetPort);
+                        _dbAccessConfig.StatusSummary = string.Format("Ativo em {0} (PID {1}), porta {2} fechada",
+                            modoStr, _dbAccessConfig.ProcessId, targetPort);
                     }
                     else
                     {
@@ -571,48 +613,134 @@ namespace TOTVSHub
                     }
                 }
 
-        private void IniciarDbAccessSync()
+        private string LocalizarExecutavelDbAccess()
                 {
-                    DetectarServicoDbAccess();
-                    bool startedService = false;
+                    if (_dbAccessConfig == null || string.IsNullOrEmpty(_dbAccessConfig.FolderPath))
+                        return null;
+                    string exe64 = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess64.exe");
+                    if (File.Exists(exe64)) return exe64;
+                    string exe32 = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess.exe");
+                    if (File.Exists(exe32)) return exe32;
+                    return null;
+                }
 
-                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+        private bool IniciarDbAccessComoConsoleSync(out string errorDetail)
+                {
+                    errorDetail = null;
+                    // Modo exclusivo: se o DBAccess estiver rodando como Servico ou processo anterior, para primeiro
+                    PararDbAccessSync();
+                    Thread.Sleep(500);
+
+                    string exe = LocalizarExecutavelDbAccess();
+                    if (string.IsNullOrEmpty(exe))
                     {
+                        errorDetail = "Executável dbaccess64.exe / dbaccess.exe não encontrado na pasta configurada do DBAccess.";
+                        return false;
+                    }
+
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = exe;
+                        psi.Arguments = "-console";
+                        psi.WorkingDirectory = _dbAccessConfig.FolderPath;
+                        psi.UseShellExecute = true;
+                        psi.WindowStyle = ProcessWindowStyle.Normal;
+                        Process.Start(psi);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        errorDetail = "Não foi possível abrir o DBAccess em modo Console: " + ex.Message;
+                        return false;
+                    }
+                }
+
+        private bool IniciarDbAccessComoServicoSync(out string errorDetail)
+                {
+                    errorDetail = null;
+                    // Modo exclusivo: encerra qualquer instancia em Console antes de subir o Servico
+                    PararDbAccessSync();
+                    Thread.Sleep(500);
+
+                    DetectarServicoDbAccess();
+
+                    if (!_dbAccessConfig.IsService || string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        string exe = LocalizarExecutavelDbAccess();
+                        if (!string.IsNullOrEmpty(exe))
+                        {
+                            string installCmd = string.Format("/c cd /d \"{0}\" && \"{1}\" -install", _dbAccessConfig.FolderPath, exe);
+                            if (NativeWin32.IsCurrentProcessElevated())
+                                ExecutarComandoSilencioso("cmd.exe", installCmd, 12000);
+                            else
+                                ExecutarComandoElevado("cmd.exe", installCmd, 15000);
+
+                            Thread.Sleep(1000);
+                            DetectarServicoDbAccess();
+                        }
+                    }
+
+                    if (!_dbAccessConfig.IsService || string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        errorDetail = "Nenhum serviço do Windows encontrado para o DBAccess (e não foi possível registrar automaticamente com -install). Execute como Administrador ou registre o serviço primeiro.";
+                        return false;
+                    }
+
+                    bool startedService = false;
+                    try
+                    {
+                        using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
+                        {
+                            if (sc.Status != ServiceControllerStatus.Running && sc.Status != ServiceControllerStatus.StartPending)
+                            {
+                                sc.Start();
+                                sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
+                                startedService = true;
+                            }
+                            else
+                            {
+                                startedService = true;
+                            }
+                        }
+                    }
+                    catch { }
+
+                    if (!startedService)
+                    {
+                        string safeSvc = _dbAccessConfig.ServiceName.Replace("\"", "");
+                        string startCmd = string.Format("/c net.exe start \"{0}\" || sc.exe start \"{0}\"", safeSvc);
+                        if (!NativeWin32.IsCurrentProcessElevated())
+                            ExecutarComandoElevado("cmd.exe", startCmd, 15000);
+                        else
+                            ExecutarComandoSilencioso("cmd.exe", startCmd, 10000);
+
+                        Thread.Sleep(800);
                         try
                         {
                             using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
                             {
-                                if (sc.Status != ServiceControllerStatus.Running && sc.Status != ServiceControllerStatus.StartPending)
-                                {
-                                    sc.Start();
-                                    sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8));
-                                    startedService = true;
-                                }
-                                else
-                                {
-                                    startedService = true;
-                                }
+                                startedService = (sc.Status == ServiceControllerStatus.Running || sc.Status == ServiceControllerStatus.StartPending);
                             }
                         }
                         catch { }
                     }
 
-                    if (!startedService && !string.IsNullOrEmpty(_dbAccessConfig.FolderPath))
+                    if (!startedService)
                     {
-                        try
-                        {
-                            string exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess64.exe");
-                            if (!File.Exists(exe)) exe = Path.Combine(_dbAccessConfig.FolderPath, "dbaccess.exe");
-                            if (File.Exists(exe))
-                            {
-                                ProcessStartInfo psi = new ProcessStartInfo(exe);
-                                psi.WorkingDirectory = _dbAccessConfig.FolderPath;
-                                psi.UseShellExecute = true;
-                                Process.Start(psi);
-                            }
-                        }
-                        catch { }
+                        errorDetail = string.Format("Não foi possível iniciar o serviço \"{0}\" do DBAccess. Verifique privilégios de Administrador e o log do Windows.", _dbAccessConfig.ServiceName);
                     }
+                    return startedService;
+                }
+
+        private void IniciarDbAccessSync()
+                {
+                    string err;
+                    DetectarServicoDbAccess();
+                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                        IniciarDbAccessComoServicoSync(out err);
+                    else
+                        IniciarDbAccessComoConsoleSync(out err);
                 }
 
         private void PararDbAccessSync()
@@ -678,17 +806,70 @@ namespace TOTVSHub
                         EncerrarPidComForca(pid);
                     }
 
+                    Thread.Sleep(350);
+
+                    List<int> stillAlivePids = new List<int>();
+                    foreach (int pid in pids)
+                    {
+                        if (NativeWin32.IsProcessAlive(pid))
+                            stillAlivePids.Add(pid);
+                    }
+
+                    bool serviceStillRunning = false;
+                    if (_dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                    {
+                        try
+                        {
+                            using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
+                            {
+                                if (sc.Status != ServiceControllerStatus.Stopped)
+                                    serviceStillRunning = true;
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (stillAlivePids.Count > 0 || serviceStillRunning)
+                    {
+                        List<string> cmds = new List<string>();
+                        if (serviceStillRunning && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                        {
+                            string safeSvc = _dbAccessConfig.ServiceName.Replace("\"", "");
+                            cmds.Add(string.Format("sc.exe stop \"{0}\"", safeSvc));
+                            cmds.Add(string.Format("net.exe stop \"{0}\" /y", safeSvc));
+                        }
+                        if (stillAlivePids.Count > 0)
+                        {
+                            StringBuilder tk = new StringBuilder("taskkill.exe /F /T");
+                            foreach (int pid in stillAlivePids)
+                            {
+                                tk.Append(" /PID ");
+                                tk.Append(pid);
+                            }
+                            cmds.Add(tk.ToString());
+                        }
+                        string fullCmd = string.Join(" & ", cmds.ToArray());
+                        if (!NativeWin32.IsCurrentProcessElevated())
+                            ExecutarComandoElevado("cmd.exe", "/c " + fullCmd, 12000);
+                        else
+                            ExecutarComandoSilencioso("cmd.exe", "/c " + fullCmd, 8000);
+                    }
+
                     int waited = 0;
-                    while (waited < 4000)
+                    while (waited < 5000)
                     {
                         bool anyAlive = false;
                         foreach (int pid in pids)
                         {
+                            if (NativeWin32.IsProcessAlive(pid)) { anyAlive = true; break; }
+                        }
+                        if (!anyAlive && _dbAccessConfig.IsService && !string.IsNullOrEmpty(_dbAccessConfig.ServiceName))
+                        {
                             try
                             {
-                                using (Process p = Process.GetProcessById(pid))
+                                using (ServiceController sc = new ServiceController(_dbAccessConfig.ServiceName))
                                 {
-                                    if (!p.HasExited) { anyAlive = true; break; }
+                                    if (sc.Status != ServiceControllerStatus.Stopped) anyAlive = true;
                                 }
                             }
                             catch { }
@@ -699,25 +880,63 @@ namespace TOTVSHub
                     }
                 }
 
-        private void IniciarDbAccessAsync()
+        private void IniciarDbAccessComModoAsync(bool asService)
                 {
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        string errorDetail = null;
                         try
                         {
-                            IniciarDbAccessSync();
-                            Thread.Sleep(1200);
-                            TestarStatusDbAccess();
-                            if (_dbAccessConfig.IsRunning)
-                                { RegistrarUsoFuncionalidade("iniciou DBAccess"); NotificarWindows("DBAccess Iniciado", "Serviço/processo do DBAccess está em execução."); }
+                            if (asService)
+                                IniciarDbAccessComoServicoSync(out errorDetail);
                             else
-                                NotificarWindows("Falha ao Iniciar DBAccess", "Não foi possível confirmar a inicialização do DBAccess.", System.Windows.Forms.ToolTipIcon.Warning);
+                                IniciarDbAccessComoConsoleSync(out errorDetail);
+
+                            int waited = 0;
+                            while (waited < 8000)
+                            {
+                                Thread.Sleep(500);
+                                waited += 500;
+                                TestarStatusDbAccess();
+                                if (_dbAccessConfig.IsRunning && (_dbAccessConfig.RunningAsService == asService || !asService))
+                                    break;
+                            }
+
+                            string modoLabel = asService ? "Serviço" : "Console";
+                            if (_dbAccessConfig.IsRunning)
+                            {
+                                RegistrarUsoFuncionalidade(asService ? "iniciou DBAccess como serviço" : "iniciou DBAccess como console");
+                                NotificarWindows("DBAccess Iniciado (" + modoLabel + ")",
+                                    string.Format("DBAccess está em execução em modo {0}.", modoLabel));
+                            }
+                            else
+                            {
+                                NotificarWindows("Falha ao Iniciar DBAccess (" + modoLabel + ")",
+                                    !string.IsNullOrEmpty(errorDetail) ? errorDetail : "Não foi possível confirmar a inicialização do DBAccess.",
+                                    System.Windows.Forms.ToolTipIcon.Warning);
+
+                                if (!string.IsNullOrEmpty(errorDetail))
+                                {
+                                    string capturedErr = errorDetail;
+                                    Dispatcher.BeginInvoke(new Action(delegate
+                                    {
+                                        if (IsVisible)
+                                            StyledDialog.Info(this, "Falha ao Iniciar DBAccess (" + modoLabel + ")", capturedErr);
+                                    }));
+                                }
+                            }
                         }
                         finally
                         {
                             CarregarDadosDbAccessAsync();
                         }
                     });
+                }
+
+        private void IniciarDbAccessAsync()
+                {
+                    DetectarServicoDbAccess();
+                    IniciarDbAccessComModoAsync(_dbAccessConfig != null && _dbAccessConfig.IsService);
                 }
 
         private void PararDbAccessAsync()
@@ -741,19 +960,33 @@ namespace TOTVSHub
 
         private void ReiniciarDbAccessAsync()
                 {
+                    bool wasService = _dbAccessConfig != null && _dbAccessConfig.RunningAsService;
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        string errorDetail = null;
                         try
                         {
                             PararDbAccessSync();
-                            Thread.Sleep(1000);
-                            IniciarDbAccessSync();
-                            Thread.Sleep(1200);
-                            TestarStatusDbAccess();
-                            if (_dbAccessConfig.IsRunning)
-                                { RegistrarUsoFuncionalidade("reiniciou DBAccess"); NotificarWindows("DBAccess Reiniciado", "Serviço/processo do DBAccess reiniciado com sucesso."); }
+                            Thread.Sleep(800);
+                            if (wasService)
+                                IniciarDbAccessComoServicoSync(out errorDetail);
                             else
-                                NotificarWindows("Falha ao Reiniciar DBAccess", "DBAccess não voltou a rodar após o reinício.", System.Windows.Forms.ToolTipIcon.Warning);
+                                IniciarDbAccessComoConsoleSync(out errorDetail);
+
+                            int waited = 0;
+                            while (waited < 8000)
+                            {
+                                Thread.Sleep(500);
+                                waited += 500;
+                                TestarStatusDbAccess();
+                                if (_dbAccessConfig.IsRunning) break;
+                            }
+
+                            string modoLabel = wasService ? "Serviço" : "Console";
+                            if (_dbAccessConfig.IsRunning)
+                                { RegistrarUsoFuncionalidade("reiniciou DBAccess"); NotificarWindows("DBAccess Reiniciado", string.Format("DBAccess reiniciado em modo {0} com sucesso.", modoLabel)); }
+                            else
+                                NotificarWindows("Falha ao Reiniciar DBAccess", !string.IsNullOrEmpty(errorDetail) ? errorDetail : "DBAccess não voltou a rodar após o reinício.", System.Windows.Forms.ToolTipIcon.Warning);
                         }
                         finally
                         {

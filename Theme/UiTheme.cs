@@ -16,7 +16,7 @@ namespace TOTVSHub
 {
     public static class UiTheme
     {
-        public const string AppVersion = "3.7.0";
+        public const string AppVersion = "3.8.0";
         public const string DefaultUpdateDriveUrl = "https://drive.google.com/drive/folders/1pQg_KaK9O5BuiwxVNaCD5ZmQAKjwQTxl?hl=pt-br";
 
         // Tom azul unico padronizado para todos os botoes azuis e toggles
@@ -534,6 +534,96 @@ namespace TOTVSHub
             icon.VerticalAlignment = VerticalAlignment.Center;
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             return icon;
+        }
+
+        // Icone de Console / Terminal (Iniciar como Console)
+        public static UIElement CreateTerminalPlayIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path icon = new System.Windows.Shapes.Path();
+            icon.Data = Geometry.Parse("M 3,5 C 3,3.9 3.9,3 5,3 L 19,3 C 20.1,3 21,3.9 21,5 L 21,19 C 21,20.1 20.1,21 19,21 L 5,21 C 3.9,21 3,20.1 3,19 Z M 7,9 L 11,12.5 L 7,16 M 12.5,16 L 17,16");
+            icon.Stroke = strokeBrush;
+            icon.StrokeThickness = 1.9;
+            icon.StrokeStartLineCap = PenLineCap.Round;
+            icon.StrokeEndLineCap = PenLineCap.Round;
+            icon.StrokeLineJoin = PenLineJoin.Round;
+            icon.Width = size;
+            icon.Height = size;
+            icon.Stretch = Stretch.Uniform;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            return icon;
+        }
+
+        // Icone de Servico Windows (Engrenagem limpa)
+        public static UIElement CreateServiceGearIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path icon = new System.Windows.Shapes.Path();
+            icon.Data = Geometry.Parse("M 12,8.5 A 3.5,3.5 0 1 0 12,15.5 A 3.5,3.5 0 1 0 12,8.5 Z M 19.4,15 A 1.65,1.65 0 0 0 19.73,16.82 L 19.79,16.88 A 2,2 0 1 1 16.96,19.71 L 16.9,19.65 A 1.65,1.65 0 0 0 15.08,19.32 A 1.65,1.65 0 0 0 14,20.84 L 14,21 A 2,2 0 1 1 10,21 L 10,20.91 A 1.65,1.65 0 0 0 8.92,19.4 A 1.65,1.65 0 0 0 7.1,19.73 L 7.04,19.79 A 2,2 0 1 1 4.21,16.96 L 4.27,16.9 A 1.65,1.65 0 0 0 4.6,15.08 A 1.65,1.65 0 0 0 3.08,14 L 3,14 A 2,2 0 1 1 3,10 L 3.09,10 A 1.65,1.65 0 0 0 4.6,8.92 A 1.65,1.65 0 0 0 4.27,7.1 L 4.21,7.04 A 2,2 0 1 1 7.04,4.21 L 7.1,4.27 A 1.65,1.65 0 0 0 8.92,4.6 L 9,4.6 A 1.65,1.65 0 0 0 10,3.09 L 10,3 A 2,2 0 1 1 14,3 L 14,3.09 A 1.65,1.65 0 0 0 15,4.6 A 1.65,1.65 0 0 0 16.82,4.27 L 16.88,4.21 A 2,2 0 1 1 19.71,7.04 L 19.65,7.1 A 1.65,1.65 0 0 0 19.32,8.92 L 19.32,9 A 1.65,1.65 0 0 0 20.84,10 L 21,10 A 2,2 0 1 1 21,14 L 20.91,14 A 1.65,1.65 0 0 0 19.4,15 Z");
+            icon.Stroke = strokeBrush;
+            icon.StrokeThickness = 1.75;
+            icon.StrokeStartLineCap = PenLineCap.Round;
+            icon.StrokeEndLineCap = PenLineCap.Round;
+            icon.StrokeLineJoin = PenLineJoin.Round;
+            icon.Width = size;
+            icon.Height = size;
+            icon.Stretch = Stretch.Uniform;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            return icon;
+        }
+
+        // Icone de Dicionario / Livro aberto (Atualizar dicionario - Expedicao Continua)
+        public static UIElement CreateDictionaryBookIcon(Brush strokeBrush, double size = 14)
+        {
+            System.Windows.Shapes.Path icon = new System.Windows.Shapes.Path();
+            icon.Data = Geometry.Parse("M 2,5 C 2,4.4 2.4,4 3,4 L 8.5,4 C 10.4,4 12,5.3 12,7 L 12,20 C 12,18.6 10.6,17.5 8.8,17.5 L 3,17.5 C 2.4,17.5 2,17.1 2,16.5 Z M 22,5 C 22,4.4 21.6,4 21,4 L 15.5,4 C 13.6,4 12,5.3 12,7 L 12,20 C 12,18.6 13.4,17.5 15.2,17.5 L 21,17.5 C 21.6,17.5 22,17.1 22,16.5 Z M 5.5,8.5 L 9,8.5 M 5.5,12 L 9,12 M 15,8.5 L 18.5,8.5 M 15,12 L 18.5,12");
+            icon.Stroke = strokeBrush;
+            icon.StrokeThickness = 1.75;
+            icon.StrokeStartLineCap = PenLineCap.Round;
+            icon.StrokeEndLineCap = PenLineCap.Round;
+            icon.StrokeLineJoin = PenLineJoin.Round;
+            icon.Width = size;
+            icon.Height = size;
+            icon.Stretch = Stretch.Uniform;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            return icon;
+        }
+
+        // Icone oficial estilizado do Visual Studio Code (fita azul)
+        public static UIElement CreateVsCodeRibbonIcon(double size = 14)
+        {
+            Viewbox vb = new Viewbox();
+            vb.Width = size;
+            vb.Height = size;
+            vb.Stretch = Stretch.Uniform;
+            vb.VerticalAlignment = VerticalAlignment.Center;
+            vb.HorizontalAlignment = HorizontalAlignment.Center;
+
+            Canvas cv = new Canvas();
+            cv.Width = 24;
+            cv.Height = 24;
+
+            // Faixa traseira escura
+            System.Windows.Shapes.Path pBack = new System.Windows.Shapes.Path();
+            pBack.Data = Geometry.Parse("M 17.5,2.2 L 21.8,4.3 L 21.8,19.7 L 17.5,21.8 L 17.5,2.2 Z");
+            pBack.Fill = BrushFromHex("#1F9CF0");
+            cv.Children.Add(pBack);
+
+            // Diagonal inferior
+            System.Windows.Shapes.Path pBottom = new System.Windows.Shapes.Path();
+            pBottom.Data = Geometry.Parse("M 2.3,8.5 L 4.3,6.9 L 17.5,16.9 L 17.5,21.8 L 2.3,8.5 Z");
+            pBottom.Fill = BrushFromHex("#0065A9");
+            cv.Children.Add(pBottom);
+
+            // Diagonal superior
+            System.Windows.Shapes.Path pTop = new System.Windows.Shapes.Path();
+            pTop.Data = Geometry.Parse("M 2.3,15.5 L 4.3,17.1 L 17.5,7.1 L 17.5,2.2 L 2.3,15.5 Z");
+            pTop.Fill = BrushFromHex("#007ACC");
+            cv.Children.Add(pTop);
+
+            vb.Child = cv;
+            return vb;
         }
 
         // Icone de X (Parar)

@@ -759,6 +759,168 @@ namespace TOTVSHub
         }
 
         // =====================================================================
+        // ACAO DO APPSERVER: ATUALIZAR FONTES (SYNC servers.json + ABRIR VSCODE)
+        // =====================================================================
+        private static string LocalizarExecutavelVsCode()
+        {
+            List<string> candidates = new List<string>();
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(localApp))
+                    candidates.Add(Path.Combine(localApp, @"Programs\Microsoft VS Code\Code.exe"));
+            }
+            catch { }
+
+            candidates.Add(@"C:\Program Files\Microsoft VS Code\Code.exe");
+            candidates.Add(@"C:\Program Files (x86)\Microsoft VS Code\Code.exe");
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (File.Exists(candidates[i]))
+                    return candidates[i];
+            }
+
+            try
+            {
+                string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+                string[] dirs = pathEnv.Split(';');
+                for (int i = 0; i < dirs.Length; i++)
+                {
+                    string d = (dirs[i] ?? "").Trim().Trim('"');
+                    if (string.IsNullOrEmpty(d)) continue;
+                    string cExe = Path.Combine(d, "Code.exe");
+                    if (File.Exists(cExe)) return cExe;
+                    string cCmd = Path.Combine(d, "code.cmd");
+                    if (File.Exists(cCmd)) return cCmd;
+                }
+            }
+            catch { }
+
+            return null;
+        }
+
+        private void AtualizarFontesVsCode(AmbienteInfo amb)
+        {
+            if (amb == null) return;
+            if (!GarantirCaminhosTdsVsCode(true, false)) return;
+            if (string.IsNullOrWhiteSpace(_tdsServersJsonPath))
+            {
+                StyledDialog.Info(this, "Atualizar Fontes (VS Code)", "Caminho do servers.json não informado.");
+                return;
+            }
+
+            try
+            {
+                int tcpPort = 1234;
+                if (!string.IsNullOrWhiteSpace(amb.TcpPort))
+                    int.TryParse(amb.TcpPort.Trim(), out tcpPort);
+
+                string envName = !string.IsNullOrWhiteSpace(amb.NomeIni) ? amb.NomeIni.Trim() : (amb.PastaBase ?? "PROTHEUS");
+
+                Dictionary<string, object> rootObj = LerJsonDicionario(_tdsServersJsonPath);
+                if (!rootObj.ContainsKey("version")) rootObj["version"] = "0.2.2";
+                if (!rootObj.ContainsKey("includes")) rootObj["includes"] = new string[] { "" };
+                if (!rootObj.ContainsKey("permissions"))
+                {
+                    Dictionary<string, object> perms = new Dictionary<string, object>();
+                    perms["authorizationtoken"] = "";
+                    rootObj["permissions"] = perms;
+                }
+                if (!rootObj.ContainsKey("connectedServer"))
+                    rootObj["connectedServer"] = new Dictionary<string, object>();
+
+                List<Dictionary<string, object>> configs = ObterListaConfiguracoes(rootObj);
+
+                string defaultInclude = @"C:\TOTVS\include";
+                foreach (Dictionary<string, object> existing in configs)
+                {
+                    if (existing.ContainsKey("includes") && existing["includes"] is ArrayList)
+                    {
+                        ArrayList incArr = (ArrayList)existing["includes"];
+                        if (incArr.Count > 0 && incArr[0] != null && !string.IsNullOrWhiteSpace(incArr[0].ToString()))
+                        {
+                            defaultInclude = incArr[0].ToString();
+                            break;
+                        }
+                    }
+                }
+
+                Dictionary<string, object> match = configs.FirstOrDefault(c =>
+                    string.Equals(GetDictString(c, "name"), envName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(GetDictString(c, "environment"), envName, StringComparison.OrdinalIgnoreCase));
+
+                string serverId;
+                if (match == null)
+                {
+                    serverId = GerarIdAleatorioTds();
+                    match = new Dictionary<string, object>();
+                    match["id"] = serverId;
+                    match["type"] = "totvs_server_protheus";
+                    match["name"] = envName;
+                    match["port"] = tcpPort;
+                    match["address"] = "localhost";
+                    match["buildVersion"] = "";
+                    match["secure"] = false;
+                    match["includes"] = new string[] { defaultInclude };
+                    match["environments"] = new string[] { envName };
+                    match["username"] = "admin";
+                    match["environment"] = envName;
+                    configs.Add(match);
+                }
+                else
+                {
+                    serverId = GetDictString(match, "id");
+                    if (string.IsNullOrWhiteSpace(serverId))
+                    {
+                        serverId = GerarIdAleatorioTds();
+                        match["id"] = serverId;
+                    }
+                    match["name"] = envName;
+                    match["port"] = tcpPort;
+                    match["address"] = "localhost";
+                    match["environment"] = envName;
+                    match["environments"] = new string[] { envName };
+                }
+
+                rootObj["configurations"] = configs;
+                // Define este ambiente como o servidor selecionado/pre-preenchido pela extensao TDS-VSCode ao abrir
+                rootObj["lastConnectedServer"] = serverId;
+
+                GravarJsonDicionario("servers", _tdsServersJsonPath, rootObj);
+
+                if (_currentTab == HubActiveTab.TdsVsCode)
+                    RenderizarConteudoTdsVsCode();
+
+                string vscodeExe = LocalizarExecutavelVsCode();
+                if (string.IsNullOrEmpty(vscodeExe))
+                {
+                    RegistrarUsoFuncionalidade("atualizou fontes no VSCode");
+                    StyledDialog.Info(this,
+                        "VS Code não encontrado",
+                        string.Format("O ambiente '{0}' já foi preenchido e definido como ativo no servers.json do TDS-VSCode!", envName),
+                        "Porém não encontramos o executável Code.exe automaticamente. Abra o Visual Studio Code manualmente e a extensão TOTVS já carregará o servidor configurado.");
+                    return;
+                }
+
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = vscodeExe;
+                psi.UseShellExecute = true;
+                if (vscodeExe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+                    psi.WindowStyle = ProcessWindowStyle.Hidden;
+                Process.Start(psi);
+
+                RegistrarUsoFuncionalidade("atualizou fontes no VSCode");
+                NotificarWindows("VS Code Aberto — Atualizar Fontes",
+                    string.Format("Ambiente {0} (localhost:{1}) pré-selecionado no TDS-VSCode.", envName, tcpPort));
+            }
+            catch (Exception ex)
+            {
+                StyledDialog.Info(this, "Erro ao Abrir VS Code", "Não foi possível preparar o TDS-VSCode ou iniciar o VS Code.", ex.Message);
+            }
+        }
+
+        // =====================================================================
         // ACAO 2 DO APPSERVER: CONFIGURAR DEBUG VSCODE (launch.json)
         // =====================================================================
         private void ConfigurarDebugVsCode(AmbienteInfo amb)
