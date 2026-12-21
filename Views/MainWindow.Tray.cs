@@ -231,7 +231,7 @@ namespace TOTVSHub
                 return;
             }
 
-            string url = string.Format("http://localhost:{0}", targetPort);
+            string url = useWebApp ? string.Format("http://localhost:{0}", targetPort) : string.Format("http://localhost:{0}/webapp", targetPort);
             if (amb.State == EnvRunState.Active)
             {
                 AbrirUrlNoNavegador(url, 0);
@@ -390,7 +390,7 @@ namespace TOTVSHub
 
                         if (!string.IsNullOrEmpty(captured.TcpPort))
                         {
-                            var tcpItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (tcp) (:{0})", captured.TcpPort));
+                            var tcpItem = new System.Windows.Forms.ToolStripMenuItem(string.Format("    Protheus (tcp) (:{0}/webapp)", captured.TcpPort));
                             tcpItem.ForeColor = Color.FromArgb(56, 189, 248);
                             tcpItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { AbrirTcpNavegador(captured); })); };
                             _trayMenu.Items.Add(tcpItem);
@@ -450,7 +450,7 @@ namespace TOTVSHub
                         startTcpItem.ForeColor = Color.FromArgb(74, 222, 128);
                         startTcpItem.Enabled = hasTcp;
                         startTcpItem.ToolTipText = hasTcp
-                            ? string.Format("Iniciar e abrir http://localhost:{0}", captured.TcpPort)
+                            ? string.Format("Iniciar e abrir http://localhost:{0}/webapp", captured.TcpPort)
                             : "Porta TCP não configurada no appserver.ini";
                         startTcpItem.Click += delegate { Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { IniciarProtheusComModo(captured, "tcp"); })); };
                         _trayMenu.Items.Add(startTcpItem);

@@ -1189,7 +1189,7 @@ namespace TOTVSHub
 
                     Button btnTcp = UiTheme.CreateWebLinkButton("Protheus (tcp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnTcp.ToolTip = !string.IsNullOrEmpty(amb.TcpPort)
-                        ? string.Format("Abrir http://localhost:{0}", amb.TcpPort)
+                        ? string.Format("Abrir http://localhost:{0}/webapp", amb.TcpPort)
                         : "Porta TCP não configurada no appserver.ini";
                     if (string.IsNullOrEmpty(amb.TcpPort))
                         btnTcp.Opacity = 0.50;

@@ -340,7 +340,7 @@ namespace TOTVSHub
                     }
 
                     SalvarPreferenciaModoProtheus(amb, "tcp");
-                    string url = string.Format("http://localhost:{0}", amb.TcpPort);
+                    string url = string.Format("http://localhost:{0}/webapp", amb.TcpPort);
                     if (amb.State == EnvRunState.Initializing)
                     {
                         AbrirUrlNoNavegador(url, _browserDelaySeconds);
@@ -1527,11 +1527,13 @@ namespace TOTVSHub
                     if (string.IsNullOrWhiteSpace(port))
                         return null;
 
+                    bool isTcpMode = string.Equals(modoUsado, "Protheus (tcp)", StringComparison.OrdinalIgnoreCase);
+                    string basePath = isTcpMode ? string.Format("http://localhost:{0}/webapp", port) : string.Format("http://localhost:{0}", port);
                     string envParam = !string.IsNullOrWhiteSpace(amb.NomeIni) ? Uri.EscapeDataString(amb.NomeIni.Trim()) : "";
                     if (!string.IsNullOrEmpty(envParam))
-                        return string.Format("http://localhost:{0}/?StartProg=UPDDISTR&Env={1}&P=UPDDISTR&E={1}", port, envParam);
+                        return string.Format("{0}/?StartProg=UPDDISTR&Env={1}&P=UPDDISTR&E={1}", basePath, envParam);
 
-                    return string.Format("http://localhost:{0}/?StartProg=UPDDISTR&P=UPDDISTR", port);
+                    return string.Format("{0}/?StartProg=UPDDISTR&P=UPDDISTR", basePath);
                 }
 
         private bool InativarRestEWebServicesNoIni(AmbienteInfo amb)
