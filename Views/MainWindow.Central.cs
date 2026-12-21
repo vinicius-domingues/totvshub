@@ -975,25 +975,9 @@ namespace TOTVSHub
             desc.Foreground = UiTheme.TextSecondary;
             desc.FontSize = 11.5;
             desc.TextWrapping = TextWrapping.Wrap;
-            desc.Margin = new Thickness(0, 10, 0, 12);
+            desc.Margin = new Thickness(0, 10, 0, 2);
             Grid.SetRow(desc, 1);
             g.Children.Add(desc);
-
-            DockPanel footer = new DockPanel();
-            TextBlock actionHint = new TextBlock
-            {
-                Text = (optCount > 0 || captured.CustomAction != null || string.IsNullOrWhiteSpace(captured.DirectUrl))
-                    ? "Abrir opções →"
-                    : "Abrir download →",
-                Foreground = UiTheme.AccentLightBlue,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
-            DockPanel.SetDock(actionHint, Dock.Right);
-            footer.Children.Add(actionHint);
-            Grid.SetRow(footer, 2);
-            g.Children.Add(footer);
 
             card.Child = g;
 
