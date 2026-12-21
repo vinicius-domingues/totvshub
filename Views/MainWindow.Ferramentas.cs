@@ -930,6 +930,28 @@ namespace TOTVSHub
                 null);
             toolsWrap.Children.Add(contentMakerCard);
 
+            // Card 5: TOTVS Scope (ferramenta nativa — nao removivel)
+            Border scopeCard = CriarCardFerramentaAtalho(
+                "TOTVS Scope",
+                "Logs • Leitor de Todos os Logs",
+                "Leitor de todos os logs do Protheus (travas, MSRLOCK, erros e operações) diretamente no navegador.",
+                "TOTVS",
+                "#FF7A00",
+                UiTheme.IsDark ? "#2A1608" : "#FFF7ED",
+                "#FF7A00",
+                CriarIconeTotvsScope(36),
+                "scope.totvs.io",
+                "Abrir Scope →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu TOTVS Scope por Ferramentas");
+                    AbrirNavegadorPadraoDoSistema("https://scope.totvs.io/home");
+                },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(scopeCard);
+
             // Cards personalizados adicionados pelo usuario (executaveis do Windows / links)
             foreach (CustomToolEntry ct in _customTools)
             {
@@ -4657,7 +4679,7 @@ namespace TOTVSHub
             bool ok = StyledDialog.AskYesNo(this,
                 "Restaurar Ferramentas",
                 "Deseja restaurar a aba Ferramentas para o padrão original?",
-                "As ferramentas nativas (SSMS, Visual Studio Code, Azure DevOps e TOTVS ContentMaker) serão mantidas e todas as ferramentas personalizadas serão removidas.");
+                "As ferramentas nativas (SSMS, Visual Studio Code, Azure DevOps, TOTVS ContentMaker e TOTVS Scope) serão mantidas e todas as ferramentas personalizadas serão removidas.");
             if (!ok) return;
 
             try
@@ -5367,6 +5389,30 @@ namespace TOTVSHub
             bg.Background = new LinearGradientBrush(
                 Color.FromRgb(12, 212, 245),
                 Color.FromRgb(0, 185, 224),
+                45);
+            bg.HorizontalAlignment = HorizontalAlignment.Center;
+            bg.VerticalAlignment = VerticalAlignment.Center;
+
+            UIElement totvsSym = TotvsLogo.CreateTotvsWhiteSvgLogo(_cachedSvgPath, size * 0.68);
+            System.Windows.Shapes.Path symPath = totvsSym as System.Windows.Shapes.Path;
+            if (symPath != null)
+            {
+                symPath.Fill = Brushes.Black;
+            }
+            bg.Child = totvsSym;
+            return bg;
+        }
+
+        // Icone oficial TOTVS Scope (quadrado laranja arredondado com simbolo TOTVS preto)
+        private UIElement CriarIconeTotvsScope(double size)
+        {
+            Border bg = new Border();
+            bg.Width = size;
+            bg.Height = size;
+            bg.CornerRadius = new CornerRadius(size * 0.26);
+            bg.Background = new LinearGradientBrush(
+                Color.FromRgb(255, 140, 26),
+                Color.FromRgb(249, 115, 22),
                 45);
             bg.HorizontalAlignment = HorizontalAlignment.Center;
             bg.VerticalAlignment = VerticalAlignment.Center;
