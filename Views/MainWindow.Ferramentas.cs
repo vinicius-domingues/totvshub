@@ -841,21 +841,7 @@ namespace TOTVSHub
             };
             DockPanel.SetDock(histSummary, Dock.Left);
             footer.Children.Add(histSummary);
-
-            TextBlock openTxt = new TextBlock
-            {
-                Text = (_ssmsConnected || _ssmsHasSavedConn)
-                    ? ("Abrir " + ObterRotuloUltimaFuncionalidadeSsms() + " →")
-                    : "Conectar ao Servidor →",
-                Foreground = UiTheme.AccentLightBlue,
-                FontSize = 12,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _ssmsToolCardOpenText = openTxt;
-            DockPanel.SetDock(openTxt, Dock.Right);
-            footer.Children.Add(openTxt);
+            _ssmsToolCardOpenText = null;
 
             Grid.SetRow(footer, 2);
             cardGrid.Children.Add(footer);
@@ -5199,18 +5185,6 @@ namespace TOTVSHub
             };
             DockPanel.SetDock(leftLbl, Dock.Left);
             footer.Children.Add(leftLbl);
-
-            TextBlock openTxt = new TextBlock
-            {
-                Text = footerActionText,
-                Foreground = UiTheme.AccentLightBlue,
-                FontSize = 12,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            DockPanel.SetDock(openTxt, Dock.Right);
-            footer.Children.Add(openTxt);
 
             Grid.SetRow(footer, 2);
             cardGrid.Children.Add(footer);
