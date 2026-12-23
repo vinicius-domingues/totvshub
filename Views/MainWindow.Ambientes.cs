@@ -387,6 +387,15 @@ namespace TOTVSHub
             rightTools.Orientation = Orientation.Horizontal;
             rightTools.VerticalAlignment = VerticalAlignment.Center;
 
+            Button btnCriarProtheus = UiTheme.CreateActionButton("+ Criar Ambiente", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnCriarProtheus.Height = 34;
+            btnCriarProtheus.Padding = new Thickness(12, 0, 12, 0);
+            btnCriarProtheus.Margin = new Thickness(0, 0, 10, 0);
+            btnCriarProtheus.FontSize = 11.5;
+            btnCriarProtheus.ToolTip = "Criador completo de ambientes Protheus (Bundle + appserver.ini + SQL + ODBC + DBAccess)";
+            btnCriarProtheus.Click += delegate { AbrirCriadorAmbienteProtheus(); };
+            rightTools.Children.Add(btnCriarProtheus);
+
             Button btnCmdPalette = UiTheme.CreateActionButton("⌘ Ctrl+K", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
             btnCmdPalette.Height = 34;
             btnCmdPalette.Padding = new Thickness(10, 0, 10, 0);

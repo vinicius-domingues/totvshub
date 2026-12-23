@@ -7,7 +7,7 @@ Write-Host '========================================================' -Foregroun
 $rootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $issPath = Join-Path $rootDir 'scripts\installer.iss'
-$version = '3.19.0'
+$version = '3.20.0'
 if (Test-Path $issPath) {
     $match = Select-String -Path $issPath -Pattern '#define MyAppVersion "([^"]+)"'
     if ($match -and $match.Matches.Groups.Count -gt 1) {
@@ -69,6 +69,12 @@ $lines += @(
 '---',
 '',
 "## 🚀 Novidades desta Versão (v$version)",
+'- **Criador Completo de Ambientes Protheus (Assistente 6 Etapas)**:',
+'  - **Download de Bundles Oficiais (Arte TOTVS)**: catálogo de versões/SO (`12.1.2210` a `12.1.2610`, Windows/Linux) com consulta ao vivo em `arte.engpro.totvs.com.br/engenharia/bundles/protheus/`, cache local reaproveitável e seleção de arquivo `.zip` local.',
+'  - **Organização Automática**: extração de `protheus` e `tec`, remoção de `init.bat`/`contents.txt`, limpeza de `.pfs`/`.pss` e arquivos não-`.xnu` de menus, e criação de atalhos `appserver.exe -console` (pasta do AppServer e Área de Trabalho).',
+'  - **Preview Interativo do `appserver.ini`**: geração a partir de base modelo existente ou template limpo com substituição automática de seção, caminhos, `DBAlias`, `SpecialKey` e sugestão automática de portas livres (TCP, WebApp e REST) editável em tela.',
+'  - **Banco SQL Server, ODBC 64-bit e DBAccess**: criação automatizada do banco com `COLLATE Latin1_General_BIN`, registro de DSN ODBC 64-bit (Sistema ou Usuário) e configuração do alias no `dbaccess.ini` com atalhos para `odbcad32.exe` e `dbmonitor.exe`.',
+'  - **Primeiro Acesso Guiado**: ações diretas para subir o AppServer, abrir WebApp em `SIGACFG` / `SIGAMDI` e checklist interativo da rotina `CFGA040` (Inscr. Event Viewer).',
 '- **Inicialização de AppServer sem solicitação de usuário e senha (UAC)**:',
 '  - Removido o disparo forçado de elevação (`runas`) ao iniciar o `appserver.exe -console`, eliminando a exigência de credenciais de administrador especialmente na edição corporativa (`TOTVSHub_Corp.exe`).',
 '  - Verificação de atalhos `.lnk` com flag de elevação (`RunAsUser`) para evitar prompts inesperados de UAC.',

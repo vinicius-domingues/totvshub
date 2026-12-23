@@ -429,6 +429,14 @@ namespace TOTVSHub
             // Acoes globais
             allItems.Add(new PaletteCommandItem
             {
+                Title = "Criar Novo Ambiente Protheus (Assistente Completo)",
+                Subtitle = "Baixar bundle Arte, gerar appserver.ini, criar banco SQL (Latin1_General_BIN), ODBC 64-bit e DBAccess",
+                Category = "Ferramentas",
+                SearchBlob = "criar novo ambiente protheus bundle arte odbc sql dbaccess assistente wizard",
+                Execute = delegate { AbrirCriadorAmbienteProtheus(); }
+            });
+            allItems.Add(new PaletteCommandItem
+            {
                 Title = "Ir para Monitoramento (Home)",
                 Subtitle = "Visão geral de ambientes e serviços ativos",
                 Category = "Navegação",
