@@ -73,7 +73,11 @@
       flex-direction: column;
     }
 
-    .container { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+    .container { width: 80%; margin-inline: auto; }
+
+    @media (max-width: 768px) {
+      .container { width: calc(100% - 2rem); }
+    }
 
     .topbar {
       position: sticky;
