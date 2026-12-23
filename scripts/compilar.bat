@@ -106,9 +106,9 @@ if not exist "Release_Corp" mkdir "Release_Corp"
 copy /y "TOTVSHub.exe" "Release_All\TOTVSHub.exe" >nul 2>&1
 copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub.exe" >nul 2>&1
 copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub_Corp.exe" >nul 2>&1
-if not exist "advanced" mkdir "advanced"
-copy /y "TOTVSHub.exe" "advanced\TOTVSHub.exe" >nul 2>&1
-copy /y "TOTVSHub_Corp.exe" "advanced\TOTVSHub_Corp.exe" >nul 2>&1
+if not exist "protheus-crate" mkdir "protheus-crate"
+copy /y "TOTVSHub.exe" "protheus-crate\TOTVSHub.exe" >nul 2>&1
+copy /y "TOTVSHub_Corp.exe" "protheus-crate\TOTVSHub_Corp.exe" >nul 2>&1
 if exist "TOTVSHub.exe.old" del /F /Q "TOTVSHub.exe.old" >nul 2>&1
 if exist "Dist_Protected\TOTVSHub.exe.old" del /F /Q "Dist_Protected\TOTVSHub.exe.old" >nul 2>&1
 if exist "Dist_Protected\Mapping.txt" del /F /Q "Dist_Protected\Mapping.txt" >nul 2>&1
