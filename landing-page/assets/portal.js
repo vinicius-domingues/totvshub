@@ -58,7 +58,7 @@
 
   function playThemeTransition(themeId, onMidpoint) {
     const builder = SPECIAL_THEME_FX[themeId];
-    if (!builder || reducedMotion) {
+    if (!builder) {
       onMidpoint();
       return;
     }
@@ -199,27 +199,34 @@
   }
 
   // =========================================================================
-  // 1. ITEM 33: ANIMATED COUNT-UP NUMBERS
+  // 1. ANIMATED COUNT-UP NUMBERS
   // =========================================================================
-  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = false;
   const activeCountFrames = new WeakMap();
 
-  function animateNumber(el, targetVal, durationMs) {
+  function animateNumber(el, targetVal, durationMs, forceFromZero) {
     if (!el) return;
     const to = Math.max(0, parseInt(targetVal, 10) || 0);
     const prevAttr = el.dataset.currentCount;
-    const from = prevAttr !== undefined ? (parseInt(prevAttr, 10) || 0) : 0;
-    el.dataset.currentCount = String(to);
-
-    if (reducedMotion || from === to && prevAttr !== undefined) {
-      el.textContent = to.toLocaleString("pt-BR");
+    const isAnimating = activeCountFrames.has(el);
+    if (!forceFromZero && prevAttr !== undefined && parseInt(prevAttr, 10) === to) {
+      if (!isAnimating) el.textContent = to.toLocaleString("pt-BR");
       return;
     }
+
+    const from = forceFromZero ? 0 : (prevAttr !== undefined ? (parseInt(prevAttr, 10) || 0) : 0);
+    el.dataset.currentCount = String(to);
 
     const oldRaf = activeCountFrames.get(el);
     if (oldRaf) cancelAnimationFrame(oldRaf);
 
-    const dur = durationMs || (from === 0 ? 950 : 480);
+    if (from === to) {
+      el.textContent = to.toLocaleString("pt-BR");
+      activeCountFrames.delete(el);
+      return;
+    }
+
+    const dur = durationMs || (from === 0 ? 1150 : 520);
     const start = performance.now();
 
     function step(now) {
@@ -231,6 +238,7 @@
         activeCountFrames.set(el, requestAnimationFrame(step));
       } else {
         el.textContent = to.toLocaleString("pt-BR");
+        activeCountFrames.delete(el);
       }
     }
 
@@ -241,7 +249,7 @@
     document.querySelectorAll("[data-countup]").forEach((el) => {
       const target = parseInt(el.dataset.countup || el.textContent, 10) || 0;
       el.textContent = "0";
-      animateNumber(el, target, 1050);
+      animateNumber(el, target, 1200, true);
     });
   }
 
@@ -291,6 +299,17 @@
   // =========================================================================
   // 4. ITEM 12: HAMBURGER DRAWER ('Sobre' e 'Ferramentas') & ABOUT MODAL
   // =========================================================================
+  function closeDrawerAnimated(drawer) {
+    if (!drawer || !drawer.open || drawer.classList.contains("is-closing")) return;
+    drawer.classList.add("is-closing");
+    const finish = () => {
+      drawer.classList.remove("is-closing");
+      if (drawer.open) drawer.close();
+    };
+    drawer.addEventListener("animationend", finish, { once: true });
+    setTimeout(finish, 260);
+  }
+
   function initDrawerAndAbout() {
     const drawer = document.getElementById("nav-drawer");
     const openBtn = document.getElementById("open-menu-btn");
@@ -298,20 +317,32 @@
     const aboutModal = document.getElementById("about-modal");
     const closeAboutBtn = document.getElementById("close-about-btn");
 
-    wireDialogBackdropClose(drawer);
+    if (drawer) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = drawer.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      drawer.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e); });
+      drawer.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e)) closeDrawerAnimated(drawer);
+      });
+    }
     wireDialogBackdropClose(aboutModal);
 
     if (openBtn && drawer) {
       openBtn.addEventListener("click", () => {
+        drawer.classList.remove("is-closing");
         drawer.showModal();
         openBtn.setAttribute("aria-expanded", "true");
       });
       drawer.addEventListener("close", () => {
+        drawer.classList.remove("is-closing");
         openBtn.setAttribute("aria-expanded", "false");
       });
     }
     if (closeBtn && drawer) {
-      closeBtn.addEventListener("click", () => drawer.close());
+      closeBtn.addEventListener("click", () => closeDrawerAnimated(drawer));
     }
 
     document.querySelectorAll("[data-open-about]").forEach((btn) => {
@@ -326,9 +357,7 @@
     }
 
     document.querySelectorAll("[data-close-drawer]").forEach((el) => {
-      el.addEventListener("click", () => {
-        if (drawer && drawer.open) drawer.close();
-      });
+      el.addEventListener("click", () => closeDrawerAnimated(drawer));
     });
   }
 
@@ -694,7 +723,8 @@
         b.setAttribute("aria-pressed", isAct ? "true" : "false");
       });
 
-      const counts = { all: 0, apps: 0, plataformas: 0, gems: 0 };
+      const counts = { all: 0, apps: 0, plataformas: 0, skills: 0 };
+      let visibleIdx = 0;
       cards.forEach((card) => {
         const list = (card.dataset.contributors || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
         const matchContrib = !targetContrib || list.includes(targetContrib);
@@ -703,7 +733,14 @@
           if (counts[card.dataset.category] !== undefined) counts[card.dataset.category]++;
         }
         const matchCat = activeCategory === "all" || card.dataset.category === activeCategory;
-        card.hidden = !(matchCat && matchContrib);
+        const shouldShow = matchCat && matchContrib;
+        card.hidden = !shouldShow;
+        card.classList.remove("card-filter-enter");
+        if (shouldShow) {
+          card.style.setProperty("--stagger", String(visibleIdx++));
+          void card.offsetWidth;
+          card.classList.add("card-filter-enter");
+        }
       });
 
       tabs.forEach((t) => {
@@ -897,8 +934,19 @@
   function initMarqueeParallax() {
     const bar = document.querySelector(".marquee-bar");
     const parallaxEl = document.querySelector("[data-marquee-parallax]");
+    const track = document.querySelector(".marquee-track");
     const toggleBtn = document.querySelector("[data-marquee-toggle]");
     if (!bar) return;
+
+    // Garante preenchimento continuo mesmo em monitores ultrawide (4 grupos = 2 pares perfeitos para -50% -> 0%)
+    if (track && track.children.length === 2) {
+      const g1 = track.children[0].cloneNode(true);
+      const g2 = track.children[1].cloneNode(true);
+      g1.setAttribute("aria-hidden", "true");
+      g1.querySelectorAll("a").forEach((a) => a.setAttribute("tabindex", "-1"));
+      track.appendChild(g1);
+      track.appendChild(g2);
+    }
 
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {

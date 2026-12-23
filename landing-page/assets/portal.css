@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800;900&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 :root {
   color-scheme: dark light;
@@ -287,10 +287,9 @@
 }
 
 :root[data-theme="akatsuki"] .btn-download {
-  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 10px 26px -6px rgba(220, 38, 38, 0.72);
+  border-color: rgba(52, 211, 153, 0.75);
 }
 
 /* =========================================================================
@@ -319,7 +318,7 @@
 .theme-fx-label {
   position: relative;
   z-index: 4;
-  font-family: "Orbitron", "Space Grotesk", sans-serif;
+  font-family: "Outfit", "Space Grotesk", sans-serif;
   font-size: clamp(1.3rem, 3vw, 2.3rem);
   font-weight: 900;
   letter-spacing: 0.22em;
@@ -523,20 +522,19 @@
   align-items: center;
   gap: 0.42rem;
   height: 38px;
-  padding: 0 0.72rem;
+  padding: 0 0.6rem;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: none;
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  transition: color 0.18s ease, transform 0.18s ease;
 }
 
 .theme-toggle-btn:hover {
-  border-color: var(--accent);
   color: var(--accent);
   transform: translateY(-1px);
 }
@@ -689,7 +687,19 @@ body {
   gap: 0.7rem;
 }
 
-/* Item 1 & 9: VINICIUS DOMINGUES com nova fonte Orbitron e animacao sequencial em DOMINGUES */
+.topbar-right .btn-outline {
+  border: none;
+  background: transparent;
+  padding-inline: 0.6rem;
+}
+
+.topbar-right .btn-outline:hover {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+}
+
+/* VINICIUS DOMINGUES com fonte Outfit e animacao sequencial em DOMINGUES */
 .brand-link {
   display: inline-flex;
   align-items: center;
@@ -700,21 +710,21 @@ body {
 .brand-wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 0.45em;
-  font-family: "Orbitron", "Space Grotesk", "Segoe UI", sans-serif;
-  font-size: clamp(0.98rem, 1.45vw, 1.24rem);
-  font-weight: 800;
+  gap: 0.42em;
+  font-family: "Outfit", "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: clamp(1.06rem, 1.6vw, 1.38rem);
+  font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.09em;
   line-height: 1.1;
 }
 
 .brand-shimmer {
-  font-family: "Orbitron", "Space Grotesk", "Segoe UI", sans-serif;
-  font-size: clamp(0.98rem, 1.45vw, 1.24rem);
-  font-weight: 800;
+  font-family: "Outfit", "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: clamp(1.06rem, 1.6vw, 1.38rem);
+  font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.09em;
   line-height: 1.1;
   display: inline-block;
   background-image: linear-gradient(
@@ -741,6 +751,7 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: brandColorShimmer 12s linear infinite;
 }
 
 .dom-word {
@@ -751,11 +762,13 @@ body {
 
 .dom-letter {
   display: inline-block;
-  font-family: "Orbitron", "Space Grotesk", sans-serif;
+  font-family: "Outfit", "Space Grotesk", sans-serif;
   font-weight: 900;
   color: var(--accent);
   transform-origin: center center;
   will-change: transform, opacity, filter;
+  animation: dominguesSequence 8.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 105ms);
 }
 
 :root[data-theme="vicecity"] .dom-letter {
@@ -770,78 +783,66 @@ body {
   color: #e52521;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .brand-shimmer {
-    animation: brandColorShimmer 12s linear infinite;
-  }
-
-  /* Sequencia: 1) Desce de cima pra baixo -> 2) Inverte -> 3) Brilha -> 4) Pula letra por letra */
-  .dom-letter {
-    animation: dominguesSequence 8.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-    animation-delay: calc(var(--i, 0) * 95ms);
-  }
-}
-
 @keyframes dominguesSequence {
   /* 1) Desce de cima pra baixo */
   0% {
     opacity: 0;
-    transform: translateY(-20px) rotateX(0deg) scale(0.92);
+    transform: translateY(-24px) rotateX(0deg) scale(0.9);
     filter: brightness(1);
   }
-  7% {
+  8% {
     opacity: 1;
-    transform: translateY(2px) rotateX(0deg) scale(1);
-    filter: brightness(1.05);
+    transform: translateY(3px) rotateX(0deg) scale(1);
+    filter: brightness(1.08);
   }
-  12% {
+  13% {
     opacity: 1;
     transform: translateY(0) rotateX(0deg) scale(1);
     filter: brightness(1);
   }
-  /* 2) Fica invertido e desinverte */
-  24% {
-    transform: translateY(0) rotateX(0deg) scaleY(1);
+  /* 2) Inverte de cabeca pra baixo e volta */
+  23% {
+    transform: translateY(0) rotateX(0deg);
     filter: brightness(1);
   }
   31% {
-    transform: translateY(0) rotateX(180deg) scaleY(1);
-    filter: brightness(1.2);
+    transform: translateY(0) rotateX(180deg);
+    filter: brightness(1.25);
   }
-  40% {
-    transform: translateY(0) rotateX(180deg) scaleY(1);
-    filter: brightness(1.2);
+  41% {
+    transform: translateY(0) rotateX(180deg);
+    filter: brightness(1.25);
   }
-  47% {
-    transform: translateY(0) rotateX(0deg) scaleY(1);
+  48% {
+    transform: translateY(0) rotateX(0deg);
     filter: brightness(1);
   }
-  /* 3) Brilha com pulso luminoso */
-  55% {
+  /* 3) Brilha intensamente */
+  54% {
     transform: translateY(0) scale(1);
     filter: brightness(1);
   }
   62% {
-    transform: translateY(0) scale(1.09);
-    filter: brightness(1.75) drop-shadow(0 0 12px var(--accent)) drop-shadow(0 0 22px var(--primary));
+    transform: translateY(0) scale(1.12);
+    filter: brightness(1.9) drop-shadow(0 0 12px var(--accent)) drop-shadow(0 0 24px var(--primary));
   }
-  69% {
+  70% {
     transform: translateY(0) scale(1);
     filter: brightness(1);
   }
-  /* 4) Pula cada letra de uma vez (stagger pelo animation-delay) */
+  /* 4) Pula cada letra de uma vez */
   75% {
     transform: translateY(0) scale(1);
   }
-  81% {
-    transform: translateY(-11px) scale(1.12);
-    filter: brightness(1.35) drop-shadow(0 6px 10px color-mix(in srgb, var(--primary) 55%, transparent));
+  82% {
+    transform: translateY(-13px) scale(1.14);
+    filter: brightness(1.4) drop-shadow(0 6px 10px color-mix(in srgb, var(--primary) 60%, transparent));
   }
-  87% {
-    transform: translateY(2px) scale(0.96);
+  88% {
+    transform: translateY(2px) scale(0.95);
     filter: brightness(1);
   }
-  92%, 100% {
+  93%, 100% {
     opacity: 1;
     transform: translateY(0) rotateX(0deg) scale(1);
     filter: brightness(1);
@@ -854,10 +855,10 @@ body {
 }
 
 .subpage-brand-title {
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
-  font-weight: 800;
-  font-size: 1.08rem;
-  letter-spacing: -0.01em;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
   color: var(--text);
   text-decoration: none;
   display: inline-flex;
@@ -907,12 +908,7 @@ body {
   height: 18px;
   color: var(--emerald);
   flex-shrink: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .live-eye-icon {
-    animation: eyePulse 2.6s ease-in-out infinite;
-  }
+  animation: eyePulse 2.6s ease-in-out infinite;
 }
 
 @keyframes eyePulse {
@@ -973,21 +969,17 @@ body {
   align-items: center;
   width: max-content;
   will-change: transform;
+  animation: infiniteMarqueeRight 26s linear infinite;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .marquee-track {
-    animation: infiniteMarquee 30s linear infinite;
-  }
-}
-
+.marquee-bar:hover .marquee-track,
 .marquee-bar.is-paused .marquee-track {
   animation-play-state: paused;
 }
 
-@keyframes infiniteMarquee {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
+@keyframes infiniteMarqueeRight {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0%, 0, 0); }
 }
 
 .marquee-group {
@@ -1100,19 +1092,31 @@ body {
   color: var(--accent);
 }
 
-/* Item 2 & 11: Botoes Baixar e Acessar com alto destaque visual */
+/* Botao Baixar em verde esmeralda vibrante e pulsante (contraste total com Conhecer em todos os temas) */
 .btn-download {
-  background: linear-gradient(135deg, #00f5d4 0%, #0ea5e9 100%);
-  color: #05131f;
-  border-color: rgba(0, 245, 212, 0.75);
-  box-shadow: 0 8px 22px -6px rgba(0, 245, 212, 0.58);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border-color: rgba(110, 231, 183, 0.72);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 8px 22px -6px rgba(16, 185, 129, 0.68);
   font-weight: 800;
+  animation: downloadPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes downloadPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.68), 0 8px 22px -6px rgba(16, 185, 129, 0.65);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(16, 185, 129, 0), 0 12px 30px -4px rgba(16, 185, 129, 0.88);
+    filter: brightness(1.12);
+  }
 }
 
 .btn-download:hover {
-  filter: brightness(1.1);
-  color: #030c14;
-  box-shadow: 0 12px 28px -6px rgba(0, 245, 212, 0.75);
+  filter: brightness(1.16);
+  color: #ffffff;
+  transform: translateY(-2px) scale(1.03);
 }
 
 .btn-access {
@@ -1199,12 +1203,7 @@ main { flex: 1; position: relative; }
     radial-gradient(40% 50% at 50% 60%, rgba(16, 185, 129, 0.09), transparent 72%);
   filter: blur(24px);
   z-index: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hero-ambient {
-    animation: auroraFloat 14s ease-in-out infinite alternate;
-  }
+  animation: auroraFloat 14s ease-in-out infinite alternate;
 }
 
 @keyframes auroraFloat {
@@ -1220,25 +1219,22 @@ main { flex: 1; position: relative; }
   transform: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .js-ready .reveal {
-    opacity: 0;
-    transform: translateY(20px);
-    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .js-ready .reveal.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.js-ready .reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* =========================================================================
-   HOME: HERO, STATS & CATEGORY FILTERS (Items 3, 4, 7, 10, 11, 31, 32, 33)
-   ========================================================================= */
+.js-ready .reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .home-hero-title {
   margin: 0;
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(2rem, 3.8vw, 3.1rem);
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.03em;
   max-width: 960px;
@@ -1556,13 +1552,29 @@ main { flex: 1; position: relative; }
   padding-bottom: 3.1rem;
 }
 
+.portal-card.card-filter-enter {
+  animation: cardFilterIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 55ms);
+}
+
+@keyframes cardFilterIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .card-title {
   margin: 0;
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
-  font-size: 1.22rem;
-  font-weight: 800;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: 1.26rem;
+  font-weight: 700;
   color: #ffffff;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .card-desc {
@@ -1655,8 +1667,9 @@ main { flex: 1; position: relative; }
 /* Item 16: Wider hero H1 */
 .tool-hero-title {
   margin: 0;
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(1.95rem, 3.3vw, 2.95rem);
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.03em;
   max-width: none;
@@ -1777,8 +1790,9 @@ main { flex: 1; position: relative; }
 
 .section-title-single {
   margin: 0 0 1.2rem;
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(1.15rem, 2.05vw, 1.72rem);
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
   white-space: nowrap;
@@ -1813,7 +1827,7 @@ main { flex: 1; position: relative; }
 }
 
 .step-index {
-  font-family: "Syne", sans-serif;
+  font-family: "Space Grotesk", "Outfit", sans-serif;
   font-size: 0.86rem;
   font-weight: 800;
   color: var(--accent);
@@ -2229,13 +2243,8 @@ main { flex: 1; position: relative; }
   color: var(--text);
   font-size: 0.82rem;
   line-height: 1.42;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .floating-comment-bubble {
-    animation: floatCommentBob 5.8s ease-in-out infinite;
-    animation-delay: calc(var(--fi, 0) * 1.1s);
-  }
+  animation: floatCommentBob 5.8s ease-in-out infinite;
+  animation-delay: calc(var(--fi, 0) * 1.1s);
 }
 
 @keyframes floatCommentBob {
@@ -2613,7 +2622,7 @@ dialog::backdrop {
 
 .portal-modal-head h2 {
   margin: 0;
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-family: "Space Grotesk", "Outfit", "Plus Jakarta Sans", sans-serif;
   font-size: 1.15rem;
 }
 
@@ -2655,7 +2664,7 @@ dialog::backdrop {
 .star-btn:hover { transform: scale(1.16); color: var(--amber); }
 .star-btn svg { width: 26px; height: 26px; }
 
-/* Item 8: Navigation Drawer maior a direita */
+/* Item 8: Navigation Drawer maior a direita com animacao suave de entrada e saida */
 .nav-drawer {
   margin: 0 0 0 auto;
   height: 100dvh;
@@ -2667,6 +2676,42 @@ dialog::backdrop {
   color: var(--text);
   padding: 0;
   box-shadow: -18px 0 48px rgba(0, 0, 0, 0.55);
+}
+
+.nav-drawer[open] {
+  animation: drawerSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nav-drawer[open]::backdrop {
+  animation: drawerBackdropIn 0.28s ease forwards;
+}
+
+.nav-drawer.is-closing {
+  animation: drawerSlideOut 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.nav-drawer.is-closing::backdrop {
+  animation: drawerBackdropOut 0.22s ease forwards;
+}
+
+@keyframes drawerSlideIn {
+  from { transform: translateX(100%); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes drawerSlideOut {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0.5; }
+}
+
+@keyframes drawerBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawerBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .nav-drawer-inner {
@@ -3056,8 +3101,12 @@ footer {
 
 .footer-inner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.9rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.footer-email {
+  font-size: 0.84rem;
+  color: var(--muted);
 }
