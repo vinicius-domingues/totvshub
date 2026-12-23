@@ -657,21 +657,97 @@
   function initHomeFilters() {
     const tabs = document.querySelectorAll(".filter-tab[data-filter]");
     const cards = document.querySelectorAll(".portal-card[data-category]");
+    const contribBtns = document.querySelectorAll("[data-filter-contributor]");
+    const filterBar = document.querySelector(".filter-bar");
     if (!tabs.length || !cards.length) return;
+
+    let activeCategory = "all";
+    let activeContributor = "";
+
+    let badgeEl = null;
+    function updateContributorBadge() {
+      if (!filterBar) return;
+      if (badgeEl) { badgeEl.remove(); badgeEl = null; }
+      if (!activeContributor) return;
+      badgeEl = document.createElement("span");
+      badgeEl.className = "contributor-filter-badge";
+      const txt = document.createElement("span");
+      txt.textContent = "Contribuinte: " + activeContributor;
+      const clr = document.createElement("button");
+      clr.type = "button";
+      clr.setAttribute("aria-label", "Limpar filtro de contribuinte");
+      clr.textContent = "×";
+      clr.addEventListener("click", () => {
+        activeContributor = "";
+        applyFilters();
+      });
+      badgeEl.appendChild(txt);
+      badgeEl.appendChild(clr);
+      filterBar.appendChild(badgeEl);
+    }
+
+    function applyFilters() {
+      const targetContrib = activeContributor.toLowerCase();
+      contribBtns.forEach((b) => {
+        const isAct = targetContrib && (b.dataset.filterContributor || "").toLowerCase() === targetContrib;
+        b.classList.toggle("active", Boolean(isAct));
+        b.setAttribute("aria-pressed", isAct ? "true" : "false");
+      });
+
+      const counts = { all: 0, apps: 0, plataformas: 0, gems: 0 };
+      cards.forEach((card) => {
+        const list = (card.dataset.contributors || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+        const matchContrib = !targetContrib || list.includes(targetContrib);
+        if (matchContrib) {
+          counts.all++;
+          if (counts[card.dataset.category] !== undefined) counts[card.dataset.category]++;
+        }
+        const matchCat = activeCategory === "all" || card.dataset.category === activeCategory;
+        card.hidden = !(matchCat && matchContrib);
+      });
+
+      tabs.forEach((t) => {
+        const cEl = t.querySelector(".filter-count");
+        if (cEl && counts[t.dataset.filter] !== undefined) {
+          cEl.textContent = String(counts[t.dataset.filter]);
+        }
+      });
+
+      updateContributorBadge();
+    }
 
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
-        const filter = tab.dataset.filter;
+        activeCategory = tab.dataset.filter;
         tabs.forEach((t) => {
           t.classList.toggle("active", t === tab);
           t.setAttribute("aria-selected", t === tab ? "true" : "false");
         });
-        cards.forEach((card) => {
-          const match = filter === "all" || card.dataset.category === filter;
-          card.hidden = !match;
-        });
+        applyFilters();
       });
     });
+
+    contribBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = (btn.dataset.filterContributor || "").trim();
+        if (!name) return;
+        activeContributor = activeContributor.toLowerCase() === name.toLowerCase() ? "" : name;
+        applyFilters();
+        if (activeContributor) {
+          const sec = document.getElementById("ferramentas");
+          if (sec) sec.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+        }
+      });
+    });
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = (params.get("contribuinte") || "").trim();
+      if (fromUrl) {
+        activeContributor = fromUrl;
+        applyFilters();
+      }
+    } catch {}
 
     // Gem modal with comments (sem redirecionar para Sugerir melhoria)
     const gemModal = document.getElementById("gem-modal");
