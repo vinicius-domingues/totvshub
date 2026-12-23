@@ -18,8 +18,7 @@
   const SPECIAL_THEME_FX = {
     starwars: () =>
       '<div class="fx-stars" aria-hidden="true"></div>' +
-      '<div class="fx-saber" aria-hidden="true"></div>' +
-      '<span class="theme-fx-label">STAR WARS</span>',
+      '<div class="fx-saber" aria-hidden="true"></div>',
     vicecity: () => {
       const starPath = '<path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/>';
       return (
@@ -35,7 +34,6 @@
               '<svg class="fx-wstar-fifth" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
             '</span>' +
           '</div>' +
-          '<span class="fx-wanted-sub">★★★★★ NÍVEL 5 DESBLOQUEADO</span>' +
         '</div>'
       );
     },
@@ -44,8 +42,7 @@
       '<path d="M32 4l8.4 17 18.8 2.7-13.6 13.3 3.2 18.7L32 46.8 15.2 55.7l3.2-18.7L4.8 23.7 23.6 21 32 4z" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>' +
       '<ellipse cx="26" cy="30" rx="2.3" ry="5" fill="#1e293b"/>' +
       '<ellipse cx="38" cy="30" rx="2.3" ry="5" fill="#1e293b"/>' +
-      '</svg>' +
-      '<span class="theme-fx-label">SUPER MARIO</span>',
+      '</svg>',
     akatsuki: () => {
       const cloudSvg =
         '<svg viewBox="0 0 140 80" fill="none" aria-hidden="true">' +
@@ -63,8 +60,7 @@
       return (
         '<div class="fx-cloud c1">' + cloudSvg + '</div>' +
         '<div class="fx-cloud c2">' + cloudSvg + '</div>' +
-        sharinganSvg +
-        '<span class="theme-fx-label">AKATSUKI</span>'
+        sharinganSvg
       );
     }
   };
