@@ -267,7 +267,10 @@ namespace TOTVSHub
             _basesRefreshTimer.Tick += delegate
             {
                 if (!_needsOnboarding)
+                {
                     CarregarAmbientesAsync(true);
+                    VerificarAtualizacaoComManifestoAsync(true);
+                }
             };
             _basesRefreshTimer.Start();
 

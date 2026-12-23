@@ -658,10 +658,25 @@
           <article class="release-card latest">
             <div class="release-head">
               <div class="release-title-wrap">
+                <span class="release-ver">v3.19.0</span>
+                <span class="release-headline">Auto-Update Integrado ao Portal com Download e Reinício Automáticos</span>
+              </div>
+              <span class="release-date">Atual • Dezembro 2026</span>
+            </div>
+            <ul class="release-items">
+              <li><strong>Consulta automática ao portal:</strong> o TOTVSHub verifica <code>/api/totvshub/version</code> na abertura, periodicamente em segundo plano e ao clicar em <strong>Verificar atualizações</strong>.</li>
+              <li><strong>Download direto com validação de integridade:</strong> detecta automaticamente a variante correta (<code>TOTVSHub.exe</code> ou <code>TOTVSHub_Corp.exe</code>), valida assinatura PE (<code>MZ</code>) e confere o hash <strong>SHA-256</strong> oficial antes de aplicar.</li>
+              <li><strong>Substituição atômica e reinício automático:</strong> troca o executável com backup seguro e reabre o TOTVSHub já atualizado sem intervenção manual.</li>
+            </ul>
+          </article>
+
+          <article class="release-card">
+            <div class="release-head">
+              <div class="release-title-wrap">
                 <span class="release-ver">v3.18.0</span>
                 <span class="release-headline">Backup .bak 20/40/40 + Facilitadores SQL Protheus</span>
               </div>
-              <span class="release-date">Atual • Dezembro 2026</span>
+              <span class="release-date">Dezembro 2026</span>
             </div>
             <ul class="release-items">
               <li><strong>Novo Backup .bak em 3 colunas (20/40/40):</strong> Histórico à esquerda, cards de bancos mapeados no centro (com <strong>Realizar backup</strong> e <strong>Voltar backup</strong>) e lista de backups do banco à direita com <strong>Deletar com confirmação dupla</strong>.</li>

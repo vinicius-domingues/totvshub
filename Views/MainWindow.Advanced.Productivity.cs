@@ -1311,20 +1311,28 @@ namespace TOTVSHub
             if (!string.IsNullOrEmpty(custom))
                 return custom;
 
+            return "http://10.171.83.139:7777/api/totvshub/version";
+        }
+
+        private static bool EhBinarioCorpAtual()
+        {
+#if CORP
+            return true;
+#else
             try
             {
-                string pingUrl = ObterUrlTelemetria();
-                if (!string.IsNullOrEmpty(pingUrl))
-                {
-                    int idx = pingUrl.IndexOf("/api/ping", StringComparison.OrdinalIgnoreCase);
-                    if (idx > 0)
-                        return pingUrl.Substring(0, idx) + "/api/version";
-                }
+                string exe = Process.GetCurrentProcess().MainModule.FileName ?? "";
+                return Path.GetFileName(exe).IndexOf("corp", StringComparison.OrdinalIgnoreCase) >= 0;
             }
-            catch { }
-
-            return "http://10.171.83.139:5050/api/version";
+            catch
+            {
+                return false;
+            }
+#endif
         }
+
+        private bool _selfUpdateInProgress = false;
+        private string _availableUpdateExpectedSha256 = "";
 
         private static string BaixarTextoHttpComTimeout(string url, int timeoutMs)
         {
@@ -1380,9 +1388,23 @@ namespace TOTVSHub
 
                             string dl = GetDictString(data, "downloadUrl");
                             if (string.IsNullOrEmpty(dl)) dl = GetDictString(data, "url");
-                            if (!string.IsNullOrEmpty(dl)) downloadUrl = dl;
+                            string corpDl = GetDictString(data, "corpDownloadUrl");
 
-                            expectedSha256 = GetDictString(data, "sha256");
+                            string shaStd = GetDictString(data, "sha256");
+                            string shaCorp = GetDictString(data, "corpSha256");
+
+                            bool isCorp = EhBinarioCorpAtual();
+                            if (isCorp && !string.IsNullOrEmpty(corpDl))
+                            {
+                                downloadUrl = corpDl;
+                                expectedSha256 = !string.IsNullOrEmpty(shaCorp) ? shaCorp : shaStd;
+                            }
+                            else
+                            {
+                                if (!string.IsNullOrEmpty(dl)) downloadUrl = dl;
+                                expectedSha256 = shaStd;
+                            }
+
                             changelog = GetDictString(data, "changelog");
                             if (string.IsNullOrEmpty(changelog))
                                 changelog = GetDictString(data, "body");
@@ -1431,10 +1453,10 @@ namespace TOTVSHub
                         if (!silencioso)
                         {
                             if (StyledDialog.AskYesNo(this, "Verificador de Atualizações",
-                                "Não foi possível verificar atualizações no momento.",
-                                "Retorno: " + errorMsg + "\n\nDeseja abrir a pasta de atualizações no Google Drive?"))
+                                "Não foi possível consultar atualizações no portal no momento.",
+                                "Retorno: " + errorMsg + "\n\nDeseja abrir o portal de downloads (http://10.171.83.139:7777/viniciusdomingues/totvshub) no navegador?"))
                             {
-                                AbrirDriveAtualizacoes();
+                                AbrirNavegadorPadraoDoSistema("http://10.171.83.139:7777/viniciusdomingues/totvshub");
                             }
                         }
                         return;
@@ -1455,17 +1477,27 @@ namespace TOTVSHub
                     {
                         _availableUpdateVersion = cleanLatest;
                         _availableUpdateDownloadUrl = finalDriveUrl;
+                        _availableUpdateExpectedSha256 = expectedSha256 ?? "";
                         _availableUpdateChangelog = changelog ?? "";
                         _availableUpdateSource = sourceLabel ?? "";
                         SincronizarBotaoAtualizacaoEmCache();
 
-                        NotificarWindows("Nova Versão Disponível",
-                            string.Format("TOTVSHub v{0} disponível (atual: v{1}).", cleanLatest, UiTheme.AppVersion));
-
-                        if (!silencioso || !_startupUpdatePopupShown)
+                        bool isDirectExe = finalDriveUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                        if (isDirectExe)
                         {
-                            _startupUpdatePopupShown = true;
-                            ExibirModalAtualizacaoDisponivel(cleanLatest, finalDriveUrl, expectedSha256, changelog, sourceLabel);
+                            // Baixa automaticamente direto do portal 7777, valida SHA-256, substitui o binario e reinicia sozinho
+                            BaixarEAtualizarAutomaticamenteAsync(cleanLatest, finalDriveUrl, expectedSha256, silencioso);
+                        }
+                        else
+                        {
+                            NotificarWindows("Nova Versão Disponível",
+                                string.Format("TOTVSHub v{0} disponível (atual: v{1}).", cleanLatest, UiTheme.AppVersion));
+
+                            if (!silencioso || !_startupUpdatePopupShown)
+                            {
+                                _startupUpdatePopupShown = true;
+                                ExibirModalAtualizacaoDisponivel(cleanLatest, finalDriveUrl, expectedSha256, changelog, sourceLabel);
+                            }
                         }
                     }
                     else
@@ -1622,8 +1654,262 @@ namespace TOTVSHub
                 ? downloadUrl.Trim()
                 : (!string.IsNullOrWhiteSpace(_updateDriveUrl) ? _updateDriveUrl.Trim() : UiTheme.DefaultUpdateDriveUrl);
 
+            if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                BaixarEAtualizarAutomaticamenteAsync(newVersion, target, _availableUpdateExpectedSha256, false);
+                return;
+            }
+
             AbrirNavegadorPadraoDoSistema(target);
             MostrarTelaGuiaAtualizacao(newVersion, target);
+        }
+
+        private void BaixarEAtualizarAutomaticamenteAsync(string newVersion, string exeUrl, string expectedSha256, bool silencioso)
+        {
+            if (_selfUpdateInProgress) return;
+            _selfUpdateInProgress = true;
+
+            string cleanVer = (newVersion ?? "").Trim().TrimStart('v', 'V');
+            Window progressDlg = null;
+            ProgressBar pb = null;
+            TextBlock lblStatus = null;
+
+            if (!silencioso)
+            {
+                progressDlg = new Window();
+                progressDlg.Title = "Atualizando TOTVSHub para v" + cleanVer;
+                progressDlg.Width = 480;
+                progressDlg.SizeToContent = SizeToContent.Height;
+                progressDlg.WindowStartupLocation = IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+                if (IsVisible) progressDlg.Owner = this;
+                progressDlg.Background = UiTheme.BgWindow;
+                progressDlg.Icon = TotvsLogo.CreateTotvsWindowImageSource(_cachedSvgPath);
+
+                Border shell = new Border { Background = UiTheme.BgWindow, Padding = new Thickness(20) };
+                StackPanel sp = new StackPanel();
+                sp.Children.Add(new TextBlock
+                {
+                    Text = string.Format("Atualização automática — TOTVSHub v{0}", cleanVer),
+                    Foreground = UiTheme.AccentGreen,
+                    FontSize = 15,
+                    FontWeight = FontWeights.Bold
+                });
+                lblStatus = new TextBlock
+                {
+                    Text = "Baixando nova versão do portal...",
+                    Foreground = UiTheme.TextSecondary,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 6, 0, 12)
+                };
+                sp.Children.Add(lblStatus);
+
+                pb = new ProgressBar
+                {
+                    Height = 10,
+                    Minimum = 0,
+                    Maximum = 100,
+                    IsIndeterminate = true,
+                    Foreground = UiTheme.AccentLightBlue
+                };
+                sp.Children.Add(pb);
+
+                shell.Child = sp;
+                progressDlg.Content = UiTheme.WrapWithStandardModalChrome(progressDlg, progressDlg.Title, shell);
+                progressDlg.Show();
+            }
+            else
+            {
+                NotificarWindows("Atualizando TOTVSHub",
+                    string.Format("Nova versão v{0} encontrada! Baixando automaticamente em segundo plano...", cleanVer));
+            }
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string tempNewExe = null;
+                string errMsg = null;
+
+                try
+                {
+                    string currentExe = Process.GetCurrentProcess().MainModule.FileName;
+                    string currentDir = Path.GetDirectoryName(currentExe);
+                    int currentPid = Process.GetCurrentProcess().Id;
+
+                    // Tenta gravar na mesma pasta do executavel; se sem permissao, usa TEMP
+                    string preferredTemp = Path.Combine(currentDir, string.Format(".totvshub_update_{0}.exe.tmp", currentPid));
+                    try
+                    {
+                        using (FileStream testFs = File.Create(preferredTemp)) { }
+                        File.Delete(preferredTemp);
+                        tempNewExe = preferredTemp;
+                    }
+                    catch
+                    {
+                        tempNewExe = Path.Combine(Path.GetTempPath(), string.Format("totvshub_update_{0}.exe", currentPid));
+                    }
+
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(exeUrl);
+                    req.Method = "GET";
+                    req.Timeout = 20000;
+                    req.ReadWriteTimeout = 30000;
+                    req.UserAgent = "TOTVSHub-AutoUpdater/" + UiTheme.AppVersion;
+
+                    long totalBytes = -1;
+                    long readTotal = 0;
+                    Stopwatch sw = Stopwatch.StartNew();
+                    long lastUiMs = 0;
+
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        totalBytes = resp.ContentLength;
+                        using (Stream rs = resp.GetResponseStream())
+                        using (FileStream fs = new FileStream(tempNewExe, FileMode.Create, FileAccess.Write, FileShare.None, 131072))
+                        {
+                            byte[] buf = new byte[131072];
+                            int n;
+                            while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                fs.Write(buf, 0, n);
+                                readTotal += n;
+                                if (progressDlg != null && sw.ElapsedMilliseconds - lastUiMs >= 120)
+                                {
+                                    lastUiMs = sw.ElapsedMilliseconds;
+                                    long capRead = readTotal;
+                                    long capTotal = totalBytes;
+                                    Dispatcher.BeginInvoke(new Action(delegate
+                                    {
+                                        if (pb != null && capTotal > 0)
+                                        {
+                                            pb.IsIndeterminate = false;
+                                            pb.Value = Math.Min(100.0, (capRead * 100.0) / capTotal);
+                                        }
+                                        if (lblStatus != null)
+                                        {
+                                            lblStatus.Text = capTotal > 0
+                                                ? string.Format("Baixando v{0}: {1:0}% ({2} / {3})...", cleanVer, (capRead * 100.0) / capTotal, FormatarTamanhoRpo(capRead), FormatarTamanhoRpo(capTotal))
+                                                : string.Format("Baixando v{0}: {1}...", cleanVer, FormatarTamanhoRpo(capRead));
+                                        }
+                                    }));
+                                }
+                            }
+                        }
+                    }
+
+                    // 1. Valida tamanho minimo e assinatura PE ("MZ")
+                    FileInfo fi = new FileInfo(tempNewExe);
+                    if (!fi.Exists || fi.Length < 200 * 1024)
+                        throw new Exception("Arquivo baixado incompleto ou inválido (" + (fi.Exists ? fi.Length.ToString() : "0") + " bytes).");
+
+                    byte[] mz = new byte[2];
+                    using (FileStream fsCheck = File.OpenRead(tempNewExe))
+                        fsCheck.Read(mz, 0, 2);
+                    if (mz[0] != 0x4D || mz[1] != 0x5A)
+                        throw new Exception("O arquivo baixado não é um executável Windows válido (PE/MZ).");
+
+                    // 2. Valida SHA-256 quando informado pelo portal
+                    if (!string.IsNullOrWhiteSpace(expectedSha256))
+                    {
+                        string actualSha = CalcularSha256Arquivo(tempNewExe);
+                        if (!string.Equals(actualSha, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                            throw new Exception("Integridade SHA-256 divergente! Atualização cancelada por segurança.");
+                    }
+
+                    // 3. Gera script atomico de substituicao e reinicio automatico
+                    string updaterBat = Path.Combine(Path.GetTempPath(), string.Format("totvshub_selfupdate_{0}.cmd", currentPid));
+                    StringBuilder bat = new StringBuilder();
+                    bat.AppendLine("@echo off");
+                    bat.AppendLine("setlocal");
+                    bat.AppendLine("set \"PID=" + currentPid + "\"");
+                    bat.AppendLine("set \"SRC=" + tempNewExe + "\"");
+                    bat.AppendLine("set \"DST=" + currentExe + "\"");
+                    bat.AppendLine("set \"DSTDIR=" + currentDir + "\"");
+                    bat.AppendLine("set \"OLD=" + currentExe + ".old\"");
+                    bat.AppendLine("set /a TRIES=0");
+                    bat.AppendLine(":wait_exit");
+                    bat.AppendLine("tasklist /NH /FI \"PID eq %PID%\" 2>nul | find /I \"%PID%\" >nul");
+                    bat.AppendLine("if %errorlevel%==0 (");
+                    bat.AppendLine("  set /a TRIES+=1");
+                    bat.AppendLine("  if %TRIES% LSS 30 (");
+                    bat.AppendLine("    ping -n 2 127.0.0.1 >nul");
+                    bat.AppendLine("    goto :wait_exit");
+                    bat.AppendLine("  )");
+                    bat.AppendLine(")");
+                    bat.AppendLine("set /a CTRIES=0");
+                    bat.AppendLine(":try_copy");
+                    bat.AppendLine("if exist \"%OLD%\" del /F /Q \"%OLD%\" >nul 2>&1");
+                    bat.AppendLine("move /Y \"%DST%\" \"%OLD%\" >nul 2>&1");
+                    bat.AppendLine("copy /Y \"%SRC%\" \"%DST%\" >nul 2>&1");
+                    bat.AppendLine("if %errorlevel% neq 0 (");
+                    bat.AppendLine("  set /a CTRIES+=1");
+                    bat.AppendLine("  if %CTRIES% LSS 12 (");
+                    bat.AppendLine("    ping -n 2 127.0.0.1 >nul");
+                    bat.AppendLine("    goto :try_copy");
+                    bat.AppendLine("  )");
+                    bat.AppendLine("  if exist \"%OLD%\" if not exist \"%DST%\" move /Y \"%OLD%\" \"%DST%\" >nul 2>&1");
+                    bat.AppendLine("  goto :cleanup");
+                    bat.AppendLine(")");
+                    bat.AppendLine("del /F /Q \"%SRC%\" >nul 2>&1");
+                    bat.AppendLine("del /F /Q \"%OLD%\" >nul 2>&1");
+                    bat.AppendLine("start \"\" /D \"%DSTDIR%\" \"%DST%\"");
+                    bat.AppendLine(":cleanup");
+                    bat.AppendLine("del /F /Q \"%~f0\" >nul 2>&1");
+                    File.WriteAllText(updaterBat, bat.ToString(), Encoding.Default);
+
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (lblStatus != null) lblStatus.Text = string.Format("✓ v{0} verificada! Aplicando e reiniciando TOTVSHub...", cleanVer);
+                        NotificarWindows("Reiniciando TOTVSHub",
+                            string.Format("TOTVSHub v{0} baixado e validado. Reiniciando automaticamente...", cleanVer));
+
+                        try
+                        {
+                            ProcessStartInfo psi = new ProcessStartInfo();
+                            psi.FileName = "cmd.exe";
+                            psi.Arguments = string.Format("/c \"{0}\"", updaterBat);
+                            psi.UseShellExecute = false;
+                            psi.CreateNoWindow = true;
+                            psi.WindowStyle = ProcessWindowStyle.Hidden;
+                            Process.Start(psi);
+                        }
+                        catch (Exception exStart)
+                        {
+                            _selfUpdateInProgress = false;
+                            if (progressDlg != null) { try { progressDlg.Close(); } catch { } }
+                            StyledDialog.Info(this, "Erro ao Reiniciar", "Não foi possível iniciar o atualizador automático.", exStart.Message);
+                            return;
+                        }
+
+                        _isRealExit = true;
+                        if (_trayIcon != null)
+                        {
+                            try { _trayIcon.Visible = false; _trayIcon.Dispose(); } catch { }
+                        }
+                        if (progressDlg != null) { try { progressDlg.Close(); } catch { } }
+                        Application.Current.Shutdown();
+                        Environment.Exit(0);
+                    }));
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                    if (!string.IsNullOrEmpty(tempNewExe) && File.Exists(tempNewExe))
+                    {
+                        try { File.Delete(tempNewExe); } catch { }
+                    }
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _selfUpdateInProgress = false;
+                    if (progressDlg != null) { try { progressDlg.Close(); } catch { } }
+                    if (!silencioso && !string.IsNullOrEmpty(errMsg))
+                    {
+                        StyledDialog.Info(this, "Falha na Atualização Automática",
+                            "Não foi possível baixar ou validar a nova versão automaticamente.", errMsg);
+                    }
+                }));
+            });
         }
 
         private void MostrarTelaGuiaAtualizacao(string newVersion, string downloadUrl)

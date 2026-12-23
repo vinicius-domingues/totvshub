@@ -230,6 +230,32 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(buildStatsSnapshot()));
   }
 
+  // Manifesto de auto-update do TOTVSHub (consulta versao, URLs diretas .exe e SHA-256)
+  if (pathname === "/api/totvshub/version" || pathname === TOTVSHUB_PATH + "/version.json" || pathname === "/api/version") {
+    const version = readAppVersion();
+    const stdMeta = getFileMeta(resolveBinary("TOTVSHub.exe"));
+    const corpMeta = getFileMeta(resolveBinary("TOTVSHub_Corp.exe"));
+    const hostHeader = (req.headers.host || ("10.171.83.139:" + PORT)).trim();
+    const origin = "http://" + hostHeader;
+    const payload = {
+      version,
+      downloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub.exe",
+      corpDownloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub_Corp.exe",
+      sha256: stdMeta.exists ? stdMeta.sha256 : "",
+      corpSha256: corpMeta.exists ? corpMeta.sha256 : "",
+      sizeBytes: stdMeta.bytes || 0,
+      corpSizeBytes: corpMeta.bytes || 0,
+      portalUrl: origin + TOTVSHUB_PATH,
+      changelog: "Nova versão TOTVSHub v" + version + " disponível no portal (" + origin + TOTVSHUB_PATH + "). O download e o reinício serão feitos automaticamente."
+    };
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*"
+    });
+    return res.end(JSON.stringify(payload, null, 2));
+  }
+
   // SSE: Presenca em tempo real (quantas pessoas estao visualizando agora)
   if (pathname === "/api/presence") {
     const toolId = (urlObj.searchParams.get("tool") || "hub").trim().toLowerCase().slice(0, 40) || "hub";
