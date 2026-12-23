@@ -31,7 +31,8 @@ namespace TOTVSHub
             SsmsMenu = 1,
             SsmsQueries = 2,
             SsmsBackup = 3,
-            SsmsTransactions = 4
+            SsmsTransactions = 4,
+            ApiTester = 5
         }
 
         private class CustomToolEntry
@@ -485,6 +486,9 @@ namespace TOTVSHub
                     _ssmsLockHistory.Insert(0, lk);
                     if (_ssmsLockHistory.Count > 200)
                         _ssmsLockHistory.RemoveRange(200, _ssmsLockHistory.Count - 200);
+                    RegistrarEventoHistoricoMonitoramento("Lock", lk.Database ?? lk.Server,
+                        string.Format("Lock detectado no banco: SPID {0} bloqueado por SPID {1} ({2} • {3} ms • {4}).",
+                            lk.BlockedSpid, lk.BlockingSpid, lk.WaitType, lk.WaitMs, lk.Login));
                     historyChanged = true;
                     newlyNotified.Add(lk);
                 }
@@ -622,6 +626,11 @@ namespace TOTVSHub
             _currentTab = HubActiveTab.Ferramentas;
             CarregarSsmsPreferenciasEHistorico();
 
+            if (_ssmsViewMode == SsmsViewMode.ApiTester)
+            {
+                ShowApiTesterView();
+                return;
+            }
             if (_ssmsViewMode == SsmsViewMode.SsmsMenu && _ssmsConnected)
             {
                 ShowSsmsHubView();
@@ -776,13 +785,19 @@ namespace TOTVSHub
             DockPanel.SetDock(iconBox, Dock.Left);
             topRow.Children.Add(iconBox);
 
+            StackPanel ssmsRightTop = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+
             Border statusBadge = new Border();
             statusBadge.Background = _ssmsConnected ? UiTheme.BrushFromHex("#064E3B") : UiTheme.TagBg;
             statusBadge.BorderBrush = _ssmsConnected ? UiTheme.AccentGreen : UiTheme.BorderSubtle;
             statusBadge.BorderThickness = new Thickness(1);
             statusBadge.CornerRadius = new CornerRadius(8);
             statusBadge.Padding = new Thickness(8, 2, 8, 2);
-            statusBadge.VerticalAlignment = VerticalAlignment.Top;
+            statusBadge.VerticalAlignment = VerticalAlignment.Center;
             TextBlock statusBadgeTxt = new TextBlock
             {
                 Text = _ssmsConnected ? "● Conectado" : (_ssmsHasSavedConn ? "● Reconexão automática" : "SQL Server"),
@@ -793,8 +808,36 @@ namespace TOTVSHub
             statusBadge.Child = statusBadgeTxt;
             _ssmsToolCardStatusBadge = statusBadge;
             _ssmsToolCardStatusText = statusBadgeTxt;
-            DockPanel.SetDock(statusBadge, Dock.Right);
-            topRow.Children.Add(statusBadge);
+            ssmsRightTop.Children.Add(statusBadge);
+
+            Button btnSsmsDots = UiTheme.CreateFramelessIconButton(
+                UiTheme.CreateThreeDotsIcon(UiTheme.TextSecondary, 15),
+                "Mais opções do SQL Server (SSMS)");
+            btnSsmsDots.Margin = new Thickness(6, 0, 0, 0);
+            btnSsmsDots.Padding = new Thickness(4, 2, 4, 2);
+            btnSsmsDots.VerticalAlignment = VerticalAlignment.Center;
+
+            ContextMenu ssmsDotsMenu = UiTheme.CreateDarkContextMenu();
+            ssmsDotsMenu.Items.Add(UiTheme.CreateDarkMenuItem(
+                "Reiniciar banco de dados (SQL Server)",
+                UiTheme.CreateRestartIcon(UiTheme.AccentAmber, 14),
+                delegate { ReiniciarServicoSqlServerAsync(); }));
+            ssmsDotsMenu.Items.Add(UiTheme.CreateDarkMenuItem(
+                "Configurar conexão",
+                UiTheme.CreatePencilIcon(UiTheme.TextSecondary, 14),
+                delegate { AbrirFluxoSsms(true); }));
+            btnSsmsDots.ContextMenu = ssmsDotsMenu;
+            btnSsmsDots.Click += delegate(object s, RoutedEventArgs ev)
+            {
+                ev.Handled = true;
+                ssmsDotsMenu.PlacementTarget = btnSsmsDots;
+                ssmsDotsMenu.Placement = PlacementMode.Bottom;
+                ssmsDotsMenu.IsOpen = true;
+            };
+            ssmsRightTop.Children.Add(btnSsmsDots);
+
+            DockPanel.SetDock(ssmsRightTop, Dock.Right);
+            topRow.Children.Add(ssmsRightTop);
 
             StackPanel titleCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titleCol.Children.Add(new TextBlock
@@ -847,8 +890,10 @@ namespace TOTVSHub
             cardGrid.Children.Add(footer);
 
             ssmsCard.Child = cardGrid;
-            ssmsCard.MouseLeftButtonUp += delegate
+            ssmsCard.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs ev)
             {
+                if (OrigemDentroDeBotao(ev.OriginalSource as DependencyObject, ssmsCard))
+                    return;
                 AbrirFluxoSsms(false);
             };
 
@@ -937,6 +982,68 @@ namespace TOTVSHub
                 null,
                 null);
             toolsWrap.Children.Add(scopeCard);
+
+            // Card 6: Testador de API Integrado (Postman / Swagger)
+            Border apiTesterCard = CriarCardFerramentaAtalho(
+                "Testador de API",
+                "HTTP • REST / Swagger / JSON",
+                "Cliente HTTP integrado estilo Postman: escolha método, URL, parâmetros, headers, autenticação (Bearer/Basic/API Key), corpo e visualize o retorno formatado.",
+                "API Integrada",
+                "#10B981",
+                UiTheme.IsDark ? "#06281E" : "#ECFDF5",
+                "#10B981",
+                CriarIconeApiTester(36),
+                "Integrado • REST/HTTP",
+                "Abrir Testador →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu Testador de API integrado");
+                    ShowApiTesterView();
+                },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(apiTesterCard);
+
+            // Card 7: Postman (local)
+            Border postmanCard = CriarCardFerramentaAtalho(
+                "Postman",
+                "API • Aplicativo Local",
+                "Abra o Postman instalado localmente para testar coleções, webhooks e APIs REST/SOAP do Protheus.",
+                "API Local",
+                "#FF6C37",
+                UiTheme.IsDark ? "#2A150B" : "#FFF7ED",
+                "#FF6C37",
+                CriarIconeOficialPostman(36),
+                "Aplicativo local",
+                "Abrir Postman →",
+                delegate { AbrirPostmanLocal(); },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(postmanCard);
+
+            // Card 8: Supportens (TOTVS)
+            Border supportensCard = CriarCardFerramentaAtalho(
+                "Supportens",
+                "TOTVS • Hub de Suporte",
+                "Acesse o portal Supportens (supportens.totvs.app/hub) diretamente no navegador.",
+                "TOTVS",
+                "#6366F1",
+                UiTheme.IsDark ? "#171738" : "#EEF2FF",
+                "#6366F1",
+                CriarIconeSupportens(36),
+                "supportens.totvs.app/hub",
+                "Abrir Supportens →",
+                delegate
+                {
+                    RegistrarUsoFuncionalidade("abriu Supportens por Ferramentas");
+                    AbrirNavegadorPadraoDoSistema("https://supportens.totvs.app/hub");
+                },
+                null,
+                null,
+                null);
+            toolsWrap.Children.Add(supportensCard);
 
             // Cards personalizados adicionados pelo usuario (executaveis do Windows / links)
             foreach (CustomToolEntry ct in _customTools)
@@ -3996,7 +4103,7 @@ namespace TOTVSHub
                         foreach (SsmsResultSetInfo rsi in resultSets)
                         {
                             DataGrid grid = CriarDataGridBaseSsms();
-                            PreencherColunasDataGridSsms(grid, rsi.Table);
+                            PreencherColunasDataGridSsms(grid, rsi.Table, true);
                             TabItem resTab = CriarAbaResultadoSsms(rsi.TabTitle, grid);
                             resTab.Tag = rsi;
                             _ssmsResultsTabs.Items.Add(resTab);
@@ -4178,64 +4285,89 @@ namespace TOTVSHub
             }
         }
 
+        private class SsmsGridRow
+        {
+            public readonly string[] Values;
+
+            public SsmsGridRow(string[] values)
+            {
+                Values = values;
+            }
+
+            public string this[int index]
+            {
+                get { return (Values != null && index >= 0 && index < Values.Length) ? Values[index] : ""; }
+            }
+        }
+
+        private static string ObterValorCelulaSsms(object item, int colIdx)
+        {
+            SsmsGridRow fastRow = item as SsmsGridRow;
+            if (fastRow != null)
+                return fastRow[colIdx] ?? "";
+
+            DataRowView drv = item as DataRowView;
+            if (drv != null && colIdx >= 0 && colIdx < drv.Row.ItemArray.Length)
+                return Convert.ToString(drv.Row[colIdx]) ?? "";
+
+            return "";
+        }
+
         private static void CopiarSelecaoDataGridSsms(DataGrid dg, bool includeHeaders, bool trimValues, bool fullRows)
         {
             if (dg == null) return;
             try
             {
-                Dictionary<DataRowView, SortedDictionary<int, string>> rowMap = new Dictionary<DataRowView, SortedDictionary<int, string>>();
-                List<DataRowView> orderedRows = new List<DataRowView>();
+                Dictionary<object, SortedDictionary<int, string>> rowMap = new Dictionary<object, SortedDictionary<int, string>>();
+                List<object> orderedRows = new List<object>();
                 SortedSet<int> usedColIndices = new SortedSet<int>();
 
                 if (fullRows)
                 {
-                    HashSet<DataRowView> seen = new HashSet<DataRowView>();
+                    HashSet<object> seen = new HashSet<object>();
                     if (dg.SelectedItems != null && dg.SelectedItems.Count > 0)
                     {
                         foreach (object obj in dg.SelectedItems)
                         {
-                            DataRowView drv = obj as DataRowView;
-                            if (drv != null && seen.Add(drv)) orderedRows.Add(drv);
+                            if ((obj is SsmsGridRow || obj is DataRowView) && seen.Add(obj)) orderedRows.Add(obj);
                         }
                     }
                     if (dg.SelectedCells != null)
                     {
                         foreach (DataGridCellInfo ci in dg.SelectedCells)
                         {
-                            DataRowView drv = ci.Item as DataRowView;
-                            if (drv != null && seen.Add(drv)) orderedRows.Add(drv);
+                            if ((ci.Item is SsmsGridRow || ci.Item is DataRowView) && seen.Add(ci.Item)) orderedRows.Add(ci.Item);
                         }
                     }
                     for (int c = 0; c < dg.Columns.Count; c++) usedColIndices.Add(c);
-                    foreach (DataRowView drv in orderedRows)
+                    foreach (object rowObj in orderedRows)
                     {
                         SortedDictionary<int, string> cols = new SortedDictionary<int, string>();
-                        for (int c = 0; c < dg.Columns.Count && c < drv.Row.ItemArray.Length; c++)
+                        for (int c = 0; c < dg.Columns.Count; c++)
                         {
-                            string v = Convert.ToString(drv.Row[c]) ?? "";
+                            string v = ObterValorCelulaSsms(rowObj, c);
                             if (trimValues) v = v.Trim();
                             cols[c] = v;
                         }
-                        rowMap[drv] = cols;
+                        rowMap[rowObj] = cols;
                     }
                 }
                 else if (dg.SelectedCells != null && dg.SelectedCells.Count > 0)
                 {
                     foreach (DataGridCellInfo ci in dg.SelectedCells)
                     {
-                        DataRowView drv = ci.Item as DataRowView;
-                        if (drv == null || ci.Column == null) continue;
+                        if ((!(ci.Item is SsmsGridRow) && !(ci.Item is DataRowView)) || ci.Column == null) continue;
                         int colIdx = dg.Columns.IndexOf(ci.Column);
-                        if (colIdx < 0 || colIdx >= drv.Row.ItemArray.Length) continue;
+                        if (colIdx < 0) continue;
 
-                        if (!rowMap.ContainsKey(drv))
+                        if (!rowMap.ContainsKey(ci.Item))
                         {
-                            rowMap[drv] = new SortedDictionary<int, string>();
-                            orderedRows.Add(drv);
+                            rowMap[ci.Item] = new SortedDictionary<int, string>();
+                            orderedRows.Add(ci.Item);
                         }
-                        string v = Convert.ToString(drv.Row[colIdx]) ?? "";
+                        string v = ObterValorCelulaSsms(ci.Item, colIdx);
                         if (trimValues) v = v.Trim();
-                        rowMap[drv][colIdx] = v;
+                        rowMap[ci.Item][colIdx] = v;
                         usedColIndices.Add(colIdx);
                     }
                 }
@@ -4277,6 +4409,13 @@ namespace TOTVSHub
             catch { }
         }
 
+        private static SolidColorBrush FreezeBrush(string hex)
+        {
+            SolidColorBrush b = (SolidColorBrush)UiTheme.BrushFromHex(hex);
+            if (b.CanFreeze && !b.IsFrozen) b.Freeze();
+            return b;
+        }
+
         private DataGrid CriarDataGridBaseSsms()
         {
             DataGrid dg = new DataGrid();
@@ -4286,41 +4425,79 @@ namespace TOTVSHub
             dg.CanUserDeleteRows = false;
             dg.CanUserResizeColumns = true;
             dg.CanUserSortColumns = true;
+            dg.CanUserReorderColumns = false;
             dg.SelectionMode = DataGridSelectionMode.Extended;
             dg.SelectionUnit = DataGridSelectionUnit.CellOrRowHeader;
             dg.ClipboardCopyMode = DataGridClipboardCopyMode.ExcludeHeader;
             dg.HeadersVisibility = DataGridHeadersVisibility.All;
             dg.GridLinesVisibility = DataGridGridLinesVisibility.All;
 
-            // Virtualizacao estrita: elimina 100% do travamento em tabelas Protheus com dezenas/centenas de colunas
+            // Virtualizacao estrita e modo de texto otimizado para selecao fluida sem travamento
             dg.EnableRowVirtualization = true;
             dg.EnableColumnVirtualization = true;
             dg.RowHeight = 24;
             VirtualizingStackPanel.SetIsVirtualizing(dg, true);
             VirtualizingStackPanel.SetVirtualizationMode(dg, VirtualizationMode.Recycling);
+            VirtualizingStackPanel.SetCacheLengthUnit(dg, VirtualizationCacheLengthUnit.Item);
+            VirtualizingStackPanel.SetCacheLength(dg, new VirtualizationCacheLength(12, 12));
+            ScrollViewer.SetCanContentScroll(dg, true);
+            ScrollViewer.SetIsDeferredScrollingEnabled(dg, false);
+            TextOptions.SetTextFormattingMode(dg, TextFormattingMode.Display);
 
-            dg.Background = UiTheme.BrushFromHex(UiTheme.IsDark ? "#080D16" : "#FFFFFF");
-            dg.RowBackground = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0B1220" : "#FFFFFF");
-            dg.AlternatingRowBackground = UiTheme.BrushFromHex(UiTheme.IsDark ? "#0F172A" : "#F8FAFC");
+            Brush bgBrush = FreezeBrush(UiTheme.IsDark ? "#080D16" : "#FFFFFF");
+            Brush rowBgBrush = FreezeBrush(UiTheme.IsDark ? "#0B1220" : "#FFFFFF");
+            Brush altRowBgBrush = FreezeBrush(UiTheme.IsDark ? "#0F172A" : "#F8FAFC");
+            Brush lineBrush = FreezeBrush(UiTheme.IsDark ? "#243044" : "#CBD5E1");
+            Brush selCellBg = FreezeBrush(UiTheme.IsDark ? "#1D4ED8" : "#BFDBFE");
+            Brush selCellFg = FreezeBrush(UiTheme.IsDark ? "#FFFFFF" : "#0F172A");
+
+            dg.Background = bgBrush;
+            dg.RowBackground = rowBgBrush;
+            dg.AlternatingRowBackground = altRowBgBrush;
             dg.Foreground = UiTheme.TextPrimary;
             dg.BorderThickness = new Thickness(0);
-            dg.HorizontalGridLinesBrush = UiTheme.BorderSubtle;
-            dg.VerticalGridLinesBrush = UiTheme.BorderSubtle;
+            dg.HorizontalGridLinesBrush = lineBrush;
+            dg.VerticalGridLinesBrush = lineBrush;
             dg.FontFamily = new FontFamily("Consolas, Courier New, monospace");
             dg.FontSize = 11.5;
+
+            // Template de cabecalho usando TextBlock puro: impede que WPF consuma '_' como AccessKey (ex: A1_COD nao vira A1COD)
+            DataTemplate headerTemplate = new DataTemplate();
+            FrameworkElementFactory headerTxt = new FrameworkElementFactory(typeof(TextBlock));
+            headerTxt.SetBinding(TextBlock.TextProperty, new Binding());
+            headerTxt.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            headerTxt.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+            headerTemplate.VisualTree = headerTxt;
 
             Style colHeaderStyle = new Style(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader));
             colHeaderStyle.Setters.Add(new Setter(Control.BackgroundProperty, UiTheme.BgHeader));
             colHeaderStyle.Setters.Add(new Setter(Control.ForegroundProperty, UiTheme.TextPrimary));
             colHeaderStyle.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
             colHeaderStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8, 5, 8, 5)));
-            colHeaderStyle.Setters.Add(new Setter(Control.BorderBrushProperty, UiTheme.BorderSubtle));
+            colHeaderStyle.Setters.Add(new Setter(Control.BorderBrushProperty, lineBrush));
             colHeaderStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0, 0, 1, 1)));
+            colHeaderStyle.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, headerTemplate));
             dg.ColumnHeaderStyle = colHeaderStyle;
+
+            // ControlTemplate minimalista para DataGridCell: elimina sobrecarga de focus/visual states durante selecao por arraste
+            ControlTemplate fastCellTemplate = new ControlTemplate(typeof(DataGridCell));
+            FrameworkElementFactory cellBd = new FrameworkElementFactory(typeof(Border));
+            cellBd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            cellBd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            cellBd.AppendChild(cp);
+            fastCellTemplate.VisualTree = cellBd;
 
             Style cellStyle = new Style(typeof(DataGridCell));
             cellStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 2, 6, 2)));
             cellStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+            cellStyle.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+            cellStyle.Setters.Add(new Setter(Control.TemplateProperty, fastCellTemplate));
+            Trigger selTrig = new Trigger { Property = DataGridCell.IsSelectedProperty, Value = true };
+            selTrig.Setters.Add(new Setter(Control.BackgroundProperty, selCellBg));
+            selTrig.Setters.Add(new Setter(Control.ForegroundProperty, selCellFg));
+            cellStyle.Triggers.Add(selTrig);
             dg.CellStyle = cellStyle;
 
             // Atalhos de copia: Ctrl+C copia SOMENTE os valores das celulas (sem nome da coluna); Ctrl+Shift+C copia com cabecalhos
@@ -4358,13 +4535,18 @@ namespace TOTVSHub
             return dg;
         }
 
-        private static void PreencherColunasDataGridSsms(DataGrid dg, DataTable dt)
+        private static void PreencherColunasDataGridSsms(DataGrid dg, DataTable dt, bool useFastRows = false)
         {
             dg.ItemsSource = null;
             dg.Columns.Clear();
 
+            Style cellTextStyle = new Style(typeof(TextBlock));
+            cellTextStyle.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
+            cellTextStyle.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
+
+            int colCount = dt.Columns.Count;
             int sampleRows = Math.Min(dt.Rows.Count, 25);
-            for (int i = 0; i < dt.Columns.Count; i++)
+            for (int i = 0; i < colCount; i++)
             {
                 string colName = dt.Columns[i].ColumnName ?? "";
                 int maxLen = colName.Length;
@@ -4377,13 +4559,33 @@ namespace TOTVSHub
 
                 DataGridTextColumn col = new DataGridTextColumn();
                 col.Header = colName;
-                col.Binding = new Binding(string.Format("[{0}]", i));
+                Binding b = new Binding(string.Format("[{0}]", i));
+                b.Mode = BindingMode.OneTime;
+                col.Binding = b;
+                col.ElementStyle = cellTextStyle;
                 col.Width = new DataGridLength(calcWidth);
                 col.MinWidth = 60;
                 col.MaxWidth = 460;
                 dg.Columns.Add(col);
             }
-            dg.ItemsSource = dt.DefaultView;
+
+            if (useFastRows)
+            {
+                List<SsmsGridRow> fastRows = new List<SsmsGridRow>(dt.Rows.Count);
+                for (int r = 0; r < dt.Rows.Count; r++)
+                {
+                    DataRow dr = dt.Rows[r];
+                    string[] vals = new string[colCount];
+                    for (int c = 0; c < colCount; c++)
+                        vals[c] = Convert.ToString(dr[c]) ?? "";
+                    fastRows.Add(new SsmsGridRow(vals));
+                }
+                dg.ItemsSource = fastRows;
+            }
+            else
+            {
+                dg.ItemsSource = dt.DefaultView;
+            }
         }
 
         private void ExportarResultadoSsmsCsv()
@@ -5226,7 +5428,7 @@ namespace TOTVSHub
                         else
                         {
                             psi.FileName = vscodeExe;
-                            psi.UseShellExecute = false;
+                            psi.UseShellExecute = true;
                             psi.WorkingDirectory = Path.GetDirectoryName(vscodeExe);
                         }
                         Process.Start(psi);
@@ -5254,6 +5456,146 @@ namespace TOTVSHub
                         RegistrarUsoFuncionalidade("abriu VS Code por Ferramentas");
                         NotificarWindows("VS Code Aberto", "Visual Studio Code iniciado pelo TOTVSHub.");
                     }
+                }));
+            });
+        }
+
+        private void ReiniciarServicoSqlServerAsync()
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string serviceName = null;
+                string displayName = null;
+                string currentStatus = "";
+
+                try
+                {
+                    System.ServiceProcess.ServiceController[] services = System.ServiceProcess.ServiceController.GetServices();
+                    // Prioridade 1: DisplayName contendo exatamente "SQL Server (MSSQLSERVER)"
+                    System.ServiceProcess.ServiceController found = services.FirstOrDefault(sv =>
+                        !string.IsNullOrEmpty(sv.DisplayName) &&
+                        sv.DisplayName.IndexOf("SQL Server (MSSQLSERVER)", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                    // Prioridade 2: ServiceName == MSSQLSERVER
+                    if (found == null)
+                    {
+                        found = services.FirstOrDefault(sv =>
+                            string.Equals(sv.ServiceName, "MSSQLSERVER", StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    // Prioridade 3: Qualquer servico "SQL Server (" que nao seja Agent/Browser/Writer/CEIP/VSS
+                    if (found == null)
+                    {
+                        found = services.FirstOrDefault(sv =>
+                            !string.IsNullOrEmpty(sv.DisplayName) &&
+                            sv.DisplayName.IndexOf("SQL Server (", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            sv.DisplayName.IndexOf("Agent", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            sv.DisplayName.IndexOf("Browser", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            sv.DisplayName.IndexOf("Writer", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            sv.DisplayName.IndexOf("CEIP", StringComparison.OrdinalIgnoreCase) < 0);
+                    }
+
+                    if (found != null)
+                    {
+                        serviceName = found.ServiceName;
+                        displayName = found.DisplayName;
+                        currentStatus = found.Status.ToString();
+                    }
+                }
+                catch { }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (string.IsNullOrEmpty(serviceName))
+                    {
+                        StyledDialog.Info(this,
+                            "Serviço SQL Server não encontrado",
+                            "Não foi localizado nenhum serviço Windows contendo \"SQL Server (MSSQLSERVER)\" nesta máquina.",
+                            "Verifique em services.msc se o SQL Server está instalado localmente.");
+                        return;
+                    }
+
+                    bool confirm = StyledDialog.AskYesNo(
+                        this,
+                        "Reiniciar Banco de Dados (SQL Server)",
+                        string.Format("Deseja reiniciar o serviço \"{0}\"?", displayName),
+                        string.Format("• Serviço: {0}\n• Estado atual: {1}\n\nConexões ativas (SSMS / DBAccess / AppServer) serão temporariamente interrompidas durante o reinício.", serviceName, currentStatus),
+                        "Reiniciar serviço",
+                        "Cancelar");
+
+                    if (!confirm) return;
+
+                    NotificarWindows("Reiniciando SQL Server", string.Format("Reiniciando serviço {0}...", displayName));
+                    RegistrarEventoHistoricoMonitoramento("Serviço", "SQL Server", string.Format("Solicitado reinício do serviço '{0}' ({1}).", displayName, serviceName));
+
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        string errMsg = null;
+                        bool usedElevation = false;
+                        try
+                        {
+                            using (System.ServiceProcess.ServiceController sc = new System.ServiceProcess.ServiceController(serviceName))
+                            {
+                                sc.Refresh();
+                                if (sc.Status != System.ServiceProcess.ServiceControllerStatus.Stopped &&
+                                    sc.Status != System.ServiceProcess.ServiceControllerStatus.StopPending)
+                                {
+                                    sc.Stop();
+                                    sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(45));
+                                }
+                                sc.Start();
+                                sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(45));
+                            }
+                        }
+                        catch (Exception exDirect)
+                        {
+                            // Tenta fallback elevado (UAC) via PowerShell Restart-Service
+                            try
+                            {
+                                usedElevation = true;
+                                ProcessStartInfo psi = new ProcessStartInfo();
+                                psi.FileName = "powershell.exe";
+                                psi.Arguments = string.Format("-NoProfile -ExecutionPolicy Bypass -Command \"Restart-Service -Name '{0}' -Force\"", serviceName.Replace("'", "''"));
+                                psi.Verb = "runas";
+                                psi.UseShellExecute = true;
+                                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                                using (Process p = Process.Start(psi))
+                                {
+                                    if (p != null)
+                                    {
+                                        p.WaitForExit(60000);
+                                        if (p.ExitCode != 0)
+                                            errMsg = string.Format("Restart-Service retornou código {0}. Erro direto anterior: {1}", p.ExitCode, exDirect.Message);
+                                    }
+                                }
+                            }
+                            catch (Exception exElev)
+                            {
+                                errMsg = exElev.Message;
+                            }
+                        }
+
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (!string.IsNullOrEmpty(errMsg))
+                            {
+                                StyledDialog.Info(this,
+                                    "Erro ao Reiniciar SQL Server",
+                                    string.Format("Não foi possível reiniciar o serviço \"{0}\".", displayName),
+                                    errMsg);
+                            }
+                            else
+                            {
+                                RegistrarUsoFuncionalidade("reiniciou servico SQL Server");
+                                RegistrarEventoHistoricoMonitoramento("Serviço", "SQL Server", string.Format("Serviço '{0}' reiniciado com sucesso{1}.", displayName, usedElevation ? " (via UAC)" : ""));
+                                NotificarWindows("SQL Server Reiniciado", string.Format("Serviço {0} está em execução novamente.", displayName));
+                                StyledDialog.Info(this,
+                                    "SQL Server Reiniciado",
+                                    string.Format("Serviço \"{0}\" reiniciado com sucesso!", displayName),
+                                    string.Format("O banco de dados ({0}) foi parado e iniciado novamente.", serviceName));
+                            }
+                        }));
+                    });
                 }));
             });
         }

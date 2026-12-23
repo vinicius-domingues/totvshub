@@ -34,6 +34,14 @@ namespace TOTVSHub
                 .Select(l => new CustomLinkButton(l.Label, l.Formula, false))
                 .ToList();
 
+            HashSet<string> tempHiddenButtons = new HashSet<string>(_hiddenCardButtons, StringComparer.OrdinalIgnoreCase);
+            List<string> tempLogTags = (_configuredLogTags != null && _configuredLogTags.Count > 0)
+                ? _configuredLogTags.ToList()
+                : ObterLogTagsPadrao();
+            bool tempLogAutoTxt = _logAutoIncludeTxtLog;
+            List<string> tempLogInclude = _logIncludeNamePatterns.ToList();
+            List<string> tempLogExclude = _logExcludeNamePatterns.ToList();
+
             Grid root = new Grid();
             RowDefinition rTop = new RowDefinition(); rTop.Height = GridLength.Auto;
             RowDefinition rBody = new RowDefinition(); rBody.Height = new GridLength(1, GridUnitType.Star);
@@ -236,29 +244,125 @@ namespace TOTVSHub
             Border cardTimers = CreateSettingsCard();
             StackPanel timersStack = new StackPanel();
 
-            TextBox txtPollSec = CreateNumericSettingBox(_pollIntervalSeconds.ToString());
-            timersStack.Children.Add(CreateTimerRow(
-                "Reconhecimento de processos/serviços ligados (segundos)",
-                "Intervalo para checar se os AppServers estão ativos ou parados (padrão: 60s = 1 minuto)",
-                txtPollSec,
+            int pollMinutesVal = Math.Max(1, (int)Math.Round(_pollIntervalSeconds / 60.0));
+            TextBox txtPollMin;
+            UIElement pollInputWrap = CreateUnitNumericSettingBox(pollMinutesVal.ToString(), "m", out txtPollMin);
+            timersStack.Children.Add(CreateTimerRowElement(
+                "Reconhecimento de processos/serviços ligados",
+                "Intervalo para checar se os AppServers estão ativos ou parados",
+                pollInputWrap,
                 true));
 
-            TextBox txtScanMin = CreateNumericSettingBox(_scanBasesMinutes.ToString());
-            timersStack.Children.Add(CreateTimerRow(
-                "Busca automática por novas bases (minutos)",
-                "Intervalo para escanear o diretório raiz em busca de novos ambientes (padrão: 60 min = 1 hora)",
-                txtScanMin,
+            TextBox txtScanMin;
+            UIElement scanInputWrap = CreateUnitNumericSettingBox(_scanBasesMinutes.ToString(), "m", out txtScanMin);
+            timersStack.Children.Add(CreateTimerRowElement(
+                "Busca automática por novas bases",
+                "Intervalo para escanear o diretório raiz em busca de novos ambientes",
+                scanInputWrap,
                 true));
 
-            TextBox txtBrowserSec = CreateNumericSettingBox(_browserDelaySeconds.ToString());
-            timersStack.Children.Add(CreateTimerRow(
-                "Atraso para abrir aba no navegador (segundos)",
-                "Tempo de espera após iniciar o AppServer antes de abrir o navegador (padrão: 3s)",
-                txtBrowserSec,
+            TextBox txtBrowserSec;
+            UIElement browserInputWrap = CreateUnitNumericSettingBox(_browserDelaySeconds.ToString(), "s", out txtBrowserSec);
+            timersStack.Children.Add(CreateTimerRowElement(
+                "Atraso para abrir aba no navegador",
+                "Tempo de espera após iniciar o AppServer antes de abrir o navegador",
+                browserInputWrap,
                 false));
 
             cardTimers.Child = timersStack;
             contentStack.Children.Add(cardTimers);
+
+            // Item 18: Gerenciar botoes padrao dos cards (remover / acrescentar / restaurar)
+            contentStack.Children.Add(CreateSettingsSectionHeader("Botões Padrão nos Cards (AppServer)"));
+
+            Border cardBuiltInBtns = CreateSettingsCard();
+            StackPanel builtInBtnsStack = new StackPanel();
+
+            DockPanel builtInHead = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            Button btnRestoreBuiltInBtns = UiTheme.CreateActionButton("↺ Restaurar botões padrão", UiTheme.NeutralBtnHex, UiTheme.PrimaryBlueHex);
+            btnRestoreBuiltInBtns.Height = 28;
+            btnRestoreBuiltInBtns.FontSize = 11;
+            btnRestoreBuiltInBtns.Padding = new Thickness(10, 0, 10, 0);
+            DockPanel.SetDock(btnRestoreBuiltInBtns, Dock.Right);
+            builtInHead.Children.Add(btnRestoreBuiltInBtns);
+
+            builtInHead.Children.Add(CreateSettingsDesc("Remova botões fixos que você não utiliza (como VS Code, REST, WebServices ou Protheus) ou acrescente-os novamente quando precisar."));
+            builtInBtnsStack.Children.Add(builtInHead);
+
+            WrapPanel builtInButtonsWrap = new WrapPanel();
+            builtInBtnsStack.Children.Add(builtInButtonsWrap);
+
+            Tuple<string, string>[] builtInDefs = new Tuple<string, string>[]
+            {
+                Tuple.Create("webapp", "Protheus (webapp)"),
+                Tuple.Create("tcp", "Protheus (tcp)"),
+                Tuple.Create("rest", "REST"),
+                Tuple.Create("ws", "WebServices"),
+                Tuple.Create("vscode", "Atualizar fontes (VS Code)")
+            };
+
+            Action renderBuiltInButtons = null;
+            renderBuiltInButtons = delegate
+            {
+                builtInButtonsWrap.Children.Clear();
+                foreach (Tuple<string, string> def in builtInDefs)
+                {
+                    string btnId = def.Item1;
+                    string btnLabel = def.Item2;
+                    bool isVisible = !tempHiddenButtons.Contains(btnId);
+
+                    Border pill = new Border
+                    {
+                        Background = isVisible ? UiTheme.BrushFromHex(UiTheme.IsDark ? "#0C2D48" : "#E0F2FE") : UiTheme.BgInput,
+                        BorderBrush = isVisible ? UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex) : UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(10, 6, 8, 6),
+                        Margin = new Thickness(0, 0, 8, 8)
+                    };
+
+                    StackPanel spPill = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    spPill.Children.Add(new TextBlock
+                    {
+                        Text = (isVisible ? "✓ " : "✕ ") + btnLabel,
+                        Foreground = isVisible ? UiTheme.TextPrimary : UiTheme.TextMuted,
+                        FontSize = 12,
+                        FontWeight = isVisible ? FontWeights.SemiBold : FontWeights.Normal,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 10, 0)
+                    });
+
+                    Button btnToggleVis = UiTheme.CreateActionButton(
+                        isVisible ? "Remover" : "+ Acrescentar",
+                        isVisible ? UiTheme.NeutralBtnHex : "#059669",
+                        isVisible ? "#DC2626" : "#10B981");
+                    btnToggleVis.Height = 24;
+                    btnToggleVis.FontSize = 10.5;
+                    btnToggleVis.Padding = new Thickness(8, 0, 8, 0);
+                    btnToggleVis.Click += delegate
+                    {
+                        if (tempHiddenButtons.Contains(btnId))
+                            tempHiddenButtons.Remove(btnId);
+                        else
+                            tempHiddenButtons.Add(btnId);
+                        renderBuiltInButtons();
+                    };
+                    spPill.Children.Add(btnToggleVis);
+
+                    pill.Child = spPill;
+                    builtInButtonsWrap.Children.Add(pill);
+                }
+            };
+            renderBuiltInButtons();
+
+            btnRestoreBuiltInBtns.Click += delegate
+            {
+                tempHiddenButtons.Clear();
+                renderBuiltInButtons();
+            };
+
+            cardBuiltInBtns.Child = builtInBtnsStack;
+            contentStack.Children.Add(cardBuiltInBtns);
 
             contentStack.Children.Add(CreateSettingsSectionHeader("Botões de Acesso Rápido (Links por Fórmula)"));
 
@@ -798,6 +902,229 @@ namespace TOTVSHub
             cardProfile.Child = profileStack;
             contentStack.Children.Add(cardProfile);
 
+            // Item 20: Tags detectadas nos logs
+            contentStack.Children.Add(CreateSettingsSectionHeader("Tags Detectadas nos Logs"));
+
+            Border cardLogTags = CreateSettingsCard();
+            StackPanel logTagsStack = new StackPanel();
+
+            DockPanel logTagsHead = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            Button btnRestoreLogTags = UiTheme.CreateActionButton("↺ Restaurar padrão", UiTheme.NeutralBtnHex, UiTheme.PrimaryBlueHex);
+            btnRestoreLogTags.Height = 26;
+            btnRestoreLogTags.FontSize = 11;
+            btnRestoreLogTags.Padding = new Thickness(10, 0, 10, 0);
+            DockPanel.SetDock(btnRestoreLogTags, Dock.Right);
+            logTagsHead.Children.Add(btnRestoreLogTags);
+            logTagsHead.Children.Add(CreateSettingsDesc("Configure quais palavras/tags serão detectadas automaticamente nos logs (além de THREAD ERROR e ERROR), exibidas nos alertas, filtros rápidos e Monitoramento."));
+            logTagsStack.Children.Add(logTagsHead);
+
+            WrapPanel logTagsWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            logTagsStack.Children.Add(logTagsWrap);
+
+            Action renderLogTags = null;
+            renderLogTags = delegate
+            {
+                logTagsWrap.Children.Clear();
+                foreach (string t in tempLogTags)
+                {
+                    string capTag = t;
+                    Border tp = new Border
+                    {
+                        Background = UiTheme.TagBg,
+                        BorderBrush = UiTheme.AccentAmber,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(12),
+                        Padding = new Thickness(10, 4, 6, 4),
+                        Margin = new Thickness(0, 0, 6, 6)
+                    };
+                    StackPanel tpSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    tpSp.Children.Add(new TextBlock
+                    {
+                        Text = capTag,
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 11.5,
+                        FontWeight = FontWeights.SemiBold,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 6, 0)
+                    });
+                    Button btnRmTag = UiTheme.CreateActionButton("✕", "Transparent", "#DC2626");
+                    btnRmTag.Width = 20;
+                    btnRmTag.Height = 20;
+                    btnRmTag.FontSize = 10;
+                    btnRmTag.Padding = new Thickness(0);
+                    btnRmTag.Click += delegate
+                    {
+                        tempLogTags.RemoveAll(x => string.Equals(x, capTag, StringComparison.OrdinalIgnoreCase));
+                        renderLogTags();
+                    };
+                    tpSp.Children.Add(btnRmTag);
+                    tp.Child = tpSp;
+                    logTagsWrap.Children.Add(tp);
+                }
+            };
+            renderLogTags();
+
+            DockPanel addLogTagRow = new DockPanel();
+            Button btnAddLogTag = UiTheme.CreateActionButton("+ Adicionar tag", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnAddLogTag.Height = 32;
+            btnAddLogTag.Padding = new Thickness(12, 0, 12, 0);
+            btnAddLogTag.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(btnAddLogTag, Dock.Right);
+
+            TextBox txtNewLogTag;
+            FrameworkElement newLogTagBox = CreateTextSettingBoxContainer("Ex: WARNING, LOCK, TIMEOUT, EXCEPTION...", out txtNewLogTag);
+            addLogTagRow.Children.Add(btnAddLogTag);
+            addLogTagRow.Children.Add(newLogTagBox);
+            logTagsStack.Children.Add(addLogTagRow);
+
+            btnAddLogTag.Click += delegate
+            {
+                string val = (txtNewLogTag.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(val)) return;
+                if (!tempLogTags.Any(x => string.Equals(x, val, StringComparison.OrdinalIgnoreCase)))
+                {
+                    tempLogTags.Add(val);
+                    renderLogTags();
+                }
+                txtNewLogTag.Text = "";
+            };
+
+            btnRestoreLogTags.Click += delegate
+            {
+                tempLogTags.Clear();
+                tempLogTags.AddRange(ObterLogTagsPadrao());
+                renderLogTags();
+            };
+
+            cardLogTags.Child = logTagsStack;
+            contentStack.Children.Add(cardLogTags);
+
+            // Item 21: Nomes de arquivos de log que entram e saem
+            contentStack.Children.Add(CreateSettingsSectionHeader("Arquivos de Log Monitorados (Entra / Sai)"));
+
+            Border cardLogFiles = CreateSettingsCard();
+            StackPanel logFilesStack = new StackPanel();
+
+            DockPanel autoExtRow = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            UIElement toggleAutoExt = UiTheme.CreateModernToggleSwitch(tempLogAutoTxt, "Sim", "Não", delegate(bool val)
+            {
+                tempLogAutoTxt = val;
+            });
+            DockPanel.SetDock(toggleAutoExt, Dock.Right);
+            StackPanel autoExtLbl = new StackPanel();
+            autoExtLbl.Children.Add(CreateSettingsTitle("Incluir automaticamente arquivos .log / .txt / .out"));
+            autoExtLbl.Children.Add(CreateSettingsDesc("Mantém a descoberta padrão de .log e .txt. Desative para listar somente arquivos cujo nome contenha os trechos cadastrados em 'Entram'."));
+            autoExtRow.Children.Add(toggleAutoExt);
+            autoExtRow.Children.Add(autoExtLbl);
+            logFilesStack.Children.Add(autoExtRow);
+
+            // Trechos que ENTRAM
+            logFilesStack.Children.Add(CreateSettingsTitle("Nomes / trechos que ENTRAM (procura se o nome do arquivo contém)"));
+            logFilesStack.Children.Add(CreateSettingsDesc("Qualquer arquivo na pasta cujo nome contenha um desses trechos será exibido nos logs."));
+            WrapPanel logIncWrap = new WrapPanel { Margin = new Thickness(0, 6, 0, 8) };
+            logFilesStack.Children.Add(logIncWrap);
+
+            Action renderLogInc = null;
+            renderLogInc = delegate
+            {
+                logIncWrap.Children.Clear();
+                if (tempLogInclude.Count == 0)
+                {
+                    logIncWrap.Children.Add(new TextBlock { Text = "Nenhum trecho extra cadastrado.", Foreground = UiTheme.TextMuted, FontSize = 11 });
+                    return;
+                }
+                foreach (string inc in tempLogInclude)
+                {
+                    string cap = inc;
+                    Border p = new Border { Background = UiTheme.TagBg, BorderBrush = UiTheme.AccentGreen, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 3, 6, 3), Margin = new Thickness(0, 0, 6, 6) };
+                    StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    sp.Children.Add(new TextBlock { Text = "+ " + cap, Foreground = UiTheme.TextPrimary, FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+                    Button rm = UiTheme.CreateActionButton("✕", "Transparent", "#DC2626");
+                    rm.Width = 18; rm.Height = 18; rm.FontSize = 10; rm.Padding = new Thickness(0);
+                    rm.Click += delegate { tempLogInclude.RemoveAll(x => string.Equals(x, cap, StringComparison.OrdinalIgnoreCase)); renderLogInc(); };
+                    sp.Children.Add(rm);
+                    p.Child = sp;
+                    logIncWrap.Children.Add(p);
+                }
+            };
+            renderLogInc();
+
+            DockPanel addIncRow = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            Button btnAddInc = UiTheme.CreateActionButton("+ Entra", "#059669", "#10B981");
+            btnAddInc.Height = 30; btnAddInc.Padding = new Thickness(12, 0, 12, 0); btnAddInc.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(btnAddInc, Dock.Right);
+            TextBox txtNewInc;
+            FrameworkElement newIncBox = CreateTextSettingBoxContainer("Ex: console, appserver, totvs, treports...", out txtNewInc);
+            addIncRow.Children.Add(btnAddInc);
+            addIncRow.Children.Add(newIncBox);
+            logFilesStack.Children.Add(addIncRow);
+            btnAddInc.Click += delegate
+            {
+                string val = (txtNewInc.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(val)) return;
+                if (!tempLogInclude.Any(x => string.Equals(x, val, StringComparison.OrdinalIgnoreCase)))
+                {
+                    tempLogInclude.Add(val);
+                    renderLogInc();
+                }
+                txtNewInc.Text = "";
+            };
+
+            // Trechos que SAEM
+            logFilesStack.Children.Add(CreateSettingsTitle("Nomes / trechos que SAEM (ocultar arquivos cujo nome contém)"));
+            logFilesStack.Children.Add(CreateSettingsDesc("Arquivos que contenham qualquer um desses trechos serão ignorados da lista de logs."));
+            WrapPanel logExcWrap = new WrapPanel { Margin = new Thickness(0, 6, 0, 8) };
+            logFilesStack.Children.Add(logExcWrap);
+
+            Action renderLogExc = null;
+            renderLogExc = delegate
+            {
+                logExcWrap.Children.Clear();
+                if (tempLogExclude.Count == 0)
+                {
+                    logExcWrap.Children.Add(new TextBlock { Text = "Nenhuma exclusão cadastrada.", Foreground = UiTheme.TextMuted, FontSize = 11 });
+                    return;
+                }
+                foreach (string exc in tempLogExclude)
+                {
+                    string cap = exc;
+                    Border p = new Border { Background = UiTheme.TagBg, BorderBrush = UiTheme.AccentRed, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 3, 6, 3), Margin = new Thickness(0, 0, 6, 6) };
+                    StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    sp.Children.Add(new TextBlock { Text = "− " + cap, Foreground = UiTheme.TextPrimary, FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+                    Button rm = UiTheme.CreateActionButton("✕", "Transparent", "#DC2626");
+                    rm.Width = 18; rm.Height = 18; rm.FontSize = 10; rm.Padding = new Thickness(0);
+                    rm.Click += delegate { tempLogExclude.RemoveAll(x => string.Equals(x, cap, StringComparison.OrdinalIgnoreCase)); renderLogExc(); };
+                    sp.Children.Add(rm);
+                    p.Child = sp;
+                    logExcWrap.Children.Add(p);
+                }
+            };
+            renderLogExc();
+
+            DockPanel addExcRow = new DockPanel();
+            Button btnAddExc = UiTheme.CreateActionButton("+ Sai", "#DC2626", "#EF4444");
+            btnAddExc.Height = 30; btnAddExc.Padding = new Thickness(12, 0, 12, 0); btnAddExc.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(btnAddExc, Dock.Right);
+            TextBox txtNewExc;
+            FrameworkElement newExcBox = CreateTextSettingBoxContainer("Ex: readme, old, backup, license...", out txtNewExc);
+            addExcRow.Children.Add(btnAddExc);
+            addExcRow.Children.Add(newExcBox);
+            logFilesStack.Children.Add(addExcRow);
+            btnAddExc.Click += delegate
+            {
+                string val = (txtNewExc.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(val)) return;
+                if (!tempLogExclude.Any(x => string.Equals(x, val, StringComparison.OrdinalIgnoreCase)))
+                {
+                    tempLogExclude.Add(val);
+                    renderLogExc();
+                }
+                txtNewExc.Text = "";
+            };
+
+            cardLogFiles.Child = logFilesStack;
+            contentStack.Children.Add(cardLogFiles);
+
             contentStack.Children.Add(CreateSettingsSectionHeader("Sobre"));
 
             Border cardAbout = CreateSettingsCard();
@@ -894,7 +1221,7 @@ namespace TOTVSHub
             btnSaveSettings.Click += delegate
             {
                 ExecutarSalvarConfiguracoes(
-                    txtPollSec.Text,
+                    txtPollMin.Text,
                     txtScanMin.Text,
                     txtBrowserSec.Text,
                     tempDark,
@@ -909,7 +1236,12 @@ namespace TOTVSHub
                     tempDbAccessPath,
                     tempSmartViewPath,
                     tempRules,
-                    tempLinks
+                    tempLinks,
+                    tempHiddenButtons,
+                    tempLogTags,
+                    tempLogAutoTxt,
+                    tempLogInclude,
+                    tempLogExclude
                 );
             };
 
@@ -1108,6 +1440,61 @@ namespace TOTVSHub
             tb.TextAlignment = TextAlignment.Center;
             tb.VerticalContentAlignment = VerticalAlignment.Center;
             return tb;
+        }
+
+        private UIElement CreateUnitNumericSettingBox(string val, string unitSuffix, out TextBox textBox)
+        {
+            Border bd = new Border();
+            bd.Width = 92;
+            bd.Height = 32;
+            bd.Background = UiTheme.BgInput;
+            bd.BorderBrush = UiTheme.BorderSubtle;
+            bd.BorderThickness = new Thickness(1);
+            bd.CornerRadius = new CornerRadius(6);
+            bd.Padding = new Thickness(6, 0, 8, 0);
+
+            DockPanel dp = new DockPanel();
+            TextBlock unitLbl = new TextBlock();
+            unitLbl.Text = unitSuffix;
+            unitLbl.Foreground = UiTheme.AccentLightBlue;
+            unitLbl.FontSize = 13;
+            unitLbl.FontWeight = FontWeights.Bold;
+            unitLbl.VerticalAlignment = VerticalAlignment.Center;
+            unitLbl.Margin = new Thickness(4, 0, 0, 0);
+            DockPanel.SetDock(unitLbl, Dock.Right);
+            dp.Children.Add(unitLbl);
+
+            TextBox tb = new TextBox();
+            tb.Text = val;
+            tb.Foreground = UiTheme.TextPrimary;
+            tb.Background = Brushes.Transparent;
+            tb.CaretBrush = UiTheme.TextPrimary;
+            tb.BorderThickness = new Thickness(0);
+            tb.FontSize = 13;
+            tb.FontWeight = FontWeights.Bold;
+            tb.TextAlignment = TextAlignment.Right;
+            tb.VerticalContentAlignment = VerticalAlignment.Center;
+            dp.Children.Add(tb);
+
+            bd.Child = dp;
+            textBox = tb;
+            return bd;
+        }
+
+        private DockPanel CreateTimerRowElement(string title, string desc, UIElement inputControl, bool bottomMargin)
+        {
+            DockPanel dp = new DockPanel();
+            if (bottomMargin) dp.Margin = new Thickness(0, 0, 0, 14);
+            DockPanel.SetDock(inputControl, Dock.Right);
+
+            StackPanel labels = new StackPanel();
+            labels.VerticalAlignment = VerticalAlignment.Center;
+            labels.Children.Add(CreateSettingsTitle(title));
+            labels.Children.Add(CreateSettingsDesc(desc));
+
+            dp.Children.Add(inputControl);
+            dp.Children.Add(labels);
+            return dp;
         }
 
         private DockPanel CreateTimerRow(string title, string desc, TextBox inputBox, bool bottomMargin)

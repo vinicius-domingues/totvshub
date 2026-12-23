@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 Write-Host '========================================================' -ForegroundColor Cyan
 Write-Host '   TOTVSHub - Gerador de Release e Checksum SHA-256    ' -ForegroundColor Cyan
@@ -7,7 +7,7 @@ Write-Host '========================================================' -Foregroun
 $rootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $issPath = Join-Path $rootDir 'scripts\installer.iss'
-$version = '3.15.7'
+$version = '3.16.0'
 if (Test-Path $issPath) {
     $match = Select-String -Path $issPath -Pattern '#define MyAppVersion "([^"]+)"'
     if ($match -and $match.Matches.Groups.Count -gt 1) {

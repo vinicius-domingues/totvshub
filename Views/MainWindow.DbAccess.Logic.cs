@@ -949,7 +949,11 @@ namespace TOTVSHub
                             PararDbAccessSync();
                             Thread.Sleep(600);
                             if (wasRunning)
-                                { RegistrarUsoFuncionalidade("parou DBAccess"); NotificarWindows("DBAccess Parado", "Serviço/processo do DBAccess foi encerrado."); }
+                            {
+                                RegistrarUsoFuncionalidade("parou DBAccess");
+                                RegistrarEventoHistoricoMonitoramento("Serviço", "DBAccess", "Serviço/processo do DBAccess parado.");
+                                NotificarWindows("DBAccess Parado", "Serviço/processo do DBAccess foi encerrado.");
+                            }
                         }
                         finally
                         {

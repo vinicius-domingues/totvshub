@@ -1,0 +1,28 @@
+<?xml version='1.0'?>
+<Obfuscator>
+  <Var name="InPath" value="." />
+  <Var name="OutPath" value=".\Dist_Protected" />
+  <Var name="KeepPublicApi" value="false" />
+  <Var name="HidePrivateApi" value="true" />
+  <Var name="HideStrings" value="true" />
+  <Var name="UseUnicodeNames" value="true" />
+  <Var name="ReuseNames" value="true" />
+  <Var name="RenameProperties" value="true" />
+  <Var name="RenameEvents" value="true" />
+  <Var name="RenameFields" value="true" />
+  <Var name="OptimizeMethods" value="true" />
+  <Var name="SuppressIldasm" value="true" />
+
+  <Module file="$(InPath)\TOTVSHub_Corp.exe">
+    <!-- Preserva ponto de entrada e DTOs serializados via JSON/Binding -->
+    <SkipMethod type="TOTVSHub.Program" name="Main" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsGridRow" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/MonitorHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/ApiKeyValueRow" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/ApiHistoryItem" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsLockHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsBackupHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/CustomToolEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+  </Module>
+</Obfuscator>

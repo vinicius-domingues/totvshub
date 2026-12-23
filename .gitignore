@@ -10,3 +10,4 @@ Dist_Protected/
 Output/
 telemetry-service/*.db*
 telemetry-service/logs/
+landing-page/logs/

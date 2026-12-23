@@ -246,7 +246,6 @@ namespace TOTVSHub
             {
                 _isInDashboardView = (tab == HubActiveTab.Ambientes);
                 _pageHost.Content = cachedView;
-                AtualizarLayoutResponsivoAtual();
 
                 Border bdg;
                 if (_cachedAlertBadges.TryGetValue(tab, out bdg) && bdg != null) _alertBadge = bdg;
@@ -254,53 +253,69 @@ namespace TOTVSHub
                 if (_cachedAlertCounts.TryGetValue(tab, out cntTxt) && cntTxt != null) _alertCountText = cntTxt;
                 Button updBtn;
                 if (_cachedUpdateButtons.TryGetValue(tab, out updBtn) && updBtn != null) _topBarUpdateBtn = updBtn;
-                SincronizarAlertBadgesEmCache();
-                SincronizarContadoresAbasEmCache();
-                SincronizarBotaoAtualizacaoEmCache();
 
-                switch (tab)
+                int capturedToken = _tabSwitchToken;
+                HubActiveTab capturedTab = tab;
+
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate
                 {
-                    case HubActiveTab.HomeOverview:
-                        IniciarOverviewTimer();
-                        AtualizarConsumosOverviewLive();
-                        CarregarLogOverviewAsync(false);
-                        break;
-                    case HubActiveTab.BasesAmbientes:
-                        RecarregarListaAmbientesCompletos();
-                        RenderizarCardsAmbientesCompletos();
-                        break;
-                    case HubActiveTab.Ambientes:
-                        AtualizarResumoEVisualCards();
-                        break;
-                    case HubActiveTab.DbAccess:
-                        AtualizarBannerDbAccess();
-                        AtualizarEstadoDbAccessLeveAsync();
-                        break;
-                    case HubActiveTab.SmartView:
-                        AtualizarVisualPortasPadrao();
-                        AtualizarEstadoSmartViewLeveAsync();
-                        break;
-                    case HubActiveTab.License:
-                        AtualizarEstadoLicenseAsync();
-                        break;
-                    case HubActiveTab.TdsVsCode:
-                        RenderizarConteudoTdsVsCode();
-                        break;
-                    case HubActiveTab.Central:
-                        RenderizarCardsCentral();
-                        break;
-                    case HubActiveTab.Ferramentas:
-                        if (_ssmsViewMode == SsmsViewMode.SsmsQueries)
-                            RenderizarHistoricoSsms();
-                        else if (_ssmsViewMode == SsmsViewMode.SsmsBackup)
-                            CarregarHistoricoBackupsSsmsAsync();
-                        else if (_ssmsViewMode == SsmsViewMode.SsmsTransactions)
-                        {
-                            AtualizarTransacoesSsmsAsync();
-                            if (_ssmsTransAutoRefresh) IniciarTimerTransacoesSsms();
-                        }
-                        break;
-                }
+                    if (capturedToken != _tabSwitchToken || _currentTab != capturedTab) return;
+
+                    AtualizarLayoutResponsivoAtual();
+                    SincronizarAlertBadgesEmCache();
+                    SincronizarContadoresAbasEmCache();
+                    SincronizarBotaoAtualizacaoEmCache();
+
+                    switch (capturedTab)
+                    {
+                        case HubActiveTab.HomeOverview:
+                            IniciarOverviewTimer();
+                            AtualizarConsumosOverviewLiveAsync();
+                            CarregarLogOverviewAsync(false);
+                            AtualizarSetorErrosAvisosOverviewAsync();
+                            RenderizarHistoricoMonitoramento();
+                            break;
+                        case HubActiveTab.BasesAmbientes:
+                            if (_baseAmbientes == null || _baseAmbientes.Count == 0)
+                            {
+                                RecarregarListaAmbientesCompletos();
+                                RenderizarCardsAmbientesCompletos();
+                            }
+                            break;
+                        case HubActiveTab.Ambientes:
+                            AtualizarResumoEVisualCards();
+                            AtualizarRpoCustomTodosAsync();
+                            break;
+                        case HubActiveTab.DbAccess:
+                            AtualizarBannerDbAccess();
+                            AtualizarEstadoDbAccessLeveAsync();
+                            break;
+                        case HubActiveTab.SmartView:
+                            AtualizarVisualPortasPadrao();
+                            AtualizarEstadoSmartViewLeveAsync();
+                            break;
+                        case HubActiveTab.License:
+                            AtualizarEstadoLicenseAsync();
+                            break;
+                        case HubActiveTab.TdsVsCode:
+                            // Mantem visao em cache sem reconstruir tudo a cada clique
+                            break;
+                        case HubActiveTab.Central:
+                            // Mantem cards em cache sem reconstruir tudo a cada clique
+                            break;
+                        case HubActiveTab.Ferramentas:
+                            if (_ssmsViewMode == SsmsViewMode.SsmsQueries)
+                                RenderizarHistoricoSsms();
+                            else if (_ssmsViewMode == SsmsViewMode.SsmsBackup)
+                                CarregarHistoricoBackupsSsmsAsync();
+                            else if (_ssmsViewMode == SsmsViewMode.SsmsTransactions)
+                            {
+                                AtualizarTransacoesSsmsAsync();
+                                if (_ssmsTransAutoRefresh) IniciarTimerTransacoesSsms();
+                            }
+                            break;
+                    }
+                }));
                 return;
             }
 

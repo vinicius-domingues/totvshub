@@ -129,11 +129,16 @@ namespace TOTVSHub
                         string filter = (filterBox.Text ?? "").Trim().ToLowerInvariant();
         
                         HashSet<string> restSectionNames = IdentifyRestSectionNames(sections);
+                        HashSet<string> logSectionNames = IdentifyLogSectionNames(sections);
                         List<KeyValuePair<IniSection, List<IniEntry>>> restMatched = new List<KeyValuePair<IniSection, List<IniEntry>>>();
+                        List<KeyValuePair<IniSection, List<IniEntry>>> logSecMatched = new List<KeyValuePair<IniSection, List<IniEntry>>>();
+                        List<KeyValuePair<IniSection, IniEntry>> logTagMatched = new List<KeyValuePair<IniSection, IniEntry>>();
                         List<KeyValuePair<IniSection, List<IniEntry>>> allMatched = new List<KeyValuePair<IniSection, List<IniEntry>>>();
         
                         foreach (IniSection sec in sections)
                         {
+                            bool isRestSec = !string.IsNullOrEmpty(sec.Name) && restSectionNames.Contains(sec.Name.Trim());
+                            bool isLogSec = !isRestSec && !string.IsNullOrEmpty(sec.Name) && logSectionNames.Contains(sec.Name.Trim());
                             bool secMatches = string.IsNullOrEmpty(filter)
                                 || (sec.Name != null && sec.Name.ToLowerInvariant().Contains(filter));
         
@@ -143,17 +148,20 @@ namespace TOTVSHub
                                 
                                 if (entry.IsPureComment && !_showIniComments)
                                     continue;
-        
-                                if (secMatches)
+
+                                bool entryMatch = secMatches
+                                    || (entry.Key != null && entry.Key.ToLowerInvariant().Contains(filter))
+                                    || (entry.Value != null && entry.Value.ToLowerInvariant().Contains(filter));
+                                if (!entryMatch)
+                                    continue;
+
+                                if (!isRestSec && !isLogSec && EhChaveLogIni(entry))
                                 {
-                                    entriesToShow.Add(entry);
+                                    logTagMatched.Add(new KeyValuePair<IniSection, IniEntry>(sec, entry));
                                 }
                                 else
                                 {
-                                    bool entryMatch = (entry.Key != null && entry.Key.ToLowerInvariant().Contains(filter))
-                                                   || (entry.Value != null && entry.Value.ToLowerInvariant().Contains(filter));
-                                    if (entryMatch)
-                                        entriesToShow.Add(entry);
+                                    entriesToShow.Add(entry);
                                 }
                             }
         
@@ -162,22 +170,42 @@ namespace TOTVSHub
         
                             KeyValuePair<IniSection, List<IniEntry>> item = new KeyValuePair<IniSection, List<IniEntry>>(sec, entriesToShow);
                             allMatched.Add(item);
-                            if (!string.IsNullOrEmpty(sec.Name) && restSectionNames.Contains(sec.Name.Trim()))
+                            if (isRestSec)
                             {
                                 restMatched.Add(item);
+                            }
+                            else if (isLogSec)
+                            {
+                                logSecMatched.Add(item);
                             }
                         }
         
                         bool restGroupRendered = false;
+                        bool logGroupRendered = false;
+                        if (logSecMatched.Count > 0 || logTagMatched.Count > 0)
+                        {
+                            logGroupRendered = true;
+                            sectionsContainer.Children.Add(BuildLogGroupContainer(amb, sections, logSecMatched, logTagMatched, renderIniSections));
+                        }
+
                         foreach (KeyValuePair<IniSection, List<IniEntry>> item in allMatched)
                         {
                             bool isRestSec = !string.IsNullOrEmpty(item.Key.Name) && restSectionNames.Contains(item.Key.Name.Trim());
+                            bool isLogSec = !isRestSec && !string.IsNullOrEmpty(item.Key.Name) && logSectionNames.Contains(item.Key.Name.Trim());
                             if (isRestSec)
                             {
                                 if (!restGroupRendered)
                                 {
                                     restGroupRendered = true;
                                     sectionsContainer.Children.Add(BuildRestGroupContainer(amb, sections, restMatched, renderIniSections));
+                                }
+                            }
+                            else if (isLogSec)
+                            {
+                                if (!logGroupRendered)
+                                {
+                                    logGroupRendered = true;
+                                    sectionsContainer.Children.Add(BuildLogGroupContainer(amb, sections, logSecMatched, logTagMatched, renderIniSections));
                                 }
                             }
                             else
@@ -602,6 +630,131 @@ namespace TOTVSHub
                         groupStack.Children.Add(BuildIniSectionCard(amb, allSections, item.Key, item.Value, onRefreshList));
                     }
         
+                    groupBorder.Child = groupStack;
+                    return groupBorder;
+                }
+
+        private Border BuildLogGroupContainer(
+                    AmbienteInfo amb,
+                    List<IniSection> allSections,
+                    List<KeyValuePair<IniSection, List<IniEntry>>> logSections,
+                    List<KeyValuePair<IniSection, IniEntry>> logTags,
+                    Action onRefreshList)
+                {
+                    int totalEntries = logTags.Count + logSections.Sum(x => x.Value.Count);
+                    int activeEntries = logTags.Count(x => !x.Value.IsCommented && !x.Key.IsCommented) +
+                        logSections.Sum(x => x.Key.IsCommented ? 0 : x.Value.Count(e => !e.IsCommented && !e.IsPureComment));
+                    bool anyActive = activeEntries > 0;
+
+                    Border groupBorder = new Border();
+                    groupBorder.Background = UiTheme.BgSectionHeader;
+                    groupBorder.BorderBrush = anyActive
+                        ? UiTheme.AccentAmber
+                        : UiTheme.BorderSubtle;
+                    groupBorder.BorderThickness = new Thickness(1.5);
+                    groupBorder.CornerRadius = new CornerRadius(12);
+                    groupBorder.Margin = new Thickness(0, 0, 0, 16);
+                    groupBorder.Padding = new Thickness(14, 12, 14, 8);
+
+                    StackPanel groupStack = new StackPanel();
+
+                    DockPanel groupHeader = new DockPanel();
+                    groupHeader.Margin = new Thickness(2, 0, 2, 12);
+
+                    Button btnToggleAllLogs = UiTheme.CreateActionButton(
+                        anyActive ? "Inativar Logs" : "Ativar Logs",
+                        anyActive ? "#B45309" : "#059669",
+                        anyActive ? "#D97706" : "#10B981");
+                    btnToggleAllLogs.Padding = new Thickness(12, 5, 12, 5);
+                    btnToggleAllLogs.FontSize = 11;
+                    btnToggleAllLogs.ToolTip = anyActive
+                        ? "Comenta todas as tags e seções de log agrupadas"
+                        : "Descomenta/ativa todas as tags e seções de log agrupadas";
+                    DockPanel.SetDock(btnToggleAllLogs, Dock.Right);
+                    btnToggleAllLogs.Click += delegate
+                    {
+                        bool newCommented = anyActive;
+                        foreach (var kv in logTags)
+                            kv.Value.IsCommented = newCommented;
+                        foreach (var kv in logSections)
+                            kv.Key.IsCommented = newCommented;
+                        if (onRefreshList != null)
+                            onRefreshList();
+                    };
+                    groupHeader.Children.Add(btnToggleAllLogs);
+
+                    StackPanel titleStack = new StackPanel();
+                    titleStack.Orientation = Orientation.Horizontal;
+                    titleStack.VerticalAlignment = VerticalAlignment.Center;
+
+                    TextBlock groupTitle = new TextBlock();
+                    groupTitle.Text = "📋 Configuração de Logs";
+                    groupTitle.Foreground = UiTheme.TextPrimary;
+                    groupTitle.FontSize = 14;
+                    groupTitle.FontWeight = FontWeights.Bold;
+                    groupTitle.VerticalAlignment = VerticalAlignment.Center;
+                    titleStack.Children.Add(groupTitle);
+
+                    Border statusBadge = new Border();
+                    statusBadge.Background = anyActive
+                        ? UiTheme.BrushFromHex("#064E3B")
+                        : UiTheme.BrushFromHex("#451A03");
+                    statusBadge.BorderBrush = anyActive ? UiTheme.AccentGreen : UiTheme.AccentAmber;
+                    statusBadge.BorderThickness = new Thickness(1);
+                    statusBadge.CornerRadius = new CornerRadius(5);
+                    statusBadge.Padding = new Thickness(8, 2, 8, 2);
+                    statusBadge.Margin = new Thickness(10, 0, 0, 0);
+                    statusBadge.VerticalAlignment = VerticalAlignment.Center;
+
+                    TextBlock statusTxt = new TextBlock();
+                    statusTxt.Text = string.Format("{0}/{1} {2} ativa{3}", activeEntries, totalEntries, totalEntries == 1 ? "tag" : "tags", activeEntries == 1 ? "" : "s");
+                    statusTxt.Foreground = anyActive ? UiTheme.AccentGreen : UiTheme.AccentAmber;
+                    statusTxt.FontSize = 10;
+                    statusTxt.FontWeight = FontWeights.Bold;
+                    statusBadge.Child = statusTxt;
+                    titleStack.Children.Add(statusBadge);
+
+                    groupHeader.Children.Add(titleStack);
+                    groupStack.Children.Add(groupHeader);
+
+                    // Tags de log agrupadas por secao de origem (ex: [GENERAL] > ConsoleFile, ConsoleLog, LogProfiler)
+                    if (logTags.Count > 0)
+                    {
+                        foreach (IGrouping<IniSection, IniEntry> grp in logTags.GroupBy(x => x.Key, x => x.Value))
+                        {
+                            IniSection originSec = grp.Key;
+                            Border subCard = new Border();
+                            subCard.Background = UiTheme.BgCard;
+                            subCard.BorderBrush = UiTheme.BorderSubtle;
+                            subCard.BorderThickness = new Thickness(1);
+                            subCard.CornerRadius = new CornerRadius(8);
+                            subCard.Padding = new Thickness(12, 8, 12, 6);
+                            subCard.Margin = new Thickness(0, 0, 0, 8);
+
+                            StackPanel subStack = new StackPanel();
+                            TextBlock secTag = new TextBlock();
+                            secTag.Text = string.Format("[{0}]  •  Tags de Log", originSec.Name);
+                            secTag.Foreground = UiTheme.AccentAmber;
+                            secTag.FontSize = 11.5;
+                            secTag.FontWeight = FontWeights.Bold;
+                            secTag.Margin = new Thickness(0, 0, 0, 6);
+                            subStack.Children.Add(secTag);
+
+                            foreach (IniEntry entry in grp)
+                            {
+                                subStack.Children.Add(BuildIniEntryRow(amb, originSec, entry));
+                            }
+                            subCard.Child = subStack;
+                            groupStack.Children.Add(subCard);
+                        }
+                    }
+
+                    // Secoes dedicadas de log (ex: [LOG], [LOGPROFILER], etc.)
+                    foreach (KeyValuePair<IniSection, List<IniEntry>> item in logSections)
+                    {
+                        groupStack.Children.Add(BuildIniSectionCard(amb, allSections, item.Key, item.Value, onRefreshList));
+                    }
+
                     groupBorder.Child = groupStack;
                     return groupBorder;
                 }

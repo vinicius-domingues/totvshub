@@ -98,12 +98,6 @@ namespace TOTVSHub
                         PreencherVersaoBinarioDbAccess();
                         ParseDbMonitorIni();
                         TestarStatusDbAccess();
-                    AtualizarStatusEPidSmartViewSync();
-                    }
-                    catch { }
-
-                    try
-                    {
                         AtualizarStatusEPidSmartViewSync();
                     }
                     catch { }
@@ -743,6 +737,47 @@ namespace TOTVSHub
             }
         }
 
+        private void AtualizarRpoCustomTodosAsync()
+        {
+            List<AmbienteInfo> snapshot = _ambientes != null ? _ambientes.ToList() : new List<AmbienteInfo>();
+            if (snapshot.Count == 0) return;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<Tuple<AmbienteInfo, bool, string>> updates = new List<Tuple<AmbienteInfo, bool, string>>();
+                foreach (AmbienteInfo amb in snapshot)
+                {
+                    if (amb == null) continue;
+                    bool active = VerificarRpoCustomAtivo(amb);
+                    string sizeText = ObterTamanhoCustomRpoFormatado(amb);
+                    if (active != amb.IsRpoCustomActive || !string.Equals(sizeText, amb.RpoCustomSizeText, StringComparison.Ordinal))
+                    {
+                        updates.Add(Tuple.Create(amb, active, sizeText));
+                    }
+                }
+
+                if (updates.Count == 0) return;
+
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate
+                {
+                    foreach (Tuple<AmbienteInfo, bool, string> u in updates)
+                    {
+                        u.Item1.IsRpoCustomActive = u.Item2;
+                        u.Item1.RpoCustomSizeText = u.Item3;
+                        if (u.Item1.BtnRpoCustom != null)
+                        {
+                            UiTheme.ApplyRpoButtonStyle(u.Item1.BtnRpoCustom, u.Item2);
+                            u.Item1.BtnRpoCustom.Content = UiTheme.CreateCubeIcon(
+                                u.Item2 ? System.Windows.Media.Brushes.White : UiTheme.BrushFromHex("#94A3B8"), 13);
+                            u.Item1.BtnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}",
+                                u.Item3,
+                                u.Item2 ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
+                        }
+                    }
+                }));
+            });
+        }
+
         private void DispararAtualizacaoProcessosAsync()
         {
             if (_isPollingProcesses) return;
@@ -756,8 +791,15 @@ namespace TOTVSHub
                 try
                 {
                     SincronizarEstadoProcessosEServicos(snapshot, fetchUser);
+                    foreach (AmbienteInfo amb in snapshot)
+                    {
+                        if (amb == null) continue;
+                        amb.IsRpoCustomActive = VerificarRpoCustomAtivo(amb);
+                        amb.RpoCustomSizeText = ObterTamanhoCustomRpoFormatado(amb);
+                    }
                     VerificarThreadErrorsEmExecucao(snapshot);
                     TestarStatusDbAccess();
+                    try { VerificarPicosRecursosEParadasParaHistorico(ObterServicosAtivos()); } catch { }
                 }
                 finally
                 {
@@ -1242,19 +1284,42 @@ namespace TOTVSHub
                     amb.LastLogOffset = len;
 
                     int newErrors = 0;
+                    string firstMatchedTag = null;
+                    string firstMatchedLine = null;
+                    List<string> tagsToWatch = (_configuredLogTags != null && _configuredLogTags.Count > 0)
+                        ? _configuredLogTags.ToList()
+                        : ObterLogTagsPadrao();
+
                     string[] lines = chunk.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                     foreach (string line in lines)
                     {
-                        if (line.IndexOf("THREAD ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
-                            newErrors++;
+                        foreach (string tag in tagsToWatch)
+                        {
+                            if (!string.IsNullOrWhiteSpace(tag) && line.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                newErrors++;
+                                if (firstMatchedTag == null)
+                                {
+                                    firstMatchedTag = tag;
+                                    firstMatchedLine = line.Trim();
+                                }
+                                break;
+                            }
+                        }
                     }
 
                     if (newErrors > 0)
                     {
                         amb.ThreadErrorCount += newErrors;
+                        string tagTitle = firstMatchedTag ?? "ERROR";
+                        string snippet = !string.IsNullOrEmpty(firstMatchedLine)
+                            ? (firstMatchedLine.Length > 140 ? firstMatchedLine.Substring(0, 140) + "..." : firstMatchedLine)
+                            : "";
+                        RegistrarEventoHistoricoMonitoramento("Log", amb.NomeIni,
+                            string.Format("Tag '{0}' detectada ({1} ocorrência(s)): {2}", tagTitle, newErrors, snippet));
                         NotificarWindows(
-                            "THREAD ERROR Detectado",
-                            string.Format("O ambiente '{0}' registrou {1} {2} THREAD ERROR no console.log.", amb.NomeIni, newErrors, newErrors == 1 ? "novo" : "novos"),
+                            tagTitle + " Detectado",
+                            string.Format("O ambiente '{0}' registrou {1} ocorrência(s) da tag '{2}' no log.", amb.NomeIni, newErrors, tagTitle),
                             System.Windows.Forms.ToolTipIcon.Error);
                     }
                 }

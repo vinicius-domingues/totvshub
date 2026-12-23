@@ -43,6 +43,11 @@ namespace TOTVSHub
             _updateDriveUrl = UiTheme.DefaultUpdateDriveUrl;
             _conflictRules = ObterRegrasPadrao();
             _customLinks.Clear();
+            _hiddenCardButtons.Clear();
+            _configuredLogTags = ObterLogTagsPadrao();
+            _logAutoIncludeTxtLog = true;
+            _logIncludeNamePatterns.Clear();
+            _logExcludeNamePatterns.Clear();
 
             try { if (File.Exists(_configPath)) File.Delete(_configPath); } catch { }
             File.WriteAllText(_timersPrefPath, "60;60;4", Encoding.UTF8);
@@ -58,6 +63,9 @@ namespace TOTVSHub
             File.WriteAllText(_driveUrlPrefPath, _updateDriveUrl, Encoding.UTF8);
             SalvarRegrasAppData();
             SalvarCustomLinksAppData();
+            SalvarHiddenCardButtonsAppData();
+            SalvarLogTagsAppData();
+            SalvarLogNameFiltersAppData();
 
             UiTheme.ApplyTheme(true);
             Background = UiTheme.BgWindow;
@@ -81,8 +89,19 @@ namespace TOTVSHub
             }
         }
 
+        private static string LimparNumeroUnidadeTempo(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            StringBuilder sb = new StringBuilder();
+            foreach (char ch in raw)
+            {
+                if (char.IsDigit(ch)) sb.Append(ch);
+            }
+            return sb.ToString();
+        }
+
         private void ExecutarSalvarConfiguracoes(
-            string rawPollSec,
+            string rawPollMin,
             string rawScanMin,
             string rawBrowserSec,
             bool tempDark,
@@ -97,16 +116,21 @@ namespace TOTVSHub
             string tempDbAccessPath,
             string tempSmartViewPath,
             List<ConflictRule> tempRules,
-            List<CustomLinkButton> tempLinks)
+            List<CustomLinkButton> tempLinks,
+            HashSet<string> tempHiddenButtons,
+            List<string> tempLogTags,
+            bool tempLogAutoTxt,
+            List<string> tempLogInclude,
+            List<string> tempLogExclude)
         {
-            int newPoll, newScan, newDelay;
-            if (!int.TryParse((rawPollSec ?? "").Trim(), out newPoll) || newPoll < 5) newPoll = 60;
-            if (!int.TryParse((rawScanMin ?? "").Trim(), out newScan) || newScan < 1) newScan = 60;
-            if (!int.TryParse((rawBrowserSec ?? "").Trim(), out newDelay) || newDelay < 0) newDelay = 4;
+            int newPollMin, newScan, newDelay;
+            if (!int.TryParse(LimparNumeroUnidadeTempo(rawPollMin), out newPollMin) || newPollMin < 1) newPollMin = 1;
+            if (!int.TryParse(LimparNumeroUnidadeTempo(rawScanMin), out newScan) || newScan < 1) newScan = 60;
+            if (!int.TryParse(LimparNumeroUnidadeTempo(rawBrowserSec), out newDelay) || newDelay < 0) newDelay = 4;
 
             bool oldIgnoreChanged = (_ignoreOldFolders != tempIgnoreOld);
 
-            _pollIntervalSeconds = newPoll;
+            _pollIntervalSeconds = newPollMin * 60;
             _scanBasesMinutes = newScan;
             _browserDelaySeconds = newDelay;
             _ignoreOldFolders = tempIgnoreOld;
@@ -116,6 +140,15 @@ namespace TOTVSHub
             _ignoreSameSubfolderConflicts = tempIgnoreSameSubfolder;
             _conflictRules = tempRules;
             _customLinks = tempLinks;
+            _hiddenCardButtons = tempHiddenButtons != null
+                ? new HashSet<string>(tempHiddenButtons, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _configuredLogTags = (tempLogTags != null && tempLogTags.Count > 0)
+                ? tempLogTags.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                : ObterLogTagsPadrao();
+            _logAutoIncludeTxtLog = tempLogAutoTxt;
+            _logIncludeNamePatterns = tempLogInclude != null ? tempLogInclude.Distinct(StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
+            _logExcludeNamePatterns = tempLogExclude != null ? tempLogExclude.Distinct(StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
 
             bool rootChanged = false;
             if (!string.IsNullOrEmpty(tempRootPath) && !string.Equals(tempRootPath, _rootPath, StringComparison.OrdinalIgnoreCase))
@@ -152,6 +185,9 @@ namespace TOTVSHub
             File.WriteAllText(_ignoreSameSubfolderPrefPath, _ignoreSameSubfolderConflicts ? "1" : "0", Encoding.UTF8);
             SalvarRegrasAppData();
             SalvarCustomLinksAppData();
+            SalvarHiddenCardButtonsAppData();
+            SalvarLogTagsAppData();
+            SalvarLogNameFiltersAppData();
 
             UiTheme.ApplyTheme(tempDark);
             Background = UiTheme.BgWindow;

@@ -62,7 +62,7 @@ namespace TOTVSHub
             catch { }
 
             CarregarOcultosTdsVsCodeAppData();
-            DetectarCaminhosTdsVsCodeAuto();
+            ThreadPool.QueueUserWorkItem(delegate { DetectarCaminhosTdsVsCodeAuto(); });
         }
 
         private void CarregarOcultosTdsVsCodeAppData()
@@ -216,16 +216,16 @@ namespace TOTVSHub
             return found;
         }
 
-        private void DetectarCaminhosTdsVsCodeAuto()
+        private void DetectarCaminhosTdsVsCodeAuto(bool checkServers = true, bool checkLaunch = true)
         {
-            if (string.IsNullOrWhiteSpace(_tdsServersJsonPath) || !File.Exists(_tdsServersJsonPath))
+            if (checkServers && (string.IsNullOrWhiteSpace(_tdsServersJsonPath) || !File.Exists(_tdsServersJsonPath)))
             {
                 List<string> srvCandidates = DescobrirCandidatosArquivoTds("servers.json");
                 if (srvCandidates.Count > 0)
                     _tdsServersJsonPath = srvCandidates[0];
             }
 
-            if (string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) || !File.Exists(_tdsLaunchJsonPath))
+            if (checkLaunch && (string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) || !File.Exists(_tdsLaunchJsonPath)))
             {
                 List<string> launchCandidates = DescobrirCandidatosArquivoTds("launch.json");
                 if (launchCandidates.Count > 0)
@@ -246,7 +246,7 @@ namespace TOTVSHub
 
         private bool GarantirCaminhosTdsVsCode(bool exigirServers, bool exigirLaunch)
         {
-            DetectarCaminhosTdsVsCodeAuto();
+            DetectarCaminhosTdsVsCodeAuto(exigirServers, exigirLaunch);
 
             bool okServers = !exigirServers || (!string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath));
             bool okLaunch = !exigirLaunch || (!string.IsNullOrWhiteSpace(_tdsLaunchJsonPath) && File.Exists(_tdsLaunchJsonPath));
@@ -762,8 +762,13 @@ namespace TOTVSHub
         // =====================================================================
         // ACAO DO APPSERVER: ATUALIZAR FONTES (SYNC servers.json + ABRIR VSCODE)
         // =====================================================================
+        private static string _cachedVsCodeExePath = null;
+
         private static string LocalizarExecutavelVsCode()
         {
+            if (!string.IsNullOrEmpty(_cachedVsCodeExePath) && File.Exists(_cachedVsCodeExePath))
+                return _cachedVsCodeExePath;
+
             List<string> candidates = new List<string>();
             try
             {
@@ -779,7 +784,10 @@ namespace TOTVSHub
             for (int i = 0; i < candidates.Count; i++)
             {
                 if (File.Exists(candidates[i]))
-                    return candidates[i];
+                {
+                    _cachedVsCodeExePath = candidates[i];
+                    return _cachedVsCodeExePath;
+                }
             }
 
             try
@@ -791,9 +799,9 @@ namespace TOTVSHub
                     string d = (dirs[i] ?? "").Trim().Trim('"');
                     if (string.IsNullOrEmpty(d) || d.StartsWith(@"\\")) continue;
                     string cExe = Path.Combine(d, "Code.exe");
-                    if (File.Exists(cExe)) return cExe;
+                    if (File.Exists(cExe)) { _cachedVsCodeExePath = cExe; return _cachedVsCodeExePath; }
                     string cCmd = Path.Combine(d, "code.cmd");
-                    if (File.Exists(cCmd)) return cCmd;
+                    if (File.Exists(cCmd)) { _cachedVsCodeExePath = cCmd; return _cachedVsCodeExePath; }
                 }
             }
             catch { }
@@ -804,23 +812,30 @@ namespace TOTVSHub
         private void AtualizarFontesVsCode(AmbienteInfo amb)
         {
             if (amb == null) return;
-            if (!GarantirCaminhosTdsVsCode(true, false)) return;
-            if (string.IsNullOrWhiteSpace(_tdsServersJsonPath))
-            {
-                StyledDialog.Info(this, "Atualizar Fontes (VS Code)", "Caminho do servers.json não informado.");
-                return;
-            }
 
             int tcpPort = 1234;
             if (!string.IsNullOrWhiteSpace(amb.TcpPort))
                 int.TryParse(amb.TcpPort.Trim(), out tcpPort);
 
             string envName = !string.IsNullOrWhiteSpace(amb.NomeIni) ? amb.NomeIni.Trim() : (amb.PastaBase ?? "PROTHEUS");
-            string serversPath = _tdsServersJsonPath;
 
-            // Executa leitura/gravacao do servers.json, busca do Code.exe e abertura em background para nunca travar a UI
+            // Executa descoberta de servers.json, leitura/gravacao, busca do Code.exe e abertura totalmente em background para nunca travar a UI
             ThreadPool.QueueUserWorkItem(delegate
             {
+                if (string.IsNullOrWhiteSpace(_tdsServersJsonPath) || !File.Exists(_tdsServersJsonPath))
+                    DetectarCaminhosTdsVsCodeAuto(true, false);
+
+                string serversPath = _tdsServersJsonPath;
+                if (string.IsNullOrWhiteSpace(serversPath) || !File.Exists(serversPath))
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (AbrirModalConfigurarPastasTdsVsCode(true) && !string.IsNullOrWhiteSpace(_tdsServersJsonPath) && File.Exists(_tdsServersJsonPath))
+                            AtualizarFontesVsCode(amb);
+                    }));
+                    return;
+                }
+
                 string errMsg = null;
                 bool vscodeMissing = false;
 
@@ -915,7 +930,7 @@ namespace TOTVSHub
                         else
                         {
                             psi.FileName = vscodeExe;
-                            psi.UseShellExecute = false;
+                            psi.UseShellExecute = true;
                             psi.WorkingDirectory = Path.GetDirectoryName(vscodeExe);
                         }
                         Process.Start(psi);

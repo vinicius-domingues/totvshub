@@ -181,6 +181,7 @@ namespace TOTVSHub
 
             IniciarListenerSobrescrita();
             CarregarPreferenciasAppData();
+            CarregarPreferenciasExtrasHub();
             InicializarDbAccessConfig();
             InicializarLicenseConfig();
             InicializarTdsVsCodeConfig();
@@ -198,12 +199,25 @@ namespace TOTVSHub
             MinHeight = 540;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Maximized;
             Background = UiTheme.BgWindow;
             FontFamily = new FontFamily("Segoe UI");
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
 
-            UiTheme.ApplyWindowChromeState(this, false);
+            UiTheme.ApplyWindowChromeState(this, true);
+
+            Loaded += delegate
+            {
+                if (WindowState != WindowState.Maximized)
+                    WindowState = WindowState.Maximized;
+                UiTheme.ApplyWindowChromeState(this, true);
+                if (_mainShellBorder != null)
+                {
+                    _mainShellBorder.CornerRadius = new CornerRadius(0);
+                    _mainShellBorder.BorderThickness = new Thickness(0);
+                }
+            };
 
             StateChanged += delegate
             {
@@ -347,18 +361,12 @@ namespace TOTVSHub
                     dbGrid.Columns = targetCols;
                 }
 
-                if (_mainShellBorder != null)
+                if (_mainShellBorder != null && WindowState == WindowState.Maximized)
                 {
-                    _mainShellBorder.InvalidateMeasure();
-                    _mainShellBorder.InvalidateArrange();
-                }
-
-                FrameworkElement currentFe = _pageHost != null ? (_pageHost.Content as FrameworkElement) : null;
-                if (currentFe != null)
-                {
-                    currentFe.InvalidateMeasure();
-                    currentFe.InvalidateArrange();
-                    currentFe.UpdateLayout();
+                    if (_mainShellBorder.CornerRadius != new CornerRadius(0))
+                        _mainShellBorder.CornerRadius = new CornerRadius(0);
+                    if (_mainShellBorder.BorderThickness != new Thickness(0))
+                        _mainShellBorder.BorderThickness = new Thickness(0);
                 }
             }
             catch { }

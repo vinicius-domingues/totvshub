@@ -187,6 +187,54 @@ namespace TOTVSHub
             return false;
         }
 
+        private bool EhArquivoLogPermitidoPorFiltro(string filePath, bool insideDedicatedLogsFolder)
+        {
+            if (string.IsNullOrEmpty(filePath)) return false;
+            string fileName = Path.GetFileName(filePath);
+            if (string.IsNullOrEmpty(fileName)) return false;
+
+            // 1. Verifica exclusoes configuradas (o que SAI)
+            if (_logExcludeNamePatterns != null && _logExcludeNamePatterns.Count > 0)
+            {
+                foreach (string exc in _logExcludeNamePatterns)
+                {
+                    if (!string.IsNullOrWhiteSpace(exc) &&
+                        fileName.IndexOf(exc.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)
+                        return false;
+                }
+            }
+
+            // 2. Verifica inclusoes configuradas (o que ENTRA por trecho no nome do arquivo)
+            bool matchedInclude = false;
+            if (_logIncludeNamePatterns != null && _logIncludeNamePatterns.Count > 0)
+            {
+                foreach (string inc in _logIncludeNamePatterns)
+                {
+                    if (!string.IsNullOrWhiteSpace(inc) &&
+                        fileName.IndexOf(inc.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        matchedInclude = true;
+                        break;
+                    }
+                }
+            }
+
+            if (matchedInclude)
+            {
+                // Ignora binarios óbvios (.exe, .dll, .rpo, .zip) mesmo se o nome casar
+                string ext = Path.GetExtension(fileName).ToLowerInvariant();
+                if (ext == ".exe" || ext == ".dll" || ext == ".rpo" || ext == ".zip" || ext == ".7z" || ext == ".bak")
+                    return false;
+                return true;
+            }
+
+            // 3. Se inclusao automatica de .log/.txt estiver ativa, usa a deteccao padrao
+            if (_logAutoIncludeTxtLog)
+                return EhArquivoLogTextoValido(filePath, insideDedicatedLogsFolder);
+
+            return false;
+        }
+
         private List<string> DescobrirArquivosDeLog(string folderPath, string logTypeHint)
         {
             List<string> result = new List<string>();
@@ -214,7 +262,7 @@ namespace TOTVSHub
                     string[] files = Directory.GetFiles(scanDir, "*", SearchOption.TopDirectoryOnly);
                     foreach (string f in files)
                     {
-                        if (!EhArquivoLogTextoValido(f, isDedicatedLogs)) continue;
+                        if (!EhArquivoLogPermitidoPorFiltro(f, isDedicatedLogs)) continue;
                         string normFile = NormalizePath(f);
                         if (!uniqueFiles.ContainsKey(normFile))
                         {
@@ -470,6 +518,7 @@ namespace TOTVSHub
             {
                 int errCount = 0;
                 int teCount = 0;
+                List<string> activeTags = (_configuredLogTags ?? ObterLogTagsPadrao());
                 if (!string.IsNullOrEmpty(_cachedFullLogContent))
                 {
                     string[] allLines = _cachedFullLogContent.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
@@ -479,11 +528,15 @@ namespace TOTVSHub
                         {
                             teCount++;
                             errCount++;
+                            continue;
                         }
-                        else if (ln.IndexOf("DBError", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 ln.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
+                        foreach (string tag in activeTags)
                         {
-                            errCount++;
+                            if (!string.IsNullOrWhiteSpace(tag) && ln.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                errCount++;
+                                break;
+                            }
                         }
                     }
                 }

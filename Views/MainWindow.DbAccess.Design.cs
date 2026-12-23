@@ -1011,6 +1011,11 @@ namespace TOTVSHub
                         AbrirModalAtualizarDbApiEmLote();
                     }));
 
+                    menuDots.Items.Add(UiTheme.CreateDarkMenuItem("Reiniciar banco de dados (SQL Server)", UiTheme.CreateRestartIcon(UiTheme.AccentAmber, 14), delegate
+                    {
+                        ReiniciarServicoSqlServerAsync();
+                    }));
+
                     menuDots.Items.Add(UiTheme.CreateDarkMenuItem(isHidden ? "Desocultar DBAccess" : "Ocultar DBAccess", isHidden ? UiTheme.CreateEyeIcon(UiTheme.AccentAmber, 14) : UiTheme.CreateEyeOffIcon(UiTheme.TextSecondary, 14), delegate
                     {
                         if (_hiddenDbAccessEnvs.Contains("DBAccess")) _hiddenDbAccessEnvs.Remove("DBAccess");

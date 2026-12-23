@@ -72,6 +72,8 @@ namespace TOTVSHub
                 DispararAtualizacaoProcessosAsync();
                 AtualizarListaOverview();
                 CarregarLogOverviewAsync(true);
+                AtualizarSetorErrosAvisosOverviewAsync();
+                RenderizarHistoricoMonitoramento();
             };
             headerRight.Children.Add(btnReload);
 
@@ -82,8 +84,15 @@ namespace TOTVSHub
             Grid.SetRow(headerBorder, 1);
             rootGrid.Children.Add(headerBorder);
 
+            ScrollViewer outerScroll = new ScrollViewer();
+            outerScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            outerScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+
+            StackPanel outerStack = new StackPanel();
+            outerStack.Margin = new Thickness(20, 14, 20, 18);
+
             Grid bodyGrid = new Grid();
-            bodyGrid.Margin = new Thickness(20, 14, 20, 16);
+            bodyGrid.Height = 450;
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
@@ -107,14 +116,29 @@ namespace TOTVSHub
             Grid.SetColumn(rightLogPanel, 4);
             bodyGrid.Children.Add(rightLogPanel);
 
-            Grid.SetRow(bodyGrid, 2);
-            rootGrid.Children.Add(bodyGrid);
+            outerStack.Children.Add(bodyGrid);
+
+            // Item 14: Setor de Erros e Avisos (ERROR / WARNING)
+            Border errorsWarningsPanel = CriarPainelErrosAvisosOverview();
+            errorsWarningsPanel.Margin = new Thickness(0, 14, 0, 0);
+            outerStack.Children.Add(errorsWarningsPanel);
+
+            // Item 23: Historico de eventos abaixo de Monitoramento
+            Border historyPanel = CriarPainelHistoricoMonitoramento();
+            historyPanel.Margin = new Thickness(0, 14, 0, 0);
+            outerStack.Children.Add(historyPanel);
+
+            outerScroll.Content = outerStack;
+            Grid.SetRow(outerScroll, 2);
+            rootGrid.Children.Add(outerScroll);
 
             _pageHost.Content = rootGrid;
             RegistrarAbaEmCache(HubActiveTab.HomeOverview, rootGrid);
 
             AtualizarListaOverview();
             CarregarLogOverviewAsync(true);
+            AtualizarSetorErrosAvisosOverviewAsync();
+            RenderizarHistoricoMonitoramento();
             IniciarOverviewTimer();
         }
 

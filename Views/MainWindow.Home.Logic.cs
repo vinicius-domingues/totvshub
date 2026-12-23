@@ -1236,6 +1236,7 @@ namespace TOTVSHub
                         try
                         {
                             PararPorPidOuServico(amb);
+                            RegistrarEventoHistoricoMonitoramento("Serviço", amb.NomeIni, "Instância AppServer parada.");
                             Thread.Sleep(400);
                             amb.State = EnvRunState.Stopped;
                             amb.Pid = 0;
@@ -1739,7 +1740,44 @@ namespace TOTVSHub
                     };
                     stack.Children.Add(infoBox);
 
-                    // Flag: Abrir Protheus UPDDISTR
+                    // Flag 1: Copiar SDF/bra direto para systemload
+                    Border sdfFlagCard = new Border
+                    {
+                        Background = UiTheme.BgHeader,
+                        BorderBrush = UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 0, 0, 10)
+                    };
+                    CheckBox chkSdfDireto = new CheckBox
+                    {
+                        IsChecked = true,
+                        Foreground = UiTheme.TextPrimary,
+                        VerticalContentAlignment = VerticalAlignment.Top,
+                        Cursor = Cursors.Hand
+                    };
+                    StackPanel sdfChkContent = new StackPanel { Margin = new Thickness(4, -1, 0, 0) };
+                    sdfChkContent.Children.Add(new TextBlock
+                    {
+                        Text = "Enviar SDF / bra da Expedição direto para systemload",
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 12.5,
+                        FontWeight = FontWeights.SemiBold
+                    });
+                    sdfChkContent.Children.Add(new TextBlock
+                    {
+                        Text = "Quando marcado, aceita pasta descompactada (bra / arquivos SDF) ou pacote .ZIP da Expedição contendo SDF dentro e copia direto para systemload.",
+                        Foreground = UiTheme.TextMuted,
+                        FontSize = 11,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 2, 0, 0)
+                    });
+                    chkSdfDireto.Content = sdfChkContent;
+                    sdfFlagCard.Child = chkSdfDireto;
+                    stack.Children.Add(sdfFlagCard);
+
+                    // Flag 2: Abrir Protheus UPDDISTR
                     Border flagCard = new Border
                     {
                         Background = UiTheme.BgHeader,
@@ -1778,6 +1816,7 @@ namespace TOTVSHub
                     flagCard.Child = chkUpddistr;
                     stack.Children.Add(flagCard);
 
+                    int pickMode = 0; // 1 = pasta, 2 = zip
                     StackPanel footer = new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
@@ -1790,17 +1829,33 @@ namespace TOTVSHub
                     btnCancel.Margin = new Thickness(0, 0, 8, 0);
                     btnCancel.Click += delegate { dlg.Close(); };
 
+                    Button btnPickZip = UiTheme.CreateActionButton("Selecionar .ZIP (SDF)", "#059669", "#10B981");
+                    btnPickZip.Height = 32;
+                    btnPickZip.Padding = new Thickness(14, 0, 14, 0);
+                    btnPickZip.Margin = new Thickness(0, 0, 8, 0);
+                    btnPickZip.Click += delegate
+                    {
+                        _abrirUpddistrAposDicionario = (chkUpddistr.IsChecked == true);
+                        _copiarSdfDiretoSystemload = (chkSdfDireto.IsChecked == true);
+                        pickMode = 2;
+                        confirmed = true;
+                        dlg.Close();
+                    };
+
                     Button btnProceed = UiTheme.CreateActionButton("Selecionar pasta", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                     btnProceed.Height = 32;
                     btnProceed.Padding = new Thickness(16, 0, 16, 0);
                     btnProceed.Click += delegate
                     {
                         _abrirUpddistrAposDicionario = (chkUpddistr.IsChecked == true);
+                        _copiarSdfDiretoSystemload = (chkSdfDireto.IsChecked == true);
+                        pickMode = 1;
                         confirmed = true;
                         dlg.Close();
                     };
 
                     footer.Children.Add(btnCancel);
+                    footer.Children.Add(btnPickZip);
                     footer.Children.Add(btnProceed);
                     stack.Children.Add(footer);
 
@@ -1809,8 +1864,167 @@ namespace TOTVSHub
                     dlg.ShowDialog();
 
                     openUpddistr = _abrirUpddistrAposDicionario;
+                    _ultimoModoSelecaoDicionario = pickMode;
                     return confirmed;
                 }
+
+        private bool _copiarSdfDiretoSystemload = true;
+        private int _ultimoModoSelecaoDicionario = 1;
+
+        private bool ExtrairOuCopiarSdfParaSystemLoad(string sourceZipOrDir, string systemLoadDir, bool allowSdfDirect, out int copiedCount, out long totalBytes, out string originDesc, out string errMsg)
+        {
+            copiedCount = 0;
+            totalBytes = 0;
+            originDesc = sourceZipOrDir ?? "";
+            errMsg = null;
+
+            try
+            {
+                if (!Directory.Exists(systemLoadDir))
+                    Directory.CreateDirectory(systemLoadDir);
+
+                if (File.Exists(sourceZipOrDir) && sourceZipOrDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    using (System.IO.Compression.ZipArchive archive = System.IO.Compression.ZipFile.OpenRead(sourceZipOrDir))
+                    {
+                        // Primeiro verifica entradas dentro de pasta "bra/" ou arquivos SDF (sdfbra.txt, *.sdf, sdf*.txt, etc.)
+                        List<System.IO.Compression.ZipArchiveEntry> braEntries = new List<System.IO.Compression.ZipArchiveEntry>();
+                        List<System.IO.Compression.ZipArchiveEntry> sdfEntries = new List<System.IO.Compression.ZipArchiveEntry>();
+
+                        foreach (System.IO.Compression.ZipArchiveEntry entry in archive.Entries)
+                        {
+                            if (string.IsNullOrEmpty(entry.Name)) continue; // diretorio
+                            string fullNorm = entry.FullName.Replace('\\', '/');
+                            string lower = fullNorm.ToLowerInvariant();
+                            string nameLower = entry.Name.ToLowerInvariant();
+
+                            if (lower.StartsWith("bra/") || lower.Contains("/bra/"))
+                            {
+                                braEntries.Add(entry);
+                            }
+                            else if (allowSdfDirect && (
+                                nameLower.EndsWith(".sdf") ||
+                                nameLower.StartsWith("sdf") ||
+                                lower.Contains("/sdf/") ||
+                                lower.StartsWith("sdf/") ||
+                                nameLower.EndsWith(".txt") && nameLower.Contains("sdf")))
+                            {
+                                sdfEntries.Add(entry);
+                            }
+                        }
+
+                        List<System.IO.Compression.ZipArchiveEntry> targets = braEntries.Count > 0 ? braEntries : sdfEntries;
+                        if (braEntries.Count > 0 && allowSdfDirect && sdfEntries.Count > 0)
+                        {
+                            foreach (var se in sdfEntries)
+                                if (!targets.Contains(se)) targets.Add(se);
+                        }
+
+                        if (targets.Count == 0)
+                        {
+                            errMsg = "O arquivo .ZIP selecionado não contém pasta \"bra\" nem arquivos SDF reconhecidos.";
+                            return false;
+                        }
+
+                        foreach (System.IO.Compression.ZipArchiveEntry entry in targets)
+                        {
+                            string fullNorm = entry.FullName.Replace('\\', '/');
+                            string relPath = entry.Name;
+                            int braIdx = fullNorm.IndexOf("/bra/", StringComparison.OrdinalIgnoreCase);
+                            if (braIdx >= 0)
+                                relPath = fullNorm.Substring(braIdx + 5);
+                            else if (fullNorm.StartsWith("bra/", StringComparison.OrdinalIgnoreCase))
+                                relPath = fullNorm.Substring(4);
+                            else if (fullNorm.StartsWith("sdf/", StringComparison.OrdinalIgnoreCase))
+                                relPath = fullNorm.Substring(4);
+                            else
+                            {
+                                int sdfIdx = fullNorm.IndexOf("/sdf/", StringComparison.OrdinalIgnoreCase);
+                                if (sdfIdx >= 0) relPath = fullNorm.Substring(sdfIdx + 5);
+                            }
+
+                            relPath = relPath.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
+                            if (string.IsNullOrWhiteSpace(relPath)) continue;
+
+                            string dstFile = Path.Combine(systemLoadDir, relPath);
+                            string dstSub = Path.GetDirectoryName(dstFile);
+                            if (!string.IsNullOrEmpty(dstSub) && !Directory.Exists(dstSub))
+                                Directory.CreateDirectory(dstSub);
+
+                            using (Stream src = entry.Open())
+                            using (FileStream dst = new FileStream(dstFile, FileMode.Create, FileAccess.Write, FileShare.None))
+                            {
+                                src.CopyTo(dst);
+                            }
+                            copiedCount++;
+                            totalBytes += entry.Length;
+                        }
+                        originDesc = Path.GetFileName(sourceZipOrDir) + " (ZIP)";
+                        return copiedCount > 0;
+                    }
+                }
+
+                // Diretorio
+                string braDir = LocalizarPastaBraExpedicao(sourceZipOrDir);
+                if (!string.IsNullOrEmpty(braDir))
+                {
+                    originDesc = braDir;
+                    string[] allFiles = Directory.GetFiles(braDir, "*", SearchOption.AllDirectories);
+                    for (int i = 0; i < allFiles.Length; i++)
+                    {
+                        string srcFile = allFiles[i];
+                        string relPath = srcFile.Substring(braDir.Length).TrimStart('\\', '/');
+                        string dstFile = Path.Combine(systemLoadDir, relPath);
+                        string dstSubDir = Path.GetDirectoryName(dstFile);
+                        if (!string.IsNullOrEmpty(dstSubDir) && !Directory.Exists(dstSubDir))
+                            Directory.CreateDirectory(dstSubDir);
+
+                        File.Copy(srcFile, dstFile, true);
+                        copiedCount++;
+                        try { totalBytes += new FileInfo(srcFile).Length; } catch { }
+                    }
+                    return true;
+                }
+
+                if (allowSdfDirect && Directory.Exists(sourceZipOrDir))
+                {
+                    string[] allFiles = Directory.GetFiles(sourceZipOrDir, "*", SearchOption.AllDirectories);
+                    List<string> sdfFiles = allFiles.Where(f =>
+                    {
+                        string n = Path.GetFileName(f).ToLowerInvariant();
+                        return n.EndsWith(".sdf") || n.StartsWith("sdf") || (n.EndsWith(".txt") && n.Contains("sdf"));
+                    }).ToList();
+
+                    if (sdfFiles.Count > 0)
+                    {
+                        originDesc = sourceZipOrDir + " (SDF)";
+                        foreach (string sf in sdfFiles)
+                        {
+                            string dstFile = Path.Combine(systemLoadDir, Path.GetFileName(sf));
+                            File.Copy(sf, dstFile, true);
+                            copiedCount++;
+                            try { totalBytes += new FileInfo(sf).Length; } catch { }
+                        }
+                        return true;
+                    }
+
+                    // Se houver um .zip de expedicao dentro da pasta selecionada, extrai dele!
+                    string nestedZip = Directory.GetFiles(sourceZipOrDir, "*.zip", SearchOption.TopDirectoryOnly).FirstOrDefault();
+                    if (!string.IsNullOrEmpty(nestedZip))
+                    {
+                        return ExtrairOuCopiarSdfParaSystemLoad(nestedZip, systemLoadDir, true, out copiedCount, out totalBytes, out originDesc, out errMsg);
+                    }
+                }
+
+                errMsg = "Não foi localizada nenhuma pasta \"bra\" nem arquivos SDF dentro do diretório selecionado.";
+                return false;
+            }
+            catch (Exception ex)
+            {
+                errMsg = ex.Message;
+                return false;
+            }
+        }
 
         private void AtualizarDicionarioExpedicaoContinua(AmbienteInfo amb)
                 {
@@ -1830,70 +2044,57 @@ namespace TOTVSHub
                     if (!ConfirmarAtualizarDicionarioComFlag(amb, systemLoadDir, out openUpddistr))
                         return;
 
-                    IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                    bool allowSdfDirect = _copiarSdfDiretoSystemload;
+                    int pickMode = _ultimoModoSelecaoDicionario;
+
                     string initialDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                     string downloadsDir = Path.Combine(initialDir, "Downloads");
                     if (Directory.Exists(downloadsDir)) initialDir = downloadsDir;
 
-                    string selectedDir = NativeWin32.PickFolderModern(hwnd, "Selecione a pasta da Expedição Contínua (contendo a pasta 'bra')", initialDir);
-                    if (string.IsNullOrWhiteSpace(selectedDir)) return;
-
-                    string braDir = LocalizarPastaBraExpedicao(selectedDir);
-                    if (string.IsNullOrEmpty(braDir))
+                    string selectedSource = null;
+                    if (pickMode == 2)
                     {
-                        StyledDialog.Info(this,
-                            "Pasta \"bra\" não encontrada",
-                            "Não foi localizada nenhuma pasta chamada \"bra\" dentro do diretório selecionado.",
-                            string.Format("Pasta selecionada:\n{0}\n\nSelecione a pasta descompactada da Expedição Contínua que contenha a subpasta \"bra\" (ou selecione a própria pasta \"bra\").", selectedDir));
-                        return;
+                        Microsoft.Win32.OpenFileDialog ofd = new Microsoft.Win32.OpenFileDialog();
+                        ofd.Title = "Selecione o arquivo .ZIP da Expedição Contínua (com SDF ou bra)";
+                        ofd.Filter = "Pacote Expedição (*.zip)|*.zip|Todos os arquivos (*.*)|*.*";
+                        ofd.InitialDirectory = initialDir;
+                        if (ofd.ShowDialog(this) != true || string.IsNullOrWhiteSpace(ofd.FileName))
+                            return;
+                        selectedSource = ofd.FileName;
+                    }
+                    else
+                    {
+                        IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                        selectedSource = NativeWin32.PickFolderModern(hwnd, "Selecione a pasta da Expedição Contínua (contendo 'bra' ou arquivos SDF)", initialDir);
+                        if (string.IsNullOrWhiteSpace(selectedSource)) return;
                     }
 
                     ThreadPool.QueueUserWorkItem(delegate
                     {
-                        int copiedCount = 0;
-                        long totalBytes = 0;
-                        string errMsg = null;
+                        int copiedCount;
+                        long totalBytes;
+                        string originDesc;
+                        string errMsg;
 
-                        try
-                        {
-                            if (!Directory.Exists(systemLoadDir))
-                                Directory.CreateDirectory(systemLoadDir);
-
-                            string[] allFiles = Directory.GetFiles(braDir, "*", SearchOption.AllDirectories);
-                            for (int i = 0; i < allFiles.Length; i++)
-                            {
-                                string srcFile = allFiles[i];
-                                string relPath = srcFile.Substring(braDir.Length).TrimStart('\\', '/');
-                                string dstFile = Path.Combine(systemLoadDir, relPath);
-                                string dstSubDir = Path.GetDirectoryName(dstFile);
-                                if (!string.IsNullOrEmpty(dstSubDir) && !Directory.Exists(dstSubDir))
-                                    Directory.CreateDirectory(dstSubDir);
-
-                                File.Copy(srcFile, dstFile, true);
-                                copiedCount++;
-                                try { totalBytes += new FileInfo(srcFile).Length; } catch { }
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            errMsg = ex.Message;
-                        }
+                        bool ok = ExtrairOuCopiarSdfParaSystemLoad(selectedSource, systemLoadDir, allowSdfDirect, out copiedCount, out totalBytes, out originDesc, out errMsg);
 
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
-                            if (!string.IsNullOrEmpty(errMsg))
+                            if (!ok || !string.IsNullOrEmpty(errMsg))
                             {
                                 StyledDialog.Info(this,
                                     "Erro ao Atualizar Dicionário",
-                                    string.Format("Falha durante a cópia de \"bra\" para systemload ({0} {1} antes do erro).", copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"),
-                                    errMsg);
+                                    string.Format("Falha durante a cópia para systemload ({0} {1} antes do erro).", copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"),
+                                    errMsg ?? "Verifique o pacote selecionado.");
                             }
                             else
                             {
                                 double mb = totalBytes / (1024.0 * 1024.0);
                                 RegistrarUsoFuncionalidade("atualizou dicionário");
+                                RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni,
+                                    string.Format("Atualizou dicionário/SDF ({0} arquivo(s), {1:0.0} MB) em systemload.", copiedCount, mb));
                                 NotificarWindows("Dicionário Atualizado",
-                                    string.Format("{0}: {1} {2} de bra para systemload.", amb.NomeIni, copiedCount, copiedCount == 1 ? "arquivo copiado" : "arquivos copiados"));
+                                    string.Format("{0}: {1} {2} copiado(s) para systemload.", amb.NomeIni, copiedCount, copiedCount == 1 ? "arquivo" : "arquivos"));
 
                                 bool iniInativouRestWs = false;
                                 if (openUpddistr)
@@ -1911,14 +2112,313 @@ namespace TOTVSHub
                                 StyledDialog.Info(this,
                                     "Dicionário Atualizado com Sucesso",
                                     string.Format("{0} {1} ({2:0.0} MB) {3} na pasta systemload de {4}.", copiedCount, copiedCount == 1 ? "arquivo" : "arquivos", mb, copiedCount == 1 ? "foi atualizado" : "foram atualizados", amb.NomeIni),
-                                    string.Format("• Origem (bra): {0}\n• Destino (systemload): {1}\n\n{2}",
-                                        braDir,
+                                    string.Format("• Origem: {0}\n• Destino (systemload): {1}\n\n{2}",
+                                        originDesc,
                                         systemLoadDir,
                                         extraMsg));
                             }
                         }));
                     });
                 }
+
+        private HashSet<int> ColetarPortasIniParaCascata(AmbienteInfo amb)
+        {
+            HashSet<int> ports = new HashSet<int>();
+            Action<string> addPort = delegate(string raw)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) return;
+                int p;
+                if (int.TryParse(raw.Trim(), out p) && p > 0 && p <= 65535)
+                    ports.Add(p);
+            };
+
+            addPort(amb.WebAppPort);
+            addPort(amb.TcpPort);
+            addPort(amb.RestPort);
+            addPort(amb.WebServicesPort);
+
+            try
+            {
+                if (!string.IsNullOrEmpty(amb.IniPath) && File.Exists(amb.IniPath))
+                {
+                    List<IniSection> secs = ParseIniFile(amb.IniPath);
+                    foreach (IniSection sec in secs)
+                    {
+                        if (sec.IsCommented) continue;
+                        string secName = (sec.Name ?? "").Trim();
+                        // Ignora portas de servicos externos (DBAccess / License) para nao derrubar o banco de outros ambientes
+                        if (string.Equals(secName, "TOPCONNECT", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(secName, "DBACCESS", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(secName, "LICENSECLIENT", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        foreach (IniEntry e in sec.Entries)
+                        {
+                            if (e.IsPureComment || e.IsCommented || string.IsNullOrWhiteSpace(e.Key)) continue;
+                            string k = e.Key.Trim();
+                            if (string.Equals(k, "Port", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "MultiProtocolPort", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "TcpPort", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "RestPort", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "WebAppPort", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "SSLPort", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(k, "ServerPort", StringComparison.OrdinalIgnoreCase) ||
+                                (k.EndsWith("Port", StringComparison.OrdinalIgnoreCase) &&
+                                 !k.StartsWith("DB", StringComparison.OrdinalIgnoreCase) &&
+                                 !k.StartsWith("License", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                addPort(e.Value);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return ports;
+        }
+
+        private void MatarTodosServicosEmCascata(AmbienteInfo amb)
+        {
+            if (amb == null) return;
+
+            HashSet<int> iniPorts = ColetarPortasIniParaCascata(amb);
+            string portsLabel = iniPorts.Count > 0
+                ? string.Join(", ", iniPorts.OrderBy(p => p).Select(p => p.ToString()).ToArray())
+                : "(nenhuma porta numérica no .ini)";
+
+            bool confirm = StyledDialog.AskYesNo(
+                this,
+                "Matar Todos Serviços / Portas (Cascata)",
+                string.Format("Deseja varrer e encerrar em cascata todos os processos ligados a '{0}'?", amb.NomeIni),
+                string.Format("• Portas do appserver.ini que serão varridas: {0}\n• Pasta do executável: {1}\n• Ação: Para serviço Windows vinculado (se houver), identifica todos os processos usando essas portas ou essa pasta e encerra toda a árvore de processos (pai/filhos) em cascata.", portsLabel, amb.AppDir),
+                "Matar em cascata",
+                "Cancelar");
+
+            if (!confirm) return;
+
+            amb.State = EnvRunState.Stopping;
+            AtualizarVisualCard(amb);
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<string> killedLog = new List<string>();
+                string errMsg = null;
+
+                try
+                {
+                    // 1. Se tiver servico Windows registrado, tenta parar primeiro
+                    if (amb.IsServiceRegistered && !string.IsNullOrEmpty(amb.ServiceName))
+                    {
+                        try
+                        {
+                            using (System.ServiceProcess.ServiceController sc = new System.ServiceProcess.ServiceController(amb.ServiceName))
+                            {
+                                if (sc.Status != System.ServiceProcess.ServiceControllerStatus.Stopped &&
+                                    sc.Status != System.ServiceProcess.ServiceControllerStatus.StopPending)
+                                {
+                                    sc.Stop();
+                                    sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(10));
+                                    killedLog.Add("Serviço Windows parado: " + amb.ServiceName);
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    int selfPid = Process.GetCurrentProcess().Id;
+                    HashSet<int> targetPids = new HashSet<int>();
+                    if (amb.Pid > 0 && amb.Pid != selfPid)
+                        targetPids.Add(amb.Pid);
+
+                    // 2. Varre todas as portas do .ini via netstat -ano
+                    if (iniPorts.Count > 0)
+                    {
+                        try
+                        {
+                            ProcessStartInfo npsi = new ProcessStartInfo();
+                            npsi.FileName = "netstat.exe";
+                            npsi.Arguments = "-ano";
+                            npsi.UseShellExecute = false;
+                            npsi.RedirectStandardOutput = true;
+                            npsi.CreateNoWindow = true;
+                            using (Process np = Process.Start(npsi))
+                            {
+                                string output = np.StandardOutput.ReadToEnd();
+                                np.WaitForExit(8000);
+                                string[] lines = output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                                foreach (string rawLine in lines)
+                                {
+                                    string line = rawLine.Trim();
+                                    if (!line.StartsWith("TCP", StringComparison.OrdinalIgnoreCase) &&
+                                        !line.StartsWith("UDP", StringComparison.OrdinalIgnoreCase))
+                                        continue;
+
+                                    string[] cols = line.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                                    if (cols.Length < 4) continue;
+
+                                    int pidVal;
+                                    if (!int.TryParse(cols[cols.Length - 1], out pidVal) || pidVal <= 4 || pidVal == selfPid)
+                                        continue;
+
+                                    bool matchesPort = false;
+                                    // Local address (cols[1]) e Foreign address (cols[2] em TCP)
+                                    for (int cIdx = 1; cIdx <= Math.Min(2, cols.Length - 2); cIdx++)
+                                    {
+                                        string endpoint = cols[cIdx];
+                                        int colonIdx = endpoint.LastIndexOf(':');
+                                        if (colonIdx > 0 && colonIdx < endpoint.Length - 1)
+                                        {
+                                            int epPort;
+                                            if (int.TryParse(endpoint.Substring(colonIdx + 1), out epPort) && iniPorts.Contains(epPort))
+                                            {
+                                                matchesPort = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+
+                                    if (matchesPort)
+                                        targetPids.Add(pidVal);
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    // 3. Varre processos rodando a partir da mesma AppDir
+                    string normAppDir = NormalizePath(amb.AppDir);
+                    try
+                    {
+                        foreach (Process p in Process.GetProcesses())
+                        {
+                            try
+                            {
+                                if (p.Id <= 4 || p.Id == selfPid) continue;
+                                string pPath = NativeWin32.GetProcessImagePathSafe(p.Id);
+                                if (!string.IsNullOrEmpty(pPath) && NormalizePath(pPath).StartsWith(normAppDir, StringComparison.OrdinalIgnoreCase))
+                                    targetPids.Add(p.Id);
+                            }
+                            catch { }
+                            finally { try { p.Dispose(); } catch { } }
+                        }
+                    }
+                    catch { }
+
+                    // 4. Expande arvore de processos filhos em cascata via WMI
+                    Dictionary<int, List<int>> childrenByParent = new Dictionary<int, List<int>>();
+                    Dictionary<int, string> procNames = new Dictionary<int, string>();
+                    try
+                    {
+                        using (System.Management.ManagementObjectSearcher searcher =
+                            new System.Management.ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name FROM Win32_Process"))
+                        {
+                            foreach (System.Management.ManagementObject mo in searcher.Get())
+                            {
+                                try
+                                {
+                                    int pid = Convert.ToInt32(mo["ProcessId"]);
+                                    int ppid = Convert.ToInt32(mo["ParentProcessId"]);
+                                    string pname = Convert.ToString(mo["Name"]) ?? "";
+                                    procNames[pid] = pname;
+                                    List<int> list;
+                                    if (!childrenByParent.TryGetValue(ppid, out list))
+                                    {
+                                        list = new List<int>();
+                                        childrenByParent[ppid] = list;
+                                    }
+                                    list.Add(pid);
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                    catch { }
+
+                    Queue<int> q = new Queue<int>(targetPids);
+                    while (q.Count > 0)
+                    {
+                        int cur = q.Dequeue();
+                        List<int> kids;
+                        if (childrenByParent.TryGetValue(cur, out kids))
+                        {
+                            foreach (int kid in kids)
+                            {
+                                if (kid > 4 && kid != selfPid && targetPids.Add(kid))
+                                    q.Enqueue(kid);
+                            }
+                        }
+                    }
+
+                    // 5. Encerra todos os PIDs em cascata (taskkill /F /T + TerminateProcess)
+                    foreach (int pid in targetPids.ToList())
+                    {
+                        string pname = procNames.ContainsKey(pid) ? procNames[pid] : "PID " + pid;
+                        try
+                        {
+                            ProcessStartInfo tk = new ProcessStartInfo();
+                            tk.FileName = "taskkill.exe";
+                            tk.Arguments = string.Format("/F /T /PID {0}", pid);
+                            tk.UseShellExecute = false;
+                            tk.CreateNoWindow = true;
+                            tk.WindowStyle = ProcessWindowStyle.Hidden;
+                            using (Process tp = Process.Start(tk))
+                            {
+                                if (tp != null) tp.WaitForExit(4000);
+                            }
+                        }
+                        catch { }
+
+                        try
+                        {
+                            using (Process px = Process.GetProcessById(pid))
+                            {
+                                if (!px.HasExited) px.Kill();
+                            }
+                        }
+                        catch { }
+                        killedLog.Add(string.Format("{0} (PID {1})", pname, pid));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    amb.State = EnvRunState.Stopped;
+                    amb.Pid = 0;
+                    AtualizarVisualCard(amb);
+                    DispararAtualizacaoProcessosAsync();
+
+                    RegistrarUsoFuncionalidade("matou processos em cascata: " + amb.NomeIni);
+                    RegistrarEventoHistoricoMonitoramento("Serviço", amb.NomeIni,
+                        string.Format("Kill em cascata executado nas portas [{0}]: {1} processo(s)/serviço(s) encerrado(s).", portsLabel, killedLog.Count));
+
+                    if (!string.IsNullOrEmpty(errMsg))
+                    {
+                        StyledDialog.Info(this, "Kill em Cascata", "Operação concluída com aviso.", errMsg);
+                    }
+                    else if (killedLog.Count == 0)
+                    {
+                        StyledDialog.Info(this,
+                            "Nenhum Processo Encontrado",
+                            string.Format("Nenhum processo ativo foi encontrado usando as portas ou a pasta de '{0}'.", amb.NomeIni),
+                            "Portas varridas: " + portsLabel);
+                    }
+                    else
+                    {
+                        NotificarWindows("Kill em Cascata Concluído",
+                            string.Format("{0}: {1} processo(s) encerrado(s).", amb.NomeIni, killedLog.Count));
+                        StyledDialog.Info(this,
+                            "Processos Encerrados em Cascata",
+                            string.Format("{0} processo(s)/serviço(s) vinculados a '{1}' foram encerrados.", killedLog.Count, amb.NomeIni),
+                            "Portas varridas: " + portsLabel + "\n\nEncerrados:\n• " + string.Join("\n• ", killedLog.Take(20).ToArray()));
+                    }
+                }));
+            });
+        }
 
         private string LocalizarPastaApo(AmbienteInfo amb)
                 {
@@ -2261,7 +2761,9 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, false);
                             btnD1.ToolTip = "D-1 Inativo (Clique para ativar D-1)";
                             MarcarNecessitaReinicio(amb);
-                            RegistrarUsoFuncionalidade("desativou D-1"); NotificarWindows("D-1 Desativado", string.Format("RPO padrão restaurado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("desativou D-1");
+                            RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, "D-1 desativado e RPO padrão restaurado.");
+                            NotificarWindows("D-1 Desativado", string.Format("RPO padrão restaurado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -2293,7 +2795,9 @@ namespace TOTVSHub
                             UiTheme.ApplyRpoButtonStyle(btnD1, true);
                             btnD1.ToolTip = "D-1 Ativo (Clique para desativar e restaurar RPO padrão)";
                             MarcarNecessitaReinicio(amb);
-                            RegistrarUsoFuncionalidade("ativou D-1"); NotificarWindows("D-1 Ativado", string.Format("Repositório D-1 ativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("ativou D-1");
+                            RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, "Repositório D-1 ativado na pasta /apo.");
+                            NotificarWindows("D-1 Ativado", string.Format("Repositório D-1 ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -2557,7 +3061,9 @@ namespace TOTVSHub
                             MarcarNecessitaReinicio(amb);
                         }
 
-                        RegistrarUsoFuncionalidade("atualizou D-1"); NotificarWindows("D-1 Atualizado", string.Format("D-1 ({0}) salvo em {1}.", finalFileName, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou D-1");
+                        RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, string.Format("D-1 ({0}) atualizado na pasta do ambiente.", finalFileName));
+                        NotificarWindows("D-1 Atualizado", string.Format("D-1 ({0}) salvo em {1}.", finalFileName, amb.NomeIni));
 
                         StyledDialog.Info(
                             ownerDlg ?? this,
@@ -2845,7 +3351,9 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
-                            RegistrarUsoFuncionalidade("desativou RPOCustom"); NotificarWindows("RPOCustom Desativado", string.Format("RPOCustom desativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("desativou RPOCustom");
+                            RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, "RPOCustom movido para backup (totvshub_customrpo).");
+                            NotificarWindows("RPOCustom Desativado", string.Format("RPOCustom desativado em {0}.", amb.NomeIni));
                         }
                         else
                         {
@@ -2873,7 +3381,9 @@ namespace TOTVSHub
                                 lblSize.Text = ObterTamanhoCustomRpoFormatado(amb);
 
                             MarcarNecessitaReinicio(amb);
-                            RegistrarUsoFuncionalidade("ativou RPOCustom"); NotificarWindows("RPOCustom Ativado", string.Format("RPOCustom ativado em {0}.", amb.NomeIni));
+                            RegistrarUsoFuncionalidade("ativou RPOCustom");
+                            RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, "RPOCustom restaurado para a pasta /apo.");
+                            NotificarWindows("RPOCustom Ativado", string.Format("RPOCustom ativado em {0}.", amb.NomeIni));
                         }
                     }
                     catch (Exception ex)
@@ -2934,7 +3444,9 @@ namespace TOTVSHub
 
                         File.Copy(srcDll, destPath, true);
                         MarcarNecessitaReinicio(amb);
-                        RegistrarUsoFuncionalidade("atualizou WebApp"); NotificarWindows("WebApp Atualizado", string.Format("{0} atualizado em {1}.", dllName, amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou WebApp");
+                        RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, string.Format("WebApp ({0}) atualizado na pasta do AppServer.", dllName));
+                        NotificarWindows("WebApp Atualizado", string.Format("{0} atualizado em {1}.", dllName, amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
@@ -3034,7 +3546,9 @@ namespace TOTVSHub
                         if (amb.State == EnvRunState.Active)
                             MarcarNecessitaReinicio(amb);
 
-                        RegistrarUsoFuncionalidade("atualizou DBApi"); NotificarWindows("DBApi Atualizado", string.Format("{0} {1} da pasta client para {2}.", clientFiles.Length, clientFiles.Length == 1 ? "arquivo copiado" : "arquivos copiados", amb.NomeIni));
+                        RegistrarUsoFuncionalidade("atualizou DBApi");
+                        RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, string.Format("DBApi atualizado ({0} arquivo(s) copiados).", clientFiles.Length));
+                        NotificarWindows("DBApi Atualizado", string.Format("{0} {1} da pasta client para {2}.", clientFiles.Length, clientFiles.Length == 1 ? "arquivo copiado" : "arquivos copiados", amb.NomeIni));
 
                         StyledDialog.Info(
                             this,
@@ -3426,7 +3940,9 @@ namespace TOTVSHub
                             ? string.Join(", ", restoredItems.ToArray())
                             : "nenhum dos arquivos opcionais existia na pasta anterior";
 
-                        RegistrarUsoFuncionalidade("trocou binario AppServer"); NotificarWindows("Binário Atualizado", string.Format("Binário de {0} atualizado com sucesso.", amb.NomeIni));
+                        RegistrarUsoFuncionalidade("trocou binario AppServer");
+                        RegistrarEventoHistoricoMonitoramento("Pastas", amb.NomeIni, "Binário do AppServer trocado/atualizado na pasta.");
+                        NotificarWindows("Binário Atualizado", string.Format("Binário de {0} atualizado com sucesso.", amb.NomeIni));
 
                         StyledDialog.Info(
                             this,

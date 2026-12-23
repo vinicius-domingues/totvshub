@@ -99,6 +99,10 @@ namespace TOTVSHub
         public Button BtnTcp { get; set; }
         public Button BtnRest { get; set; }
         public Button BtnWebServices { get; set; }
+        public Button BtnD1 { get; set; }
+        public Button BtnRpoCustom { get; set; }
+        public bool IsRpoCustomActive { get; set; }
+        public string RpoCustomSizeText { get; set; }
         public List<Button> CustomButtons { get; set; }
 
         public AmbienteInfo()

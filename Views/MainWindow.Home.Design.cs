@@ -150,6 +150,7 @@ namespace TOTVSHub
                     btnReload.Click += delegate
                     {
                         GirarIconeAtualizacao1x();
+                        AtualizarRpoCustomTodosAsync();
                         CarregarAmbientesAsync(true);
                     };
         
@@ -851,10 +852,14 @@ namespace TOTVSHub
                         bool nowActive = ObterD1Ativos().Contains(amb.AppDir);
                         btnD1.ToolTip = nowActive ? "D-1 Ativo (Clique para desativar e restaurar RPO padrão)" : "D-1 Inativo (Clique para ativar D-1)";
                     };
+                    amb.BtnD1 = btnD1;
                     Grid.SetColumn(btnD1, 1);
                     mainButtonsGrid.Children.Add(btnD1);
 
                     bool isCustomActive = VerificarRpoCustomAtivo(amb);
+                    string customSizeStr = ObterTamanhoCustomRpoFormatado(amb);
+                    amb.IsRpoCustomActive = isCustomActive;
+                    amb.RpoCustomSizeText = customSizeStr;
                     Button btnRpoCustom = UiTheme.CreateRpoPureIconButton(
                         UiTheme.CreateCubeIcon(isCustomActive ? Brushes.White : UiTheme.BrushFromHex("#94A3B8"), 13),
                         isCustomActive);
@@ -863,13 +868,17 @@ namespace TOTVSHub
                     btnRpoCustom.HorizontalAlignment = HorizontalAlignment.Stretch;
                     btnRpoCustom.Padding = new Thickness(0);
                     btnRpoCustom.Margin = new Thickness(2, 0, 0, 0);
-                    btnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}", ObterTamanhoCustomRpoFormatado(amb), isCustomActive ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
+                    btnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}", customSizeStr, isCustomActive ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
                     btnRpoCustom.Click += delegate
                     {
                         AlternarEstadoRpoCustom(amb, btnRpoCustom, null);
                         bool nowCustom = VerificarRpoCustomAtivo(amb);
-                        btnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}", ObterTamanhoCustomRpoFormatado(amb), nowCustom ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
+                        string nowSize = ObterTamanhoCustomRpoFormatado(amb);
+                        amb.IsRpoCustomActive = nowCustom;
+                        amb.RpoCustomSizeText = nowSize;
+                        btnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}", nowSize, nowCustom ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
                     };
+                    amb.BtnRpoCustom = btnRpoCustom;
                     Grid.SetColumn(btnRpoCustom, 2);
                     mainButtonsGrid.Children.Add(btnRpoCustom);
         
@@ -1177,28 +1186,42 @@ namespace TOTVSHub
                     accessButtonsStack.Margin = new Thickness(0, 0, 10, 0);
         
                     
-                    Button btnWeb = UiTheme.CreateWebLinkButton("Protheus (webapp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-                    btnWeb.ToolTip = !string.IsNullOrEmpty(amb.WebAppPort)
-                        ? string.Format("Abrir http://localhost:{0}", amb.WebAppPort)
-                        : "Porta WEBAPP não configurada no appserver.ini";
-                    if (string.IsNullOrEmpty(amb.WebAppPort))
-                        btnWeb.Opacity = 0.50;
-                    btnWeb.Click += delegate { AbrirNavegador(amb); };
-                    amb.BtnWeb = btnWeb;
-                    accessButtonsStack.Children.Add(btnWeb);
+                    if (!_hiddenCardButtons.Contains("webapp"))
+                    {
+                        Button btnWeb = UiTheme.CreateWebLinkButton("Protheus (webapp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                        btnWeb.ToolTip = !string.IsNullOrEmpty(amb.WebAppPort)
+                            ? string.Format("Abrir http://localhost:{0}", amb.WebAppPort)
+                            : "Porta WEBAPP não configurada no appserver.ini";
+                        if (string.IsNullOrEmpty(amb.WebAppPort))
+                            btnWeb.Opacity = 0.50;
+                        btnWeb.Click += delegate { AbrirNavegador(amb); };
+                        amb.BtnWeb = btnWeb;
+                        accessButtonsStack.Children.Add(btnWeb);
+                    }
+                    else
+                    {
+                        amb.BtnWeb = null;
+                    }
 
-                    Button btnTcp = UiTheme.CreateWebLinkButton("Protheus (tcp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
-                    btnTcp.ToolTip = !string.IsNullOrEmpty(amb.TcpPort)
-                        ? string.Format("Abrir http://localhost:{0}/webapp", amb.TcpPort)
-                        : "Porta TCP não configurada no appserver.ini";
-                    if (string.IsNullOrEmpty(amb.TcpPort))
-                        btnTcp.Opacity = 0.50;
-                    btnTcp.Click += delegate { AbrirTcpNavegador(amb); };
-                    amb.BtnTcp = btnTcp;
-                    accessButtonsStack.Children.Add(btnTcp);
+                    if (!_hiddenCardButtons.Contains("tcp"))
+                    {
+                        Button btnTcp = UiTheme.CreateWebLinkButton("Protheus (tcp)", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+                        btnTcp.ToolTip = !string.IsNullOrEmpty(amb.TcpPort)
+                            ? string.Format("Abrir http://localhost:{0}/webapp", amb.TcpPort)
+                            : "Porta TCP não configurada no appserver.ini";
+                        if (string.IsNullOrEmpty(amb.TcpPort))
+                            btnTcp.Opacity = 0.50;
+                        btnTcp.Click += delegate { AbrirTcpNavegador(amb); };
+                        amb.BtnTcp = btnTcp;
+                        accessButtonsStack.Children.Add(btnTcp);
+                    }
+                    else
+                    {
+                        amb.BtnTcp = null;
+                    }
         
                     
-                    if (!string.IsNullOrEmpty(amb.RestPort))
+                    if (!string.IsNullOrEmpty(amb.RestPort) && !_hiddenCardButtons.Contains("rest"))
                     {
                         Button btnRest = UiTheme.CreateWebLinkButton("REST", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                         btnRest.ToolTip = string.Format("Abrir http://localhost:{0}/rest", amb.RestPort);
@@ -1213,7 +1236,7 @@ namespace TOTVSHub
         
                     
                     bool hasCustomWs = _customLinks.Any(l => string.Equals(l.Label, "WebServices", StringComparison.OrdinalIgnoreCase));
-                    if (!string.IsNullOrEmpty(amb.WebServicesPort) && !hasCustomWs)
+                    if (!string.IsNullOrEmpty(amb.WebServicesPort) && !hasCustomWs && !_hiddenCardButtons.Contains("ws"))
                     {
                         Button btnWs = UiTheme.CreateWebLinkButton("WebServices", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
                         btnWs.ToolTip = string.Format("Abrir http://localhost:{0}/ws", amb.WebServicesPort);
@@ -1242,31 +1265,34 @@ namespace TOTVSHub
                         accessButtonsStack.Children.Add(btnCustom);
                     }
         
-                    StackPanel vsBtnContent = new StackPanel();
-                    vsBtnContent.Orientation = Orientation.Horizontal;
-                    vsBtnContent.VerticalAlignment = VerticalAlignment.Center;
-                    vsBtnContent.HorizontalAlignment = HorizontalAlignment.Left;
-                    UIElement vsIcon = UiTheme.CreateVsCodeRibbonIcon(13);
-                    FrameworkElement vsIconFe = vsIcon as FrameworkElement;
-                    if (vsIconFe != null) vsIconFe.Margin = new Thickness(0, 0, 6, 0);
-                    vsBtnContent.Children.Add(vsIcon);
-                    TextBlock vsTxt = new TextBlock();
-                    vsTxt.Text = "Atualizar fontes";
-                    vsTxt.Foreground = Brushes.White;
-                    vsTxt.FontSize = 11;
-                    vsTxt.FontWeight = FontWeights.SemiBold;
-                    vsTxt.VerticalAlignment = VerticalAlignment.Center;
-                    vsBtnContent.Children.Add(vsTxt);
+                    if (!_hiddenCardButtons.Contains("vscode"))
+                    {
+                        StackPanel vsBtnContent = new StackPanel();
+                        vsBtnContent.Orientation = Orientation.Horizontal;
+                        vsBtnContent.VerticalAlignment = VerticalAlignment.Center;
+                        vsBtnContent.HorizontalAlignment = HorizontalAlignment.Left;
+                        UIElement vsIcon = UiTheme.CreateVsCodeRibbonIcon(13);
+                        FrameworkElement vsIconFe = vsIcon as FrameworkElement;
+                        if (vsIconFe != null) vsIconFe.Margin = new Thickness(0, 0, 6, 0);
+                        vsBtnContent.Children.Add(vsIcon);
+                        TextBlock vsTxt = new TextBlock();
+                        vsTxt.Text = "Atualizar fontes";
+                        vsTxt.Foreground = Brushes.White;
+                        vsTxt.FontSize = 11;
+                        vsTxt.FontWeight = FontWeights.SemiBold;
+                        vsTxt.VerticalAlignment = VerticalAlignment.Center;
+                        vsBtnContent.Children.Add(vsTxt);
 
-                    Button btnAtualizarFontes = UiTheme.CreateActionButton(vsBtnContent, "#1E3A5F", "#007ACC");
-                    btnAtualizarFontes.Width = UiTheme.WebButtonWidth;
-                    btnAtualizarFontes.Height = 26;
-                    btnAtualizarFontes.Padding = new Thickness(8, 0, 8, 0);
-                    btnAtualizarFontes.Margin = new Thickness(0, 2, 0, 2);
-                    btnAtualizarFontes.HorizontalContentAlignment = HorizontalAlignment.Left;
-                    btnAtualizarFontes.ToolTip = "Sincroniza este ambiente no servers.json do TDS-VSCode (lastConnectedServer) e abre o VS Code";
-                    btnAtualizarFontes.Click += delegate { AtualizarFontesVsCode(amb); };
-                    accessButtonsStack.Children.Add(btnAtualizarFontes);
+                        Button btnAtualizarFontes = UiTheme.CreateActionButton(vsBtnContent, "#1E3A5F", "#007ACC");
+                        btnAtualizarFontes.Width = UiTheme.WebButtonWidth;
+                        btnAtualizarFontes.Height = 26;
+                        btnAtualizarFontes.Padding = new Thickness(8, 0, 8, 0);
+                        btnAtualizarFontes.Margin = new Thickness(0, 2, 0, 2);
+                        btnAtualizarFontes.HorizontalContentAlignment = HorizontalAlignment.Left;
+                        btnAtualizarFontes.ToolTip = "Sincroniza este ambiente no servers.json do TDS-VSCode (lastConnectedServer) e abre o VS Code";
+                        btnAtualizarFontes.Click += delegate { AtualizarFontesVsCode(amb); };
+                        accessButtonsStack.Children.Add(btnAtualizarFontes);
+                    }
 
                     Grid.SetRow(accessButtonsStack, 0);
                     Grid.SetColumn(accessButtonsStack, 2);
@@ -1372,6 +1398,11 @@ namespace TOTVSHub
                     }));
 
                     menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
+
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_kill_cascade", "Matar todos serviços / portas (Cascata)", UiTheme.CreateStopXIcon(UiTheme.AccentRed, 14), delegate
+                    {
+                        MatarTodosServicosEmCascata(amb);
+                    }));
 
                     menuDots.Items.Add(CriarMenuItemCardComNew("card_logs", "Logs e Monitoramento", UiTheme.CreateHistoryIcon(UiTheme.TextSecondary, 14), delegate
                     {
@@ -1797,7 +1828,16 @@ namespace TOTVSHub
                     {
                         amb.ThreadErrorBadge.Visibility = amb.ThreadErrorCount > 0 ? Visibility.Visible : Visibility.Collapsed;
                         if (amb.ThreadErrorCount > 0)
-                            amb.ThreadErrorText.Text = string.Format("⚠ THREAD ERROR ({0})", amb.ThreadErrorCount);
+                            amb.ThreadErrorText.Text = string.Format("⚠ LOG ALERT ({0})", amb.ThreadErrorCount);
+                    }
+                    if (amb.BtnRpoCustom != null)
+                    {
+                        UiTheme.ApplyRpoButtonStyle(amb.BtnRpoCustom, amb.IsRpoCustomActive);
+                        amb.BtnRpoCustom.Content = UiTheme.CreateCubeIcon(
+                            amb.IsRpoCustomActive ? Brushes.White : UiTheme.BrushFromHex("#94A3B8"), 13);
+                        amb.BtnRpoCustom.ToolTip = string.Format("RPOCustom ({0}) - {1}",
+                            string.IsNullOrEmpty(amb.RpoCustomSizeText) ? "-" : amb.RpoCustomSizeText,
+                            amb.IsRpoCustomActive ? "Ativo (Clique para desativar)" : "Inativo (Clique para reativar)");
                     }
                 }
 
@@ -2064,8 +2104,8 @@ namespace TOTVSHub
                 {
                     Window dlg = new Window();
                     dlg.Title = amb != null ? ("Baixar D-1 - " + amb.NomeIni) : "Baixar D-1 Oficial";
-                    dlg.Width = 560;
-                    dlg.Height = 420;
+                    dlg.Width = 580;
+                    dlg.Height = 490;
                     dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
                     dlg.Owner = this;
                     dlg.Background = UiTheme.BgWindow;
@@ -2078,6 +2118,7 @@ namespace TOTVSHub
                     Grid g = new Grid();
                     g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
                     g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 4 Version cards
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Flag acoplar D-1
                     g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Progress + status
                     g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
@@ -2150,6 +2191,69 @@ namespace TOTVSHub
                     string downloadedFilePath = null;
                     Button btnVoltar = null;
 
+                    // Flag: Acoplar direto na pasta D-1
+                    Border d1FlagCard = new Border();
+                    d1FlagCard.Background = UiTheme.BgCard;
+                    d1FlagCard.BorderBrush = UiTheme.BorderSubtle;
+                    d1FlagCard.BorderThickness = new Thickness(1);
+                    d1FlagCard.CornerRadius = new CornerRadius(8);
+                    d1FlagCard.Padding = new Thickness(12, 8, 12, 8);
+                    d1FlagCard.Margin = new Thickness(0, 10, 0, 2);
+
+                    StackPanel d1FlagStack = new StackPanel();
+                    CheckBox chkAcoplarD1 = new CheckBox();
+                    chkAcoplarD1.IsChecked = true;
+                    chkAcoplarD1.Foreground = UiTheme.TextPrimary;
+                    chkAcoplarD1.FontSize = 12;
+                    chkAcoplarD1.FontWeight = FontWeights.SemiBold;
+                    chkAcoplarD1.Cursor = Cursors.Hand;
+                    chkAcoplarD1.Content = "Acoplar direto na pasta D-1 ao concluir o download";
+                    d1FlagStack.Children.Add(chkAcoplarD1);
+
+                    ComboBox cmbD1TargetEnv = null;
+                    List<AmbienteInfo> d1EnvOptions = null;
+                    if (amb == null && _ambientes != null && _ambientes.Count > 0)
+                    {
+                        d1EnvOptions = _ambientes.Where(a => a != null && !string.IsNullOrEmpty(a.AppDir)).ToList();
+                        if (d1EnvOptions.Count > 0)
+                        {
+                            DockPanel envPickRow = new DockPanel { Margin = new Thickness(22, 6, 0, 0) };
+                            TextBlock lblEnvPick = new TextBlock
+                            {
+                                Text = "Pasta D-1 destino:",
+                                Foreground = UiTheme.TextSecondary,
+                                FontSize = 11,
+                                VerticalAlignment = VerticalAlignment.Center,
+                                Margin = new Thickness(0, 0, 8, 0)
+                            };
+                            DockPanel.SetDock(lblEnvPick, Dock.Left);
+                            envPickRow.Children.Add(lblEnvPick);
+
+                            cmbD1TargetEnv = new ComboBox { Height = 26, FontSize = 11.5, VerticalContentAlignment = VerticalAlignment.Center };
+                            cmbD1TargetEnv.Items.Add("Pasta D-1 padrão do TOTVSHub");
+                            foreach (AmbienteInfo optAmb in d1EnvOptions)
+                                cmbD1TargetEnv.Items.Add(optAmb.NomeIni + " (" + optAmb.PastaBase + ")");
+                            cmbD1TargetEnv.SelectedIndex = 0;
+                            envPickRow.Children.Add(cmbD1TargetEnv);
+                            d1FlagStack.Children.Add(envPickRow);
+
+                            chkAcoplarD1.Checked += delegate { envPickRow.IsEnabled = true; envPickRow.Opacity = 1.0; };
+                            chkAcoplarD1.Unchecked += delegate { envPickRow.IsEnabled = false; envPickRow.Opacity = 0.5; };
+                        }
+                    }
+                    else
+                    {
+                        d1FlagStack.Children.Add(new TextBlock
+                        {
+                            Text = "Destino: " + ObterPastaD1AppData(amb),
+                            Foreground = UiTheme.TextMuted,
+                            FontSize = 10.5,
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            Margin = new Thickness(22, 2, 0, 0)
+                        });
+                    }
+                    d1FlagCard.Child = d1FlagStack;
+
                     dlg.Closing += delegate
                     {
                         cancelRequested = true;
@@ -2161,7 +2265,18 @@ namespace TOTVSHub
                         isDownloading = true;
                         cancelRequested = false;
 
+                        bool acoplarDiretoNaPastaD1 = (chkAcoplarD1.IsChecked == true);
+                        AmbienteInfo targetAmbForD1 = amb;
+                        if (targetAmbForD1 == null && cmbD1TargetEnv != null && d1EnvOptions != null && cmbD1TargetEnv.SelectedIndex > 0)
+                        {
+                            int idxEnv = cmbD1TargetEnv.SelectedIndex - 1;
+                            if (idxEnv >= 0 && idxEnv < d1EnvOptions.Count)
+                                targetAmbForD1 = d1EnvOptions[idxEnv];
+                        }
+
                         foreach (Border b in versionCards) b.IsEnabled = false;
+                        chkAcoplarD1.IsEnabled = false;
+                        if (cmbD1TargetEnv != null) cmbD1TargetEnv.IsEnabled = false;
                         if (btnVoltar != null) btnVoltar.Content = "Cancelar download";
                         pb.Visibility = Visibility.Visible;
                         pb.IsIndeterminate = true;
@@ -2328,22 +2443,64 @@ namespace TOTVSHub
 
                                 downloadedFilePath = rpoDest;
                                 long finalSize = bytesReadTotal;
+                                string attachedD1Dest = null;
+
+                                if (acoplarDiretoNaPastaD1)
+                                {
+                                    try
+                                    {
+                                        string d1TargetDir = ObterPastaD1AppData(targetAmbForD1);
+                                        if (!Directory.Exists(d1TargetDir))
+                                            Directory.CreateDirectory(d1TargetDir);
+
+                                        Dispatcher.BeginInvoke(new Action(delegate
+                                        {
+                                            txtStatus.Text = "Acoplando D-1 direto na pasta D-1...";
+                                        }));
+
+                                        string d1FileDest = Path.Combine(d1TargetDir, "tttm120.rpo");
+                                        File.Copy(rpoDest, d1FileDest, true);
+                                        attachedD1Dest = d1FileDest;
+                                    }
+                                    catch { }
+                                }
 
                                 Dispatcher.BeginInvoke(new Action(delegate
                                 {
                                     isDownloading = false;
                                     pb.IsIndeterminate = false;
                                     pb.Value = 100;
-                                    txtStatus.Text = string.Format("✓ Download concluído! Salvo em Downloads ({0}).", finalFileName);
-                                    NotificarWindows("Download D-1 Concluído", string.Format("D-1 {0} salvo em Downloads ({1}).", versaoNome, finalFileName));
-                                    txtStatus.Foreground = UiTheme.AccentGreen;
+                                    chkAcoplarD1.IsEnabled = true;
+                                    if (cmbD1TargetEnv != null) cmbD1TargetEnv.IsEnabled = true;
                                     if (btnVoltar != null) btnVoltar.Content = "Voltar";
 
-                                    StyledDialog.Info(
-                                        dlg,
-                                        "Download Concluído",
-                                        string.Format("D-1 versão {0} baixado com sucesso! ({1})", versaoNome, FormatarTamanhoRpo(finalSize)),
-                                        string.Format("Arquivo salvo em:\n{0}\n\nAgora você voltará para a tela anterior e pode clicar em \"Atualizar/informar\" para aplicar o D-1 na base.", rpoDest));
+                                    if (!string.IsNullOrEmpty(attachedD1Dest))
+                                    {
+                                        txtStatus.Text = string.Format("✓ Download concluído e acoplado direto na pasta D-1!");
+                                        txtStatus.Foreground = UiTheme.AccentGreen;
+                                        RegistrarUsoFuncionalidade("baixou e acoplou D-1 direto na pasta D-1");
+                                        RegistrarEventoHistoricoMonitoramento("Pastas", targetAmbForD1 != null ? targetAmbForD1.NomeIni : "D-1",
+                                            string.Format("D-1 {0} baixado e acoplado direto em {1}.", versaoNome, attachedD1Dest));
+                                        NotificarWindows("D-1 Baixado e Acoplado", string.Format("D-1 {0} acoplado direto na pasta D-1.", versaoNome));
+
+                                        StyledDialog.Info(
+                                            dlg,
+                                            "Download e Acoplamento Concluídos",
+                                            string.Format("D-1 versão {0} baixado e acoplado direto na pasta D-1! ({1})", versaoNome, FormatarTamanhoRpo(finalSize)),
+                                            string.Format("• Salvo em Downloads:\n  {0}\n\n• Acoplado na pasta D-1:\n  {1}", rpoDest, attachedD1Dest));
+                                    }
+                                    else
+                                    {
+                                        txtStatus.Text = string.Format("✓ Download concluído! Salvo em Downloads ({0}).", finalFileName);
+                                        NotificarWindows("Download D-1 Concluído", string.Format("D-1 {0} salvo em Downloads ({1}).", versaoNome, finalFileName));
+                                        txtStatus.Foreground = UiTheme.AccentGreen;
+
+                                        StyledDialog.Info(
+                                            dlg,
+                                            "Download Concluído",
+                                            string.Format("D-1 versão {0} baixado com sucesso! ({1})", versaoNome, FormatarTamanhoRpo(finalSize)),
+                                            string.Format("Arquivo salvo em:\n{0}\n\nAgora você voltará para a tela anterior e pode clicar em \"Atualizar/informar\" para aplicar o D-1 na base.", rpoDest));
+                                    }
 
                                     try { dlg.Close(); } catch { }
                                 }));
@@ -2361,6 +2518,8 @@ namespace TOTVSHub
                                     txtStatus.Text = "Download cancelado.";
                                     txtStatus.Foreground = UiTheme.AccentAmber;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
+                                    chkAcoplarD1.IsEnabled = true;
+                                    if (cmbD1TargetEnv != null) cmbD1TargetEnv.IsEnabled = true;
                                     if (btnVoltar != null) btnVoltar.Content = "Voltar";
                                 }));
                             }
@@ -2377,6 +2536,8 @@ namespace TOTVSHub
                                     txtStatus.Text = "Falha no download: " + ex.Message;
                                     txtStatus.Foreground = UiTheme.AccentRed;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
+                                    chkAcoplarD1.IsEnabled = true;
+                                    if (cmbD1TargetEnv != null) cmbD1TargetEnv.IsEnabled = true;
                                     if (btnVoltar != null) btnVoltar.Content = "Voltar";
                                 }));
                             }
@@ -2443,11 +2604,14 @@ namespace TOTVSHub
                     Grid.SetRow(gridVersions, 1);
                     g.Children.Add(gridVersions);
 
+                    Grid.SetRow(d1FlagCard, 2);
+                    g.Children.Add(d1FlagCard);
+
                     StackPanel progStack = new StackPanel();
                     progStack.Margin = new Thickness(0, 4, 0, 0);
                     progStack.Children.Add(pb);
                     progStack.Children.Add(txtStatus);
-                    Grid.SetRow(progStack, 2);
+                    Grid.SetRow(progStack, 3);
                     g.Children.Add(progStack);
 
                     DockPanel bRow = new DockPanel();
@@ -2465,7 +2629,7 @@ namespace TOTVSHub
                     };
                     bRow.Children.Add(btnVoltar);
 
-                    Grid.SetRow(bRow, 3);
+                    Grid.SetRow(bRow, 4);
                     g.Children.Add(bRow);
 
                     shell.Child = g;

@@ -27,12 +27,12 @@ if not defined ICO_ARG if exist "totvs_white.ico" set "ICO_ARG=/win32icon:totvs_
 set "MANIFEST_ARG="
 if exist "assets\app.manifest" set "MANIFEST_ARG=/win32manifest:assets\app.manifest"
 
-set "SOURCES=Program.cs Models\Models.cs Models\DbAccessModels.cs Native\NativeWin32.cs Theme\UiTheme.cs Theme\TotvsLogo.cs Dialogs\Dialogs.cs Views\AlertCenterWindow.cs Views\MainWindow.Core.cs Views\MainWindow.Onboarding.Design.cs Views\MainWindow.Onboarding.Logic.cs Views\MainWindow.Tray.cs Views\MainWindow.Home.Design.cs Views\MainWindow.Home.Logic.cs Views\MainWindow.Scanner.cs Views\MainWindow.Settings.Design.cs Views\MainWindow.Settings.Logic.cs Views\MainWindow.IniEditor.Design.cs Views\MainWindow.IniEditor.Logic.cs Views\MainWindow.DbAccess.Design.cs Views\MainWindow.DbAccess.Logic.cs Views\MainWindow.SmartView.Design.cs Views\MainWindow.SmartView.Logic.cs Views\MainWindow.Tabs.cs Views\MainWindow.Logs.Design.cs Views\MainWindow.Logs.Logic.cs Views\MainWindow.Overview.Design.cs Views\MainWindow.Overview.Logic.cs Views\MainWindow.License.cs Views\MainWindow.Advanced.Tools.cs Views\MainWindow.Advanced.Productivity.cs Views\MainWindow.TdsVsCode.cs Views\MainWindow.Telemetry.cs Views\MainWindow.Ambientes.cs Views\MainWindow.Central.cs Views\MainWindow.Ferramentas.cs"
+set "SOURCES=Program.cs Models\Models.cs Models\DbAccessModels.cs Native\NativeWin32.cs Theme\UiTheme.cs Theme\TotvsLogo.cs Dialogs\Dialogs.cs Views\AlertCenterWindow.cs Views\MainWindow.Core.cs Views\MainWindow.Onboarding.Design.cs Views\MainWindow.Onboarding.Logic.cs Views\MainWindow.Tray.cs Views\MainWindow.Home.Design.cs Views\MainWindow.Home.Logic.cs Views\MainWindow.Scanner.cs Views\MainWindow.Settings.Design.cs Views\MainWindow.Settings.Logic.cs Views\MainWindow.IniEditor.Design.cs Views\MainWindow.IniEditor.Logic.cs Views\MainWindow.DbAccess.Design.cs Views\MainWindow.DbAccess.Logic.cs Views\MainWindow.SmartView.Design.cs Views\MainWindow.SmartView.Logic.cs Views\MainWindow.Tabs.cs Views\MainWindow.Logs.Design.cs Views\MainWindow.Logs.Logic.cs Views\MainWindow.Overview.Design.cs Views\MainWindow.Overview.Logic.cs Views\MainWindow.MonitorHistory.cs Views\MainWindow.License.cs Views\MainWindow.Advanced.Tools.cs Views\MainWindow.Advanced.Productivity.cs Views\MainWindow.TdsVsCode.cs Views\MainWindow.Telemetry.cs Views\MainWindow.Ambientes.cs Views\MainWindow.Central.cs Views\MainWindow.Ferramentas.cs Views\MainWindow.ApiTester.cs"
 
-set "REFS=/reference:System.dll /reference:System.Core.dll /reference:System.Data.dll /reference:System.Xml.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Security.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:"%WPF%\PresentationCore.dll" /reference:"%WPF%\PresentationFramework.dll" /reference:"%WPF%\WindowsBase.dll""
+set "REFS=/reference:System.dll /reference:System.Core.dll /reference:System.Data.dll /reference:System.Xml.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Management.dll /reference:System.Security.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:"%WPF%\PresentationCore.dll" /reference:"%WPF%\PresentationFramework.dll" /reference:"%WPF%\WindowsBase.dll""
 
-echo [1/2] Compilando TOTVSHub.exe (Padrao)...
-"%FW%\csc.exe" /nologo /target:winexe /out:TOTVSHub.exe %ICO_ARG% %MANIFEST_ARG% %REFS% %SOURCES%
+echo [1/3] Compilando TOTVSHub.exe (Padrao, otimizado sem debug)...
+"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /out:TOTVSHub.exe %ICO_ARG% %MANIFEST_ARG% %REFS% %SOURCES%
 set "CSC_ERR=!errorlevel!"
 
 if !CSC_ERR!==0 (
@@ -48,32 +48,71 @@ set "MANIFEST_CORP_ARG="
 if exist "assets\app_corp.manifest" set "MANIFEST_CORP_ARG=/win32manifest:assets\app_corp.manifest"
 
 echo.
-echo [2/2] Compilando TOTVSHub_Corp.exe (Corp)...
-"%FW%\csc.exe" /nologo /target:winexe /define:CORP /out:TOTVSHub_Corp.exe %ICO_ARG% %MANIFEST_CORP_ARG% %REFS% %SOURCES%
+echo [2/3] Compilando TOTVSHub_Corp.exe (Corp, otimizado sem debug)...
+"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /define:CORP /out:TOTVSHub_Corp.exe %ICO_ARG% %MANIFEST_CORP_ARG% %REFS% %SOURCES%
 set "CSC_CORP_ERR=!errorlevel!"
 
-
-if !CSC_CORP_ERR!==0 (
-    echo [SUCESSO] TOTVSHub_Corp.exe gerado com sucesso!
-    if not exist "Release_All" mkdir "Release_All"
-    if not exist "Release_Corp" mkdir "Release_Corp"
-    copy /y "TOTVSHub.exe" "Release_All\TOTVSHub.exe" >nul 2>&1
-    copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub.exe" >nul 2>&1
-    copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub_Corp.exe" >nul 2>&1
-    if not exist "advanced" mkdir "advanced"
-    copy /y "TOTVSHub.exe" "advanced\TOTVSHub.exe" >nul 2>&1
-    copy /y "TOTVSHub_Corp.exe" "advanced\TOTVSHub_Corp.exe" >nul 2>&1
-    popd
-) else (
+if !CSC_CORP_ERR! neq 0 (
     echo [ERRO] Falha na compilacao de TOTVSHub_Corp.exe.
     popd
     if "%NOPAUSE%"=="" pause
     exit /b !CSC_CORP_ERR!
 )
+echo [SUCESSO] TOTVSHub_Corp.exe gerado com sucesso!
 
 echo.
+echo [3/3] Aplicando protecao e ofuscacao anti-engenharia reversa (Obfuscar)...
+set "OBFUSCAR_EXE=%ROOT%\tools\obfuscar\Obfuscar.Console.exe"
+if not exist "%OBFUSCAR_EXE%" (
+    if exist "%ROOT%\tools\obfuscar\tools\Obfuscar.Console.exe" (
+        copy /Y "%ROOT%\tools\obfuscar\tools\Obfuscar.Console.exe" "%OBFUSCAR_EXE%" >nul
+    )
+)
+
+if exist "%OBFUSCAR_EXE%" (
+    if not exist "Dist_Protected" mkdir "Dist_Protected"
+    if exist "Dist_Protected\TOTVSHub.exe" del /F /Q "Dist_Protected\TOTVSHub.exe" >nul 2>&1
+    if exist "Dist_Protected\TOTVSHub_Corp.exe" del /F /Q "Dist_Protected\TOTVSHub_Corp.exe" >nul 2>&1
+
+    "%OBFUSCAR_EXE%" "%SCRIPT_DIR%obfuscar.xml"
+    if !errorlevel! neq 0 (
+        echo [ERRO] Falha ao proteger TOTVSHub.exe com Obfuscar.
+        popd
+        if "%NOPAUSE%"=="" pause
+        exit /b 1
+    )
+
+    "%OBFUSCAR_EXE%" "%SCRIPT_DIR%obfuscar_corp.xml"
+    if !errorlevel! neq 0 (
+        echo [ERRO] Falha ao proteger TOTVSHub_Corp.exe com Obfuscar.
+        popd
+        if "%NOPAUSE%"=="" pause
+        exit /b 1
+    )
+
+    if exist "Dist_Protected\TOTVSHub.exe" copy /y "Dist_Protected\TOTVSHub.exe" "TOTVSHub.exe" >nul 2>&1
+    if exist "Dist_Protected\TOTVSHub_Corp.exe" copy /y "Dist_Protected\TOTVSHub_Corp.exe" "TOTVSHub_Corp.exe" >nul 2>&1
+    echo [PROTEGIDO] Binarios criptografados/ofuscados com HideStrings + SuppressIldasm + UnicodeNames!
+) else (
+    echo [AVISO] Obfuscar nao encontrado em tools\obfuscar; executando sem ofuscacao.
+)
+
+if not exist "Release_All" mkdir "Release_All"
+if not exist "Release_Corp" mkdir "Release_Corp"
+copy /y "TOTVSHub.exe" "Release_All\TOTVSHub.exe" >nul 2>&1
+copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub.exe" >nul 2>&1
+copy /y "TOTVSHub_Corp.exe" "Release_Corp\TOTVSHub_Corp.exe" >nul 2>&1
+if not exist "advanced" mkdir "advanced"
+copy /y "TOTVSHub.exe" "advanced\TOTVSHub.exe" >nul 2>&1
+copy /y "TOTVSHub_Corp.exe" "advanced\TOTVSHub_Corp.exe" >nul 2>&1
+if exist "TOTVSHub.exe.old" del /F /Q "TOTVSHub.exe.old" >nul 2>&1
+if exist "Dist_Protected\TOTVSHub.exe.old" del /F /Q "Dist_Protected\TOTVSHub.exe.old" >nul 2>&1
+if exist "Dist_Protected\Mapping.txt" del /F /Q "Dist_Protected\Mapping.txt" >nul 2>&1
+
+popd
+echo.
 echo ========================================
-echo  AMBAS AS VERSOES COMPILADAS COM SUCESSO!
+echo  AMBAS AS VERSOES COMPILADAS E PROTEGIDAS!
 echo ========================================
 if "%NOPAUSE%"=="" pause
 exit /b 0

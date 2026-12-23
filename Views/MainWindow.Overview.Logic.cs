@@ -57,17 +57,146 @@ namespace TOTVSHub
         private readonly Dictionary<string, Border> _overviewCpuBars = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Border> _overviewRamBars = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
 
+        private int _overviewTickCounter = 0;
+        private bool _overviewLivePolling = false;
+
         private void IniciarOverviewTimer()
         {
             PararOverviewTimer();
             _overviewTimer = new DispatcherTimer();
-            _overviewTimer.Interval = TimeSpan.FromMilliseconds(1600);
+            _overviewTimer.Interval = TimeSpan.FromMilliseconds(1800);
             _overviewTimer.Tick += delegate
             {
-                AtualizarConsumosOverviewLive();
+                _overviewTickCounter++;
+                AtualizarConsumosOverviewLiveAsync();
                 CarregarLogOverviewAsync(false);
+                if (_overviewTickCounter % 3 == 0)
+                    AtualizarSetorErrosAvisosOverviewAsync();
             };
             _overviewTimer.Start();
+        }
+
+        private void AtualizarConsumosOverviewLiveAsync()
+        {
+            if (_overviewLivePolling) return;
+            _overviewLivePolling = true;
+
+            List<AmbienteInfo> ambSnap = _ambientes != null ? _ambientes.ToList() : new List<AmbienteInfo>();
+            DbAccessConfig dbSnap = _dbAccessConfig;
+            int svPidSnap = _smartViewPid;
+
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    if (dbSnap != null && dbSnap.IsRunning && dbSnap.ProcessId > 0)
+                    {
+                        TimeSpan lastCpu = dbSnap.LastCpuTime;
+                        DateTime lastSample = dbSnap.LastCpuSampleTime;
+                        double dbCpu;
+                        long dbRam;
+                        NativeWin32.GetProcessCpuAndRam(dbSnap.ProcessId, ref lastCpu, ref lastSample, out dbCpu, out dbRam);
+                        dbSnap.CpuPercent = dbCpu;
+                        dbSnap.RamMb = dbRam;
+                        dbSnap.LastCpuTime = lastCpu;
+                        dbSnap.LastCpuSampleTime = lastSample;
+                    }
+
+                    foreach (AmbienteInfo amb in ambSnap)
+                    {
+                        if (amb.State == EnvRunState.Active && amb.Pid > 0)
+                        {
+                            TimeSpan ambCpu = amb.LastCpuTime;
+                            DateTime ambSample = amb.LastCpuSampleTime;
+                            double aCpu;
+                            long aRam;
+                            NativeWin32.GetProcessCpuAndRam(amb.Pid, ref ambCpu, ref ambSample, out aCpu, out aRam);
+                            amb.CpuPercent = aCpu;
+                            amb.RamMb = aRam;
+                            amb.LastCpuTime = ambCpu;
+                            amb.LastCpuSampleTime = ambSample;
+                        }
+                    }
+
+                    if (svPidSnap > 0)
+                    {
+                        double svCpu;
+                        long svRam;
+                        NativeWin32.GetProcessCpuAndRam(svPidSnap, ref _smartViewLastCpuTime, ref _smartViewLastCpuSampleTime, out svCpu, out svRam);
+                        _smartViewCpuPercent = svCpu;
+                        _smartViewRamMb = svRam;
+                    }
+                }
+                catch { }
+                finally
+                {
+                    Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate
+                    {
+                        try
+                        {
+                            AplicarConsumosOverviewNaUi();
+                        }
+                        finally
+                        {
+                            _overviewLivePolling = false;
+                        }
+                    }));
+                }
+            });
+        }
+
+        private void AplicarConsumosOverviewNaUi()
+        {
+            List<OverviewServiceItem> ativos = ObterServicosAtivos();
+            VerificarPicosRecursosEParadasParaHistorico(ativos);
+
+            if (ativos.Count != _overviewCardBorders.Count ||
+                ativos.Any(a => !_overviewCardBorders.ContainsKey(a.Id)) ||
+                _overviewCardBorders.Keys.Any(k => !ativos.Any(a => string.Equals(a.Id, k, StringComparison.OrdinalIgnoreCase))))
+            {
+                AtualizarListaOverview();
+                return;
+            }
+
+            double sumCpu = 0;
+            long sumRam = 0;
+
+            foreach (OverviewServiceItem item in ativos)
+            {
+                sumCpu += item.CpuPercent;
+                sumRam += item.RamMb;
+
+                TextBlock pidTxt;
+                if (_overviewPidTexts.TryGetValue(item.Id, out pidTxt))
+                    pidTxt.Text = string.Format("PID: {0}", item.Pid > 0 ? item.Pid.ToString() : "-");
+
+                TextBlock cpuTxt;
+                if (_overviewCpuTexts.TryGetValue(item.Id, out cpuTxt))
+                    cpuTxt.Text = string.Format("{0:0.0}%", item.CpuPercent);
+
+                Border cpuBar;
+                if (_overviewCpuBars.TryGetValue(item.Id, out cpuBar))
+                {
+                    FrameworkElement cpuParent = cpuBar.Parent as FrameworkElement;
+                    double maxCpuW = (cpuParent != null && cpuParent.ActualWidth > 4) ? cpuParent.ActualWidth : 100.0;
+                    cpuBar.Width = Math.Max(2, Math.Min(maxCpuW, (item.CpuPercent / 100.0) * maxCpuW));
+                }
+
+                TextBlock ramTxt;
+                if (_overviewRamTexts.TryGetValue(item.Id, out ramTxt))
+                    ramTxt.Text = string.Format("{0} MB", item.RamMb);
+
+                Border ramBar;
+                if (_overviewRamBars.TryGetValue(item.Id, out ramBar))
+                {
+                    FrameworkElement ramParent = ramBar.Parent as FrameworkElement;
+                    double maxRamW = (ramParent != null && ramParent.ActualWidth > 4) ? ramParent.ActualWidth : 100.0;
+                    ramBar.Width = Math.Max(2, Math.Min(maxRamW, (item.RamMb / 2048.0) * maxRamW));
+                }
+            }
+
+            AtualizarBordasSelecaoOverview();
+            AtualizarGraficosTotais(ativos, sumCpu, sumRam);
         }
 
         private void PararOverviewTimer()

@@ -145,6 +145,48 @@ namespace TOTVSHub
                     return names;
                 }
 
+        private static readonly HashSet<string> KnownIniLogKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ConsoleFile", "ConsoleLog", "ConsoleMaxSize", "ConsoleLogDate", "ConsoleLogThread",
+            "LogProfiler", "ThreadLog", "LogFile", "LogLevel", "LogDir", "ErrorLog", "MsgLog",
+            "DbLog", "Trace", "DebugThreadUsedMemory", "LogInfo", "LogMemory", "LogFlush",
+            "AppLog", "ServerLog", "LogType", "LogPath", "ConsoleTimeStamp"
+        };
+
+        private static bool EhChaveLogIni(IniEntry entry)
+        {
+            if (entry == null || entry.IsPureComment || string.IsNullOrWhiteSpace(entry.Key)) return false;
+            string k = entry.Key.Trim();
+            if (KnownIniLogKeys.Contains(k)) return true;
+            if (k.IndexOf("Console", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (k.StartsWith("Log", StringComparison.OrdinalIgnoreCase) && !string.Equals(k, "Login", StringComparison.OrdinalIgnoreCase)) return true;
+            if (k.EndsWith("Log", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private HashSet<string> IdentifyLogSectionNames(List<IniSection> allSections)
+        {
+            HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (IniSection s in allSections)
+            {
+                string sName = (s.Name ?? "").Trim();
+                if (string.IsNullOrEmpty(sName)) continue;
+                if (ProtectedIniSections.Contains(sName)) continue;
+
+                if (string.Equals(sName, "LOG", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "LOGS", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "LOGPROFILER", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "CONSOLE", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "THREADLOG", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sName, "TOTVSLOG", StringComparison.OrdinalIgnoreCase) ||
+                    sName.EndsWith("LOG", StringComparison.OrdinalIgnoreCase))
+                {
+                    names.Add(sName);
+                }
+            }
+            return names;
+        }
+
         private string ObterNomeJobRest(List<IniSection> allSections)
                 {
                     foreach (IniSection s in allSections)

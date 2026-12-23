@@ -1090,12 +1090,89 @@ namespace TOTVSHub
             Grid.SetRow(sc, 1);
             root.Children.Add(sc);
 
+            bool isExpedicaoCard = string.Equals(item.Id, "central_expedicao", StringComparison.OrdinalIgnoreCase);
+            CheckBox chkExpAutoSystemload = null;
+            ComboBox cmbExpTargetEnv = null;
+            List<AmbienteInfo> expTargetEnvs = null;
+
             Action renderOptions = null;
             renderOptions = delegate
             {
                 modalBodyStack.Children.Clear();
                 lblModalTitle.Text = item.Title;
                 accent = UiTheme.BrushFromHex(string.IsNullOrWhiteSpace(item.AccentHex) ? "#0284C7" : item.AccentHex);
+
+                if (isExpedicaoCard)
+                {
+                    Border expFlagBox = new Border
+                    {
+                        Background = UiTheme.BgCard,
+                        BorderBrush = accent,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(10),
+                        Padding = new Thickness(14, 10, 14, 10),
+                        Margin = new Thickness(0, 0, 0, 12)
+                    };
+                    StackPanel expFlagSp = new StackPanel();
+                    chkExpAutoSystemload = new CheckBox
+                    {
+                        IsChecked = true,
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 12,
+                        FontWeight = FontWeights.SemiBold,
+                        Cursor = Cursors.Hand,
+                        Content = "Enviar SDF / bra direto para a pasta systemload assim que o download concluir"
+                    };
+                    expFlagSp.Children.Add(chkExpAutoSystemload);
+
+                    expTargetEnvs = _ambientes != null
+                        ? _ambientes.Where(a => a != null && !string.IsNullOrEmpty(LocalizarPastaSystemLoad(a))).ToList()
+                        : new List<AmbienteInfo>();
+
+                    DockPanel envRow = new DockPanel { Margin = new Thickness(22, 6, 0, 0) };
+                    TextBlock lblDest = new TextBlock
+                    {
+                        Text = "Ambiente destino:",
+                        Foreground = UiTheme.TextSecondary,
+                        FontSize = 11,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 8, 0)
+                    };
+                    DockPanel.SetDock(lblDest, Dock.Left);
+                    envRow.Children.Add(lblDest);
+
+                    cmbExpTargetEnv = new ComboBox { Height = 26, FontSize = 11.5, VerticalContentAlignment = VerticalAlignment.Center };
+                    if (expTargetEnvs.Count > 0)
+                    {
+                        foreach (AmbienteInfo ea in expTargetEnvs)
+                            cmbExpTargetEnv.Items.Add(ea.NomeIni + " (" + ea.PastaBase + ")");
+                        cmbExpTargetEnv.SelectedIndex = 0;
+                    }
+                    else
+                    {
+                        cmbExpTargetEnv.Items.Add("Nenhum ambiente com ROOTPATH localizado");
+                        cmbExpTargetEnv.SelectedIndex = 0;
+                        cmbExpTargetEnv.IsEnabled = false;
+                        chkExpAutoSystemload.IsChecked = false;
+                    }
+                    envRow.Children.Add(cmbExpTargetEnv);
+                    expFlagSp.Children.Add(envRow);
+
+                    expFlagSp.Children.Add(new TextBlock
+                    {
+                        Text = "Ao clicar em uma versão abaixo, o TOTVSHub monitora a pasta Downloads e, quando o .ZIP com SDF/bra terminar de baixar, extrai automaticamente na pasta systemload do ambiente selecionado.",
+                        Foreground = UiTheme.TextMuted,
+                        FontSize = 10.5,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(22, 4, 0, 0)
+                    });
+
+                    chkExpAutoSystemload.Checked += delegate { if (expTargetEnvs.Count > 0) { envRow.IsEnabled = true; envRow.Opacity = 1.0; } };
+                    chkExpAutoSystemload.Unchecked += delegate { envRow.IsEnabled = false; envRow.Opacity = 0.5; };
+
+                    expFlagBox.Child = expFlagSp;
+                    modalBodyStack.Children.Add(expFlagBox);
+                }
 
                 // Se for o card oficial D-1 ou tiver link direto alem das opcoes, mostra atalho rapido no topo
                 if (item.CustomAction != null)
@@ -1343,6 +1420,12 @@ namespace TOTVSHub
                         if (OrigemDentroDeBotao(ev.OriginalSource as DependencyObject, optCard))
                             return;
                         RegistrarUsoFuncionalidade("abriu download na Central: " + item.Title + " (" + capturedOpt.Title + ")");
+                        if (isExpedicaoCard && chkExpAutoSystemload != null && chkExpAutoSystemload.IsChecked == true &&
+                            cmbExpTargetEnv != null && expTargetEnvs != null && cmbExpTargetEnv.SelectedIndex >= 0 && cmbExpTargetEnv.SelectedIndex < expTargetEnvs.Count)
+                        {
+                            AmbienteInfo targetAmb = expTargetEnvs[cmbExpTargetEnv.SelectedIndex];
+                            IniciarMonitoramentoDownloadExpedicaoSdf(targetAmb);
+                        }
                         AbrirNavegadorPadraoDoSistema(capturedOpt.Url);
                     };
 
@@ -1851,6 +1934,122 @@ namespace TOTVSHub
             });
             vb.Child = cv;
             return vb;
+        }
+
+        private int _expDownloadWatchToken = 0;
+
+        private void IniciarMonitoramentoDownloadExpedicaoSdf(AmbienteInfo targetAmb)
+        {
+            if (targetAmb == null) return;
+            string systemLoadDir = LocalizarPastaSystemLoad(targetAmb);
+            if (string.IsNullOrWhiteSpace(systemLoadDir)) return;
+
+            int myToken = System.Threading.Interlocked.Increment(ref _expDownloadWatchToken);
+            string downloadsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Downloads");
+            if (!Directory.Exists(downloadsDir)) return;
+
+            DateTime startUtc = DateTime.UtcNow.AddSeconds(-5);
+            HashSet<string> existingZips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (string f in Directory.GetFiles(downloadsDir, "*.zip", SearchOption.TopDirectoryOnly))
+                    existingZips.Add(f);
+            }
+            catch { }
+
+            NotificarWindows("Monitorando Download da Expedição",
+                string.Format("Aguardando .ZIP com SDF/bra finalizar em Downloads para enviar direto para systemload de {0}.", targetAmb.NomeIni));
+
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                DateTime deadlineUtc = DateTime.UtcNow.AddMinutes(25);
+                while (DateTime.UtcNow < deadlineUtc && _expDownloadWatchToken == myToken)
+                {
+                    System.Threading.Thread.Sleep(2500);
+                    if (_expDownloadWatchToken != myToken) return;
+
+                    try
+                    {
+                        string[] zips = Directory.GetFiles(downloadsDir, "*.zip", SearchOption.TopDirectoryOnly);
+                        foreach (string zipPath in zips)
+                        {
+                            FileInfo fi = new FileInfo(zipPath);
+                            bool isNew = !existingZips.Contains(zipPath) || fi.LastWriteTimeUtc >= startUtc;
+                            if (!isNew || fi.Length < 1024) continue;
+
+                            // Ignora se ainda existir arquivo temporario de download correspondente
+                            if (File.Exists(zipPath + ".crdownload") || File.Exists(zipPath + ".part") || File.Exists(zipPath + ".tmp"))
+                                continue;
+
+                            // Verifica se o tamanho estabilizou e o arquivo pode ser aberto para leitura
+                            long len1 = fi.Length;
+                            System.Threading.Thread.Sleep(1200);
+                            fi.Refresh();
+                            if (!fi.Exists || fi.Length != len1) continue;
+
+                            // Testa se contem SDF ou bra dentro do ZIP
+                            bool hasSdfOrBra = false;
+                            try
+                            {
+                                using (System.IO.Compression.ZipArchive arch = System.IO.Compression.ZipFile.OpenRead(zipPath))
+                                {
+                                    foreach (var entry in arch.Entries)
+                                    {
+                                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                                        string full = entry.FullName.Replace('\\', '/').ToLowerInvariant();
+                                        string nm = entry.Name.ToLowerInvariant();
+                                        if (full.StartsWith("bra/") || full.Contains("/bra/") ||
+                                            nm.EndsWith(".sdf") || nm.StartsWith("sdf") ||
+                                            full.StartsWith("sdf/") || full.Contains("/sdf/"))
+                                        {
+                                            hasSdfOrBra = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                                continue; // ainda gravando ou nao e zip valido
+                            }
+
+                            if (!hasSdfOrBra)
+                            {
+                                existingZips.Add(zipPath);
+                                continue;
+                            }
+
+                            int copiedCount;
+                            long totalBytes;
+                            string originDesc;
+                            string errMsg;
+                            bool ok = ExtrairOuCopiarSdfParaSystemLoad(zipPath, systemLoadDir, true, out copiedCount, out totalBytes, out originDesc, out errMsg);
+
+                            Dispatcher.BeginInvoke(new Action(delegate
+                            {
+                                if (ok && copiedCount > 0)
+                                {
+                                    double mb = totalBytes / (1024.0 * 1024.0);
+                                    RegistrarUsoFuncionalidade("acoplou Expedição SDF direto na systemload");
+                                    RegistrarEventoHistoricoMonitoramento("Pastas", targetAmb.NomeIni,
+                                        string.Format("Download da Expedição ({0}) detectado e acoplado direto em systemload ({1} arquivo(s), {2:0.0} MB).",
+                                            Path.GetFileName(zipPath), copiedCount, mb));
+                                    NotificarWindows("Expedição SDF Acoplada!",
+                                        string.Format("{0}: {1} arquivo(s) extraído(s) de {2} direto para systemload.", targetAmb.NomeIni, copiedCount, Path.GetFileName(zipPath)));
+                                    StyledDialog.Info(this,
+                                        "Expedição Acoplada em systemload",
+                                        string.Format("Download '{0}' finalizado e acoplado em {1}!", Path.GetFileName(zipPath), targetAmb.NomeIni),
+                                        string.Format("• Arquivos extraídos: {0} ({1:0.0} MB)\n• Destino: {2}", copiedCount, mb, systemLoadDir));
+                                }
+                            }));
+                            return;
+                        }
+                    }
+                    catch { }
+                }
+            });
         }
     }
 }

@@ -14,7 +14,15 @@
   <Var name="SuppressIldasm" value="true" />
 
   <Module file="$(InPath)\TOTVSHub.exe">
-    <!-- Preserva os pontos de entrada essenciais para a inicializacao do WPF -->
+    <!-- Preserva ponto de entrada e DTOs serializados via JSON/Binding -->
     <SkipMethod type="TOTVSHub.Program" name="Main" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsGridRow" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/MonitorHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/ApiKeyValueRow" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/ApiHistoryItem" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsLockHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/SsmsBackupHistoryEntry" skipProperties="true" skipMethods="true" skipFields="true" />
+    <SkipType name="TOTVSHub.MainWindow/CustomToolEntry" skipProperties="true" skipMethods="true" skipFields="true" />
   </Module>
 </Obfuscator>

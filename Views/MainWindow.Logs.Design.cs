@@ -315,7 +315,15 @@ namespace TOTVSHub
             chipsRow.Orientation = Orientation.Horizontal;
             chipsRow.Margin = new Thickness(0, 7, 0, 0);
 
-            string[] quickFilters = new string[] { "", "THREAD ERROR", "ERROR", "WARN", "DBError", "REST" };
+            List<string> quickFiltersList = new List<string> { "" };
+            foreach (string ct in (_configuredLogTags ?? ObterLogTagsPadrao()))
+            {
+                if (!string.IsNullOrWhiteSpace(ct) && !quickFiltersList.Any(x => string.Equals(x, ct, StringComparison.OrdinalIgnoreCase)))
+                    quickFiltersList.Add(ct);
+            }
+            if (!quickFiltersList.Any(x => string.Equals(x, "REST", StringComparison.OrdinalIgnoreCase)))
+                quickFiltersList.Add("REST");
+            string[] quickFilters = quickFiltersList.ToArray();
             List<Border> chipBorders = new List<Border>();
 
             Action updateChipStyles = delegate
@@ -324,7 +332,10 @@ namespace TOTVSHub
                 {
                     string val = cb.Tag as string ?? "";
                     bool active = string.Equals(_logQuickChipFilter ?? "", val, StringComparison.OrdinalIgnoreCase);
-                    string accentHex = val == "THREAD ERROR" ? "#EF4444" : (val == "ERROR" || val == "DBError" ? "#F97316" : (val == "WARN" ? "#F59E0B" : UiTheme.PrimaryBlueHex));
+                    string accentHex = val.IndexOf("THREAD", StringComparison.OrdinalIgnoreCase) >= 0 || val.IndexOf("FATAL", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "#EF4444"
+                        : (val.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F97316"
+                        : (val.IndexOf("WARN", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F59E0B" : UiTheme.PrimaryBlueHex));
                     cb.Background = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.TagBg;
                     cb.BorderBrush = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.BorderSubtle;
                     TextBlock tb = cb.Child as TextBlock;
