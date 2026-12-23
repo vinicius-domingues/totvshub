@@ -20,10 +20,25 @@
       '<div class="fx-stars" aria-hidden="true"></div>' +
       '<div class="fx-saber" aria-hidden="true"></div>' +
       '<span class="theme-fx-label">STAR WARS</span>',
-    vicecity: () =>
-      '<div class="fx-sun" aria-hidden="true"></div>' +
-      '<div class="fx-grid-floor" aria-hidden="true"></div>' +
-      '<span class="theme-fx-label">VICE CITY</span>',
+    vicecity: () => {
+      const starPath = '<path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/>';
+      return (
+        '<div class="fx-grid-floor" aria-hidden="true"></div>' +
+        '<div class="fx-wanted-wrap" aria-hidden="true">' +
+          '<div class="fx-wanted-stars">' +
+            '<svg class="fx-wstar" style="--si:0" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
+            '<svg class="fx-wstar" style="--si:1" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
+            '<svg class="fx-wstar" style="--si:2" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
+            '<svg class="fx-wstar" style="--si:3" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
+            '<span class="fx-wstar-fifth-slot">' +
+              '<span class="fx-fifth-ring"></span>' +
+              '<svg class="fx-wstar-fifth" viewBox="0 0 24 24" fill="currentColor">' + starPath + '</svg>' +
+            '</span>' +
+          '</div>' +
+          '<span class="fx-wanted-sub">★★★★★ NÍVEL 5 DESBLOQUEADO</span>' +
+        '</div>'
+      );
+    },
     mario: () =>
       '<svg class="fx-star-icon" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">' +
       '<path d="M32 4l8.4 17 18.8 2.7-13.6 13.3 3.2 18.7L32 46.8 15.2 55.7l3.2-18.7L4.8 23.7 23.6 21 32 4z" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -77,16 +92,18 @@
     host.insertBefore(overlay, host.firstChild);
 
     // Troca o tema suavemente enquanto a animacao acontece atras do hero
+    const midDelay = themeId === "vicecity" ? 760 : 260;
+    const maxCleanup = themeId === "vicecity" ? 2150 : 1500;
     activeThemeFxTimer = setTimeout(() => {
       onMidpoint();
-    }, 260);
+    }, midDelay);
 
     overlay.addEventListener("animationend", (e) => {
       if (e.target === overlay) overlay.remove();
     });
     setTimeout(() => {
       if (overlay.parentNode) overlay.remove();
-    }, 1500);
+    }, maxCleanup);
   }
 
   function getSavedTheme() {
@@ -661,9 +678,44 @@
     const form = document.getElementById(formId || "comment-form");
     const listEl = document.getElementById(listId || "comments-list");
     const countEl = document.getElementById(countId || "comments-count");
-    if (!form || !listEl) return;
+    const commentModal = document.getElementById("comment-modal");
+    const closeCommentBtn = document.getElementById("close-comment-btn");
+    if (!listEl) return;
+
+    if (commentModal) {
+      wireDialogBackdropClose(commentModal);
+      if (closeCommentBtn) closeCommentBtn.addEventListener("click", () => commentModal.close());
+      document.querySelectorAll("[data-open-comment-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fb = form ? form.querySelector(".form-feedback") : null;
+          if (fb) { fb.textContent = ""; fb.className = "form-feedback"; }
+          commentModal.showModal();
+          const nameInput = form ? form.querySelector('[name="author_name"]') : null;
+          if (nameInput) nameInput.focus();
+        });
+      });
+    }
+
+    // Seletor de nota 1 a 10 dentro do modal de comentario
+    const ratingHidden = form ? form.querySelector('[name="rating"]') : null;
+    const ratingBtns = form ? form.querySelectorAll(".rating-10-btn[data-rate]") : [];
+    function setCommentRating(val) {
+      if (ratingHidden) ratingHidden.value = String(val);
+      ratingBtns.forEach((b) => {
+        const active = parseInt(b.dataset.rate, 10) === val;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+    if (ratingBtns.length) {
+      setCommentRating(10);
+      ratingBtns.forEach((b) => {
+        b.addEventListener("click", () => setCommentRating(parseInt(b.dataset.rate, 10) || 10));
+      });
+    }
 
     loadComments(toolId, listEl, countEl);
+    if (!form) return;
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -674,6 +726,7 @@
 
       const nome = (nameEl.value || "").trim();
       const texto = (textEl.value || "").trim();
+      const nota = ratingHidden ? (parseInt(ratingHidden.value, 10) || 10) : null;
       if (nome.length < 2) {
         fbEl.textContent = "Informe seu nome.";
         fbEl.className = "form-feedback err";
@@ -698,15 +751,20 @@
           body: JSON.stringify({
             tool_id: toolId,
             author_name: nome,
-            comment_text: texto
+            comment_text: texto,
+            rating: nota
           })
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || "Falha ao comentar.");
         textEl.value = "";
+        if (ratingBtns.length) setCommentRating(10);
         fbEl.textContent = "Comentário publicado!";
         fbEl.className = "form-feedback ok";
         await loadComments(toolId, listEl, countEl);
+        if (commentModal && commentModal.open) {
+          setTimeout(() => { if (commentModal.open) commentModal.close(); }, 750);
+        }
       } catch (err) {
         fbEl.textContent = err.message || "Erro ao publicar comentário.";
         fbEl.className = "form-feedback err";

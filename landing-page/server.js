@@ -64,6 +64,10 @@ db.exec(`
     created_at TEXT NOT NULL,
     PRIMARY KEY (day_key, visitor_key, tool_id)
   );
+  CREATE TABLE IF NOT EXISTS portal_meta (
+    meta_key TEXT PRIMARY KEY,
+    meta_value TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT NOT NULL,
@@ -110,6 +114,15 @@ db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesse
 db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('totvshub', 0, 0, 0)").run();
 db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('contentmaker', 0, 0, 0)").run();
 db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('scope', 0, 0, 0)").run();
+
+// Migracao unica idempotente solicitada: zerar visualizacoes acumuladas uma unica vez
+try {
+  const alreadyReset = db.prepare("SELECT meta_value FROM portal_meta WHERE meta_key = 'views_reset_v1'").get();
+  if (!alreadyReset) {
+    db.exec("UPDATE tool_stats SET views = 0; DELETE FROM daily_views;");
+    db.prepare("INSERT INTO portal_meta (meta_key, meta_value) VALUES ('views_reset_v1', ?)").run(new Date().toISOString());
+  }
+} catch {}
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub.exe', 'totvshub', 0)").run();
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub_Corp.exe', 'totvshub', 0)").run();
 

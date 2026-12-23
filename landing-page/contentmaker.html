@@ -175,23 +175,12 @@
 
     <section id="comentarios" class="page-section comments-hero-section">
       <div class="container">
-        <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
+        <div class="comments-head-row reveal">
+          <h2 class="section-title-single" style="margin:0;">Comentários (<span id="comments-count">0</span>)</h2>
+          <button type="button" class="btn btn-primary btn-sm" data-open-comment-modal>Publicar comentário</button>
+        </div>
 
         <div class="comments-layout reveal">
-          <div class="comment-form-box">
-            <form id="comment-form">
-              <div class="field-group">
-                <label for="c-name">Seu nome *</label>
-                <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome">
-              </div>
-              <div class="field-group">
-                <label for="c-text">Seu comentário *</label>
-                <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Conte sua experiência usando o ContentMaker..."></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary">Publicar comentário</button>
-              <div class="form-feedback"></div>
-            </form>
-          </div>
           <div class="comments-list-box">
             <div id="comments-list"></div>
           </div>
@@ -402,7 +391,7 @@
 
   <footer>
     <div class="container footer-inner">
-      <span class="brand-shimmer" style="font-size:0.95rem;">CENTRAL VINI</span>
+      <span class="brand-static">CENTRAL VINI</span>
       <span class="footer-email">vinicius.domingues@totvs.com.br</span>
     </div>
   </footer>
@@ -410,7 +399,7 @@
   <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
     <div class="nav-drawer-inner">
       <div style="display:flex;align-items:center;justify-content:space-between;">
-        <span class="brand-shimmer" style="font-size:0.98rem;">CENTRAL VINI</span>
+        <span class="brand-static">CENTRAL VINI</span>
         <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -443,6 +432,45 @@
       </div>
       <p style="margin:0 0 0.8rem;font-size:0.92rem;color:var(--muted);">Criador de aplicativos, plataformas web e assistentes de IA voltados à produtividade técnica no ecossistema TOTVS.</p>
       <p style="margin:0;font-size:0.86rem;color:var(--muted);">Contato: <strong style="color:var(--text);">vinicius.domingues@totvs.com.br</strong></p>
+    </div>
+  </dialog>
+
+  <dialog id="comment-modal" class="portal-modal" aria-labelledby="comment-modal-title">
+    <div class="portal-modal-head">
+      <h2 id="comment-modal-title">Publicar comentário</h2>
+      <button type="button" id="close-comment-btn" class="modal-close-btn" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="portal-modal-body">
+      <form id="comment-form">
+        <div class="field-group">
+          <label for="c-name">Seu nome *</label>
+          <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome" autofocus>
+        </div>
+        <div class="field-group">
+          <label>Nota (1 a 10)</label>
+          <input type="hidden" name="rating" value="10">
+          <div class="rating-10-picker" role="group" aria-label="Nota de 1 a 10">
+            <button type="button" class="rating-10-btn" data-rate="1">1</button>
+            <button type="button" class="rating-10-btn" data-rate="2">2</button>
+            <button type="button" class="rating-10-btn" data-rate="3">3</button>
+            <button type="button" class="rating-10-btn" data-rate="4">4</button>
+            <button type="button" class="rating-10-btn" data-rate="5">5</button>
+            <button type="button" class="rating-10-btn" data-rate="6">6</button>
+            <button type="button" class="rating-10-btn" data-rate="7">7</button>
+            <button type="button" class="rating-10-btn" data-rate="8">8</button>
+            <button type="button" class="rating-10-btn" data-rate="9">9</button>
+            <button type="button" class="rating-10-btn active" data-rate="10">10</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="c-text">Seu comentário *</label>
+          <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Conte sua experiência usando o ContentMaker..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Publicar comentário</button>
+        <div class="form-feedback"></div>
+      </form>
     </div>
   </dialog>
 
