@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -415,6 +416,19 @@ namespace TOTVSHub
             return panel;
         }
 
+        private static readonly Regex _rxLogTime = new Regex(
+            @"(?:\b\d{8}\s+|\b\d{2}/\d{2}/\d{2,4}\s+|\b\d{4}-\d{2}-\d{2}[T\s]|^|\[|\s)([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d+)?",
+            RegexOptions.Compiled);
+
+        private static string ExtrairHorarioLinhaLog(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return null;
+            Match m = _rxLogTime.Match(line);
+            if (m.Success)
+                return m.Groups[1].Value + ":" + m.Groups[2].Value + ":" + m.Groups[3].Value;
+            return null;
+        }
+
         private void AtualizarSetorErrosAvisosOverviewAsync()
         {
             if (_overviewAlertsScanning || _overviewAlertsListPanel == null) return;
@@ -449,6 +463,17 @@ namespace TOTVSHub
                                 }
 
                                 string[] lines = chunk.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                                string fallbackTime = fi.LastWriteTime.ToString("HH:mm:ss");
+                                string[] lineTimes = new string[lines.Length];
+                                string lastKnownTime = null;
+                                for (int idx = 0; idx < lines.Length; idx++)
+                                {
+                                    string parsedTime = ExtrairHorarioLinhaLog(lines[idx]);
+                                    if (!string.IsNullOrEmpty(parsedTime))
+                                        lastKnownTime = parsedTime;
+                                    lineTimes[idx] = lastKnownTime ?? fallbackTime;
+                                }
+
                                 for (int i = lines.Length - 1; i >= 0 && found.Count < 80; i--)
                                 {
                                     string ln = lines[i].Trim();
@@ -487,7 +512,7 @@ namespace TOTVSHub
                                             TypeHint = svc.TypeHint,
                                             FileName = Path.GetFileName(logFile),
                                             LineText = ln.Length > 260 ? (ln.Substring(0, 260) + "...") : ln,
-                                            TimeLabel = fi.LastWriteTime.ToString("HH:mm:ss")
+                                            TimeLabel = lineTimes[i]
                                         });
                                     }
                                 }
@@ -575,6 +600,22 @@ namespace TOTVSHub
                 };
                 DockPanel.SetDock(sevPill, Dock.Left);
                 dp.Children.Add(sevPill);
+
+                if (!string.IsNullOrWhiteSpace(cap.TimeLabel))
+                {
+                    TextBlock timeTb = new TextBlock
+                    {
+                        Text = cap.TimeLabel,
+                        Foreground = UiTheme.TextMuted,
+                        FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+                        FontSize = 10.5,
+                        FontWeight = FontWeights.SemiBold,
+                        Margin = new Thickness(0, 0, 8, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    DockPanel.SetDock(timeTb, Dock.Left);
+                    dp.Children.Add(timeTb);
+                }
 
                 TextBlock svcMeta = new TextBlock
                 {
