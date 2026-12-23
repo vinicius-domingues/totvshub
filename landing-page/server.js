@@ -7,15 +7,23 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = parseInt(process.env.PORT || "7777", 10);
 const HUB_PATH = "/viniciusdomingues";
 const TOTVSHUB_PATH = "/viniciusdomingues/totvshub";
+const CONTENTMAKER_PATH = "/viniciusdomingues/contentmaker";
+const SCOPE_PATH = "/viniciusdomingues/scope";
+
 const ROOT_DIR = path.resolve(__dirname, "..");
 const HUB_HTML_PATH = path.join(__dirname, "hub.html");
 const TOTVSHUB_HTML_PATH = path.join(__dirname, "index.html");
+const CONTENTMAKER_HTML_PATH = path.join(__dirname, "contentmaker.html");
+const SCOPE_HTML_PATH = path.join(__dirname, "scope.html");
 const ASSETS_DIR = path.join(__dirname, "assets");
 const VERSION_FILE = path.join(ROOT_DIR, "telemetry-service", "versao.txt");
-const DB_PATH = process.env.PORTAL_DB_PATH || path.join(__dirname, "landing_stats.db");
+
+// Banco de dados unico solicitado: vinicius-domingues.db
+const DB_PATH = process.env.PORTAL_DB_PATH || path.join(__dirname, "vinicius-domingues.db");
+const LEGACY_DB_PATH = path.join(__dirname, "landing_stats.db");
 
 // ============================================================================
-// SQLite Persistente (visualizacoes e downloads por ferramenta e arquivo)
+// SQLite Persistente Unificado (vinicius-domingues.db)
 // ============================================================================
 const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA journal_mode = WAL;");
@@ -34,14 +42,48 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS download_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     tool_id TEXT NOT NULL,
-    file_name TEXT NOT NULL,
-    ip TEXT NOT NULL DEFAULT '',
+    file_key TEXT NOT NULL,
+    ip TEXT,
     created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    tool_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    rating INTEGER NOT NULL DEFAULT 5,
+    suggestion TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    tool_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    comment_text TEXT NOT NULL
   );
 `);
 
+// Migra contadores antigos de landing_stats.db uma unica vez, se existir e a base nova estiver vazia
+try {
+  const countTools = db.prepare("SELECT COUNT(*) AS c FROM tool_stats").get();
+  if (countTools && countTools.c === 0 && fs.existsSync(LEGACY_DB_PATH) && path.resolve(LEGACY_DB_PATH) !== path.resolve(DB_PATH)) {
+    const oldDb = new DatabaseSync(LEGACY_DB_PATH, { readOnly: true });
+    const oldTools = oldDb.prepare("SELECT tool_id, views, downloads FROM tool_stats").all();
+    const insT = db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES (?, ?, ?)");
+    for (const r of oldTools) insT.run(r.tool_id, r.views, r.downloads);
+
+    const oldFiles = oldDb.prepare("SELECT file_key, tool_id, downloads FROM file_downloads").all();
+    const insF = db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES (?, ?, ?)");
+    for (const r of oldFiles) insF.run(r.file_key, r.tool_id, r.downloads);
+    oldDb.close();
+  }
+} catch {}
+
+// Garante registros iniciais
 db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('hub', 0, 0)").run();
 db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('totvshub', 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('contentmaker', 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('scope', 0, 0)").run();
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub.exe', 'totvshub', 0)").run();
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub_Corp.exe', 'totvshub', 0)").run();
 
@@ -57,61 +99,101 @@ const stmtIncFileDl = db.prepare(`
   INSERT INTO file_downloads (file_key, tool_id, downloads) VALUES (?, ?, 1)
   ON CONFLICT(file_key) DO UPDATE SET downloads = downloads + 1
 `);
-const stmtLogDl = db.prepare(
-  "INSERT INTO download_events (tool_id, file_name, ip, created_at) VALUES (?, ?, ?, ?)"
-);
-const stmtAllToolStats = db.prepare("SELECT tool_id, views, downloads FROM tool_stats");
-const stmtAllFileDls = db.prepare("SELECT file_key, tool_id, downloads FROM file_downloads");
+const stmtLogDl = db.prepare(`
+  INSERT INTO download_events (tool_id, file_key, ip, created_at) VALUES (?, ?, ?, ?)
+`);
+const stmtGetAllToolStats = db.prepare("SELECT tool_id, views, downloads FROM tool_stats");
+const stmtGetAllFileDl = db.prepare("SELECT file_key, tool_id, downloads FROM file_downloads");
+
+const stmtInsertSuggestion = db.prepare(`
+  INSERT INTO suggestions (created_at, tool_id, author_name, rating, suggestion)
+  VALUES (?, ?, ?, ?, ?)
+`);
+const stmtListSuggestions = db.prepare(`
+  SELECT id, created_at, tool_id, author_name, rating, suggestion
+  FROM suggestions
+  ORDER BY id DESC
+  LIMIT 100
+`);
+
+const stmtInsertComment = db.prepare(`
+  INSERT INTO comments (created_at, tool_id, author_name, comment_text)
+  VALUES (?, ?, ?, ?)
+`);
+const stmtListCommentsByTool = db.prepare(`
+  SELECT id, created_at, tool_id, author_name, comment_text
+  FROM comments
+  WHERE tool_id = ?
+  ORDER BY id DESC
+  LIMIT 100
+`);
+const stmtCountCommentsByTool = db.prepare(`
+  SELECT tool_id, COUNT(*) AS total FROM comments GROUP BY tool_id
+`);
 
 // ============================================================================
-// Presenca ao vivo via SSE (pessoas visualizando agora)
+// Presenca em Tempo Real via SSE (conexoes abertas de verdade)
 // ============================================================================
 const sseClients = new Map(); // res -> { toolId }
 
-function buildStatsSnapshot() {
-  const toolRows = stmtAllToolStats.all();
-  const fileRows = stmtAllFileDls.all();
-
-  const onlineByTool = {};
-  let onlineTotal = 0;
-  for (const [, info] of sseClients.entries()) {
-    onlineTotal++;
-    onlineByTool[info.toolId] = (onlineByTool[info.toolId] || 0) + 1;
+function getOnlineCounts() {
+  const byTool = {};
+  let total = 0;
+  for (const info of sseClients.values()) {
+    total++;
+    const key = info.toolId || "hub";
+    byTool[key] = (byTool[key] || 0) + 1;
   }
+  return { total, byTool };
+}
+
+function buildStatsSnapshot() {
+  const online = getOnlineCounts();
+  const rows = stmtGetAllToolStats.all();
+  const fileRows = stmtGetAllFileDl.all();
+  const commentRows = stmtCountCommentsByTool.all();
 
   const tools = {};
   let totalViews = 0;
   let totalDownloads = 0;
 
-  for (const r of toolRows) {
-    const views = Number(r.views || 0);
-    const downloads = Number(r.downloads || 0);
-    totalViews += views;
-    totalDownloads += downloads;
+  for (const r of rows) {
     tools[r.tool_id] = {
-      views,
-      downloads,
-      online: onlineByTool[r.tool_id] || 0
+      views: r.views,
+      downloads: r.downloads,
+      online: online.byTool[r.tool_id] || 0
     };
+    totalViews += r.views;
+    totalDownloads += r.downloads;
+  }
+
+  for (const [k, cnt] of Object.entries(online.byTool)) {
+    if (!tools[k]) tools[k] = { views: 0, downloads: 0, online: cnt };
   }
 
   const files = {};
   for (const f of fileRows) {
-    files[f.file_key] = Number(f.downloads || 0);
+    files[f.file_key] = f.downloads;
+  }
+
+  const commentsCount = {};
+  for (const c of commentRows) {
+    commentsCount[c.tool_id] = c.total;
   }
 
   return {
-    onlineTotal,
+    onlineTotal: online.total,
     totalViews,
     totalDownloads,
     tools,
-    files
+    files,
+    commentsCount,
+    timestamp: new Date().toISOString()
   };
 }
 
 function broadcastStats() {
-  if (sseClients.size === 0) return;
-  const payload = "data: " + JSON.stringify(buildStatsSnapshot()) + "\n\n";
+  const payload = `data: ${JSON.stringify(buildStatsSnapshot())}\n\n`;
   for (const res of Array.from(sseClients.keys())) {
     try {
       res.write(payload);
@@ -132,7 +214,7 @@ setInterval(() => {
 }, 25000);
 
 // ============================================================================
-// Helpers de versao e arquivos
+// Utilitarios de Arquivos, Versao, JSON e HTTP
 // ============================================================================
 function readAppVersion() {
   try {
@@ -141,12 +223,13 @@ function readAppVersion() {
       if (v) return v;
     }
   } catch {}
-  return "3.18.0";
+  return "3.19.0";
 }
 
 function formatSize(bytes) {
   if (!bytes || bytes <= 0) return "-";
-  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return mb.toFixed(2) + " MB";
   return Math.round(bytes / 1024) + " KB";
 }
 
@@ -154,7 +237,7 @@ const fileMetaCache = new Map();
 
 function getFileMeta(filePath) {
   try {
-    if (!fs.existsSync(filePath)) return { exists: false, size: "-", sha256: "indisponível" };
+    if (!fs.existsSync(filePath)) return { exists: false, size: "-", bytes: 0, sha256: "indisponível" };
     const stat = fs.statSync(filePath);
     const key = filePath + ":" + stat.mtimeMs + ":" + stat.size;
     if (fileMetaCache.has(key)) return fileMetaCache.get(key);
@@ -165,7 +248,7 @@ function getFileMeta(filePath) {
     if (fileMetaCache.size > 16) fileMetaCache.clear();
     return meta;
   } catch {
-    return { exists: false, size: "-", sha256: "indisponível" };
+    return { exists: false, size: "-", bytes: 0, sha256: "indisponível" };
   }
 }
 
@@ -175,12 +258,55 @@ function resolveBinary(name) {
     const p2 = path.join(ROOT_DIR, "TOTVSHub.exe");
     return fs.existsSync(p1) ? p1 : p2;
   }
-  if (name === "TOTVSHub_Corp.exe") {
+  if (name === "TOTVSHub_Corp.exe" || name === "app") {
     const p1 = path.join(ROOT_DIR, "Dist_Protected", "TOTVSHub_Corp.exe");
     const p2 = path.join(ROOT_DIR, "TOTVSHub_Corp.exe");
     return fs.existsSync(p1) ? p1 : p2;
   }
   return null;
+}
+
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Payload muito grande"));
+        req.destroy();
+        return;
+      }
+      raw += chunk.toString("utf8");
+    });
+    req.on("end", () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error("JSON inválido"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  });
+  res.end(JSON.stringify(obj));
+}
+
+function renderHtml(filePath, replacements) {
+  let html = fs.readFileSync(filePath, "utf8");
+  for (const [key, val] of Object.entries(replacements)) {
+    html = html.split("{{" + key + "}}").join(String(val));
+  }
+  return html;
 }
 
 const MIME = {
@@ -189,12 +315,18 @@ const MIME = {
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
-  ".webp": "image/webp"
+  ".webp": "image/webp",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8"
 };
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, "http://localhost");
   const pathname = urlObj.pathname;
+
+  if (req.method === "OPTIONS") {
+    return sendJson(res, 204, {});
+  }
 
   // Redirecionamentos amigaveis
   if (pathname === "/" || pathname === "") {
@@ -208,36 +340,30 @@ const server = http.createServer((req, res) => {
 
   // Health
   if (pathname === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    return res.end(JSON.stringify({
+    return sendJson(res, 200, {
       status: "ok",
-      service: "TOTVSHub Portal",
+      service: "VINICIUS DOMINGUES Portal",
+      database: path.basename(DB_PATH),
       version: readAppVersion(),
       port: PORT,
-      hub: HUB_PATH,
-      totvshub: TOTVSHUB_PATH,
+      routes: [HUB_PATH, TOTVSHUB_PATH, CONTENTMAKER_PATH, SCOPE_PATH],
       stats: buildStatsSnapshot()
-    }, null, 2));
+    });
   }
 
   // API JSON de estatisticas
   if (pathname === "/api/stats") {
-    res.writeHead(200, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*"
-    });
-    return res.end(JSON.stringify(buildStatsSnapshot()));
+    return sendJson(res, 200, buildStatsSnapshot());
   }
 
-  // Manifesto de auto-update do TOTVSHub (consulta versao, URLs diretas .exe e SHA-256)
+  // Manifesto de auto-update do TOTVSHub
   if (pathname === "/api/totvshub/version" || pathname === TOTVSHUB_PATH + "/version.json" || pathname === "/api/version") {
     const version = readAppVersion();
     const stdMeta = getFileMeta(resolveBinary("TOTVSHub.exe"));
     const corpMeta = getFileMeta(resolveBinary("TOTVSHub_Corp.exe"));
     const hostHeader = (req.headers.host || ("10.171.83.139:" + PORT)).trim();
     const origin = "http://" + hostHeader;
-    const payload = {
+    return sendJson(res, 200, {
       version,
       downloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub.exe",
       corpDownloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub_Corp.exe",
@@ -247,16 +373,88 @@ const server = http.createServer((req, res) => {
       corpSizeBytes: corpMeta.bytes || 0,
       portalUrl: origin + TOTVSHUB_PATH,
       changelog: "Nova versão TOTVSHub v" + version + " disponível no portal (" + origin + TOTVSHUB_PATH + "). O download e o reinício serão feitos automaticamente."
-    };
-    res.writeHead(200, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*"
     });
-    return res.end(JSON.stringify(payload, null, 2));
   }
 
-  // SSE: Presenca em tempo real (quantas pessoas estao visualizando agora)
+  // API: Sugestoes de melhoria (banco vinicius-domingues.db)
+  if (pathname === "/api/suggestions") {
+    if (req.method === "GET") {
+      const items = stmtListSuggestions.all();
+      return sendJson(res, 200, { ok: true, items });
+    }
+    if (req.method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        const authorName = String(body.author_name || body.nome || "").trim().slice(0, 80);
+        const toolId = String(body.tool_id || body.ferramenta || "Geral").trim().slice(0, 60) || "Geral";
+        const ratingNum = Math.max(1, Math.min(5, parseInt(body.rating || body.nota || "5", 10) || 5));
+        const suggestion = String(body.suggestion || body.sugestao || "").trim().slice(0, 2000);
+
+        if (!authorName || authorName.length < 2) {
+          return sendJson(res, 400, { ok: false, error: "Informe seu nome para enviar a sugestão." });
+        }
+        if (!suggestion || suggestion.length < 3) {
+          return sendJson(res, 400, { ok: false, error: "Descreva sua sugestão de melhoria." });
+        }
+
+        const nowIso = new Date().toISOString();
+        const info = stmtInsertSuggestion.run(nowIso, toolId, authorName, ratingNum, suggestion);
+        return sendJson(res, 201, {
+          ok: true,
+          id: Number(info.lastInsertRowid),
+          created_at: nowIso,
+          tool_id: toolId,
+          author_name: authorName,
+          rating: ratingNum,
+          suggestion
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "Erro ao salvar sugestão." });
+      }
+    }
+  }
+
+  // API: Comentarios por ferramenta (banco vinicius-domingues.db)
+  if (pathname === "/api/comments") {
+    if (req.method === "GET") {
+      const toolId = String(urlObj.searchParams.get("tool") || "totvshub").trim().toLowerCase().slice(0, 60);
+      const items = stmtListCommentsByTool.all(toolId);
+      return sendJson(res, 200, { ok: true, tool: toolId, items });
+    }
+    if (req.method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        const toolId = String(body.tool_id || body.tool || "totvshub").trim().toLowerCase().slice(0, 60);
+        const authorName = String(body.author_name || body.nome || "").trim().slice(0, 80);
+        const commentText = String(body.comment_text || body.comentario || "").trim().slice(0, 1500);
+
+        if (!authorName || authorName.length < 2) {
+          return sendJson(res, 400, { ok: false, error: "Informe seu nome para comentar." });
+        }
+        if (!commentText || commentText.length < 2) {
+          return sendJson(res, 400, { ok: false, error: "Escreva um comentário antes de enviar." });
+        }
+
+        const nowIso = new Date().toISOString();
+        const info = stmtInsertComment.run(nowIso, toolId, authorName, commentText);
+        broadcastStats();
+        return sendJson(res, 201, {
+          ok: true,
+          item: {
+            id: Number(info.lastInsertRowid),
+            created_at: nowIso,
+            tool_id: toolId,
+            author_name: authorName,
+            comment_text: commentText
+          }
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "Erro ao publicar comentário." });
+      }
+    }
+  }
+
+  // SSE: Presenca em tempo real
   if (pathname === "/api/presence") {
     const toolId = (urlObj.searchParams.get("tool") || "hub").trim().toLowerCase().slice(0, 40) || "hub";
     res.writeHead(200, {
@@ -286,15 +484,13 @@ const server = http.createServer((req, res) => {
       const snap = buildStatsSnapshot();
       const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0 };
 
-      let html = fs.readFileSync(HUB_HTML_PATH, "utf8");
-      html = html
-        .replace(/\{\{VERSION\}\}/g, version)
-        .replace(/\{\{ONLINE_TOTAL\}\}/g, String(snap.onlineTotal))
-        .replace(/\{\{VIEWS_TOTAL\}\}/g, String(snap.totalViews))
-        .replace(/\{\{DOWNLOADS_TOTAL\}\}/g, String(snap.totalDownloads))
-        .replace(/\{\{TOTVSHUB_ONLINE\}\}/g, String(th.online))
-        .replace(/\{\{TOTVSHUB_VIEWS\}\}/g, String(th.views))
-        .replace(/\{\{TOTVSHUB_DOWNLOADS\}\}/g, String(th.downloads));
+      const html = renderHtml(HUB_HTML_PATH, {
+        VERSION: version,
+        ONLINE_TOTAL: snap.onlineTotal,
+        VIEWS_TOTAL: snap.totalViews,
+        DOWNLOADS_TOTAL: snap.totalDownloads,
+        TOTVSHUB_DOWNLOADS: th.downloads
+      });
 
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);
@@ -304,7 +500,7 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  // Pagina TOTVSHub: /viniciusdomingues/totvshub
+  // Pagina TOTVSHub: /viniciusdomingues/totvshub (versao unica sem citar Corp — serve binario asInvoker sem UAC)
   if (pathname === TOTVSHUB_PATH || pathname === TOTVSHUB_PATH + "/") {
     try {
       if (req.method === "GET") {
@@ -312,24 +508,18 @@ const server = http.createServer((req, res) => {
         broadcastStats();
       }
       const version = readAppVersion();
-      const stdMeta = getFileMeta(resolveBinary("TOTVSHub.exe"));
-      const corpMeta = getFileMeta(resolveBinary("TOTVSHub_Corp.exe"));
+      const appMeta = getFileMeta(resolveBinary("app"));
       const snap = buildStatsSnapshot();
       const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0 };
 
-      let html = fs.readFileSync(TOTVSHUB_HTML_PATH, "utf8");
-      html = html
-        .replace(/\{\{VERSION\}\}/g, version)
-        .replace(/\{\{STD_SIZE\}\}/g, stdMeta.size)
-        .replace(/\{\{CORP_SIZE\}\}/g, corpMeta.size)
-        .replace(/\{\{STD_SHA\}\}/g, stdMeta.sha256)
-        .replace(/\{\{CORP_SHA\}\}/g, corpMeta.sha256)
-        .replace(/\{\{STD_SHA_SHORT\}\}/g, stdMeta.sha256.slice(0, 16) + "...")
-        .replace(/\{\{TOTVSHUB_ONLINE\}\}/g, String(th.online))
-        .replace(/\{\{TOTVSHUB_VIEWS\}\}/g, String(th.views))
-        .replace(/\{\{TOTVSHUB_DOWNLOADS\}\}/g, String(th.downloads))
-        .replace(/\{\{STD_DOWNLOADS\}\}/g, String(snap.files["TOTVSHub.exe"] || 0))
-        .replace(/\{\{CORP_DOWNLOADS\}\}/g, String(snap.files["TOTVSHub_Corp.exe"] || 0));
+      const html = renderHtml(TOTVSHUB_HTML_PATH, {
+        VERSION: version,
+        ONLINE_TOTAL: snap.onlineTotal,
+        APP_SIZE: appMeta.size,
+        APP_SHA: appMeta.sha256,
+        APP_SHA_SHORT: appMeta.sha256.slice(0, 16) + "...",
+        TOTVSHUB_DOWNLOADS: th.downloads
+      });
 
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);
@@ -339,8 +529,51 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  // Assets (imagens)
-  if (pathname.startsWith(HUB_PATH + "/assets/") || pathname.startsWith(TOTVSHUB_PATH + "/assets/")) {
+  // Pagina ContentMaker: /viniciusdomingues/contentmaker
+  if (pathname === CONTENTMAKER_PATH || pathname === CONTENTMAKER_PATH + "/") {
+    try {
+      if (req.method === "GET") {
+        stmtIncView.run("contentmaker");
+        broadcastStats();
+      }
+      const snap = buildStatsSnapshot();
+      const html = renderHtml(CONTENTMAKER_HTML_PATH, {
+        ONLINE_TOTAL: snap.onlineTotal
+      });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      return res.end(html);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Erro ao carregar pagina ContentMaker: " + err.message);
+    }
+  }
+
+  // Pagina Scope: /viniciusdomingues/scope
+  if (pathname === SCOPE_PATH || pathname === SCOPE_PATH + "/") {
+    try {
+      if (req.method === "GET") {
+        stmtIncView.run("scope");
+        broadcastStats();
+      }
+      const snap = buildStatsSnapshot();
+      const html = renderHtml(SCOPE_HTML_PATH, {
+        ONLINE_TOTAL: snap.onlineTotal
+      });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      return res.end(html);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Erro ao carregar pagina Scope: " + err.message);
+    }
+  }
+
+  // Assets (CSS, JS, imagens)
+  if (
+    pathname.startsWith(HUB_PATH + "/assets/") ||
+    pathname.startsWith(TOTVSHUB_PATH + "/assets/") ||
+    pathname.startsWith(CONTENTMAKER_PATH + "/assets/") ||
+    pathname.startsWith(SCOPE_PATH + "/assets/")
+  ) {
     const fileName = path.basename(pathname);
     const fullPath = path.join(ASSETS_DIR, fileName);
     if (!fs.existsSync(fullPath)) {
@@ -350,31 +583,34 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(fileName).toLowerCase();
     res.writeHead(200, {
       "Content-Type": MIME[ext] || "application/octet-stream",
-      "Cache-Control": "public, max-age=300"
+      "Cache-Control": ext === ".css" || ext === ".js" ? "no-cache" : "public, max-age=300"
     });
     return fs.createReadStream(fullPath).pipe(res);
   }
 
-  // Download TOTVSHub (incrementa contador persistente em GET)
-  if (pathname.startsWith(TOTVSHUB_PATH + "/download/")) {
-    const fileName = path.basename(pathname);
-    const target = resolveBinary(fileName);
+  // Download TOTVSHub:
+  // - /download/app (botao unico da pagina: entrega binario sem UAC com nome limpo TOTVSHub.exe)
+  // - /download/TOTVSHub.exe e /download/TOTVSHub_Corp.exe (mantidos para auto-update)
+  if (pathname === TOTVSHUB_PATH + "/download" || pathname.startsWith(TOTVSHUB_PATH + "/download/")) {
+    const rawName = pathname === TOTVSHUB_PATH + "/download" ? "app" : path.basename(pathname);
+    const target = resolveBinary(rawName);
     if (!target || !fs.existsSync(target)) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("Arquivo nao encontrado");
     }
+    const downloadFileName = rawName === "app" ? "TOTVSHub.exe" : rawName;
     const stat = fs.statSync(target);
     if (req.method === "GET") {
       try {
         stmtIncToolDl.run("totvshub");
-        stmtIncFileDl.run(fileName, "totvshub");
-        stmtLogDl.run("totvshub", fileName, String(req.socket.remoteAddress || ""), new Date().toISOString());
+        stmtIncFileDl.run(downloadFileName, "totvshub");
+        stmtLogDl.run("totvshub", downloadFileName, String(req.socket.remoteAddress || ""), new Date().toISOString());
         broadcastStats();
       } catch {}
     }
     res.writeHead(200, {
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Disposition": `attachment; filename="${downloadFileName}"`,
       "Content-Length": stat.size
     });
     if (req.method === "HEAD") return res.end();
@@ -382,10 +618,10 @@ const server = http.createServer((req, res) => {
   }
 
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Pagina nao encontrada. Acesse " + HUB_PATH + " ou " + TOTVSHUB_PATH);
+  res.end("Pagina nao encontrada. Acesse " + HUB_PATH);
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`[TOTVSHub Portal] Ativo em http://10.171.83.139:${PORT}${HUB_PATH}`);
-  console.log(`[TOTVSHub Portal] TOTVSHub em http://10.171.83.139:${PORT}${TOTVSHUB_PATH}`);
+  console.log(`[VINICIUS DOMINGUES Portal] Ativo em http://10.171.83.139:${PORT}${HUB_PATH}`);
+  console.log(`[VINICIUS DOMINGUES Portal] Banco de dados: ${DB_PATH}`);
 });

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="scBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c0f06"/>
+      <stop offset="50%" stop-color="#14111d"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <linearGradient id="scOrg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff7a00"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#scBg)"/>
+  <circle cx="800" cy="110" r="230" fill="#ff7a00" opacity="0.14"/>
+  <circle cx="150" cy="450" r="190" fill="#ef4444" opacity="0.1"/>
+  <!-- Frame -->
+  <rect x="44" y="36" width="872" height="468" rx="18" fill="#111622" stroke="#33261c" stroke-width="2"/>
+  <rect x="44" y="36" width="872" height="44" rx="18" fill="#181d2b"/>
+  <circle cx="72" cy="58" r="6" fill="#ef4444" opacity="0.8"/>
+  <circle cx="92" cy="58" r="6" fill="#f59e0b" opacity="0.8"/>
+  <circle cx="112" cy="58" r="6" fill="#10b981" opacity="0.8"/>
+  <text x="140" y="63" fill="#fdba74" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">scope.totvs.io — Diagnóstico Inteligente de Logs Protheus</text>
+  <!-- Sidebar -->
+  <rect x="44" y="80" width="186" height="424" fill="#0d111a"/>
+  <rect x="62" y="102" width="150" height="34" rx="8" fill="#ff7a00" opacity="0.22"/>
+  <text x="78" y="124" fill="#fb923c" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">Error.log + IA</text>
+  <text x="78" y="162" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">MSRLOCK</text>
+  <text x="78" y="196" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">DBTracer SQL</text>
+  <text x="78" y="230" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Logprofiler</text>
+  <text x="78" y="264" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Console.log</text>
+  <text x="78" y="298" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Exporta-dados</text>
+  <text x="78" y="332" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Fontes ADVPL</text>
+  <!-- Main stack panel -->
+  <rect x="254" y="102" width="404" height="194" rx="12" fill="#171d2c" stroke="#ff7a00" stroke-opacity="0.35"/>
+  <text x="274" y="132" fill="#fb923c" font-family="Consolas, monospace" font-size="13" font-weight="700">THREAD ERROR — variable does not exist (SA1)</text>
+  <text x="274" y="164" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12">Called from MATA410 (MATA410.PRX) line 1482</text>
+  <text x="274" y="188" fill="#94a3b8" font-family="Consolas, monospace" font-size="12">Called from A410GRAVA (MATA410.PRX) line 3190</text>
+  <text x="274" y="212" fill="#94a3b8" font-family="Consolas, monospace" font-size="12">Called from U_PE_M410STTS (CUSTOM.PRW) line 84</text>
+  <rect x="274" y="236" width="364" height="40" rx="8" fill="#0d1320"/>
+  <text x="290" y="261" fill="#10b981" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">IA 3 Agentes: Ponto de entrada sem alias posicionado</text>
+  <!-- Metrics chart -->
+  <rect x="254" y="314" width="404" height="166" rx="12" fill="#171d2c" stroke="#283148"/>
+  <text x="274" y="344" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">LOGPROFILER &amp; DBTRACER — TEMPO POR ROTINA</text>
+  <rect x="274" y="366" width="320" height="16" rx="4" fill="url(#scOrg)" opacity="0.9"/>
+  <rect x="274" y="396" width="240" height="16" rx="4" fill="#38bdf8" opacity="0.8"/>
+  <rect x="274" y="426" width="165" height="16" rx="4" fill="#a855f7" opacity="0.8"/>
+  <rect x="274" y="454" width="110" height="12" rx="4" fill="#10b981" opacity="0.8"/>
+  <!-- Right Lock panel -->
+  <rect x="676" y="102" width="218" height="378" rx="12" fill="#171d2c" stroke="#283148"/>
+  <text x="694" y="132" fill="#f87171" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">MSRLOCK MONITOR</text>
+  <rect x="694" y="152" width="182" height="58" rx="8" fill="#2a1618" stroke="#ef4444" stroke-opacity="0.45"/>
+  <text x="708" y="176" fill="#fca5a5" font-family="Consolas, monospace" font-size="12" font-weight="700">RECNO 49102 • SC5010</text>
+  <text x="708" y="198" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="11">Bloqueado há 18.4s</text>
+  <rect x="694" y="226" width="182" height="58" rx="8" fill="#112233" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <text x="708" y="250" fill="#7dd3fc" font-family="Consolas, monospace" font-size="12" font-weight="700">SQL TOP 1 • 2.41s</text>
+  <text x="708" y="272" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="11">SELECT SD2010 FULL SCAN</text>
+  <rect x="694" y="300" width="182" height="156" rx="8" fill="#0d1320"/>
+  <text x="708" y="328" fill="#fb923c" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">RAG + FONTES</text>
+  <rect x="708" y="346" width="150" height="8" rx="4" fill="#64748b" opacity="0.5"/>
+  <rect x="708" y="366" width="128" height="8" rx="4" fill="#64748b" opacity="0.4"/>
+  <rect x="708" y="386" width="142" height="8" rx="4" fill="#64748b" opacity="0.35"/>
+  <rect x="708" y="414" width="120" height="24" rx="6" fill="#ff7a00" opacity="0.85"/>
+  <text x="724" y="430" fill="#1c0f06" font-family="Segoe UI, sans-serif" font-size="11" font-weight="800">Abrir diagnóstico</text>
+</svg>

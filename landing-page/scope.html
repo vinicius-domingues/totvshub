@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>TOTVS Scope - Vinicius Domingues</title>
+  <meta name="description" content="TOTVS Scope — Plataforma web para investigar logs, traces, MSRLOCK, Error.log com IA, DBTracer, Logprofiler, Exporta-dados e Fontes Protheus.">
+  <link rel="stylesheet" href="/viniciusdomingues/assets/portal.css">
+</head>
+<body data-tool-id="scope" data-tool-name="TOTVS Scope">
+  <!-- Item 15: Sem 'online' nem 'visualizações' nas plataformas -->
+  <header class="topbar">
+    <div class="container topbar-grid">
+      <div class="topbar-left">
+        <a class="back-arrow-btn" href="/viniciusdomingues" aria-label="Voltar ao início" title="Voltar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </a>
+        <a class="subpage-brand-title" href="/viniciusdomingues/scope">
+          <span>TOTVS Scope</span>
+          <span class="ver-text">v2.1</span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <span class="cat-text is-scope">Plataforma Web</span>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline btn-sm" data-open-suggest="TOTVS Scope">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
+          </svg>
+          <span>Sugerir melhoria</span>
+        </button>
+        <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-shell">
+      <div class="hero-ambient" aria-hidden="true"></div>
+      <div class="container">
+        <div class="split-hero">
+          <div class="reveal">
+            <h1 class="tool-hero-title">Investigue logs, travas e gargalos do Protheus em segundos</h1>
+            <p class="tool-hero-sub">
+              Plataforma web analítica que transforma Error.log, MSRLOCK, DBTracer, Console, Logprofiler, exportações e fontes ADVPL/TLPP em diagnósticos claros e acionáveis com apoio de inteligência artificial.
+            </p>
+
+            <div class="tool-hero-actions">
+              <a class="btn btn-primary" href="https://scope.totvs.io/" target="_blank" rel="noopener noreferrer" style="background:#ea580c;box-shadow:0 8px 24px -8px rgba(234,88,12,0.55);">
+                <span>Acessar Scope</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </a>
+              <button type="button" class="btn btn-outline" data-open-suggest="TOTVS Scope">Sugerir melhoria</button>
+            </div>
+
+            <div class="tool-hero-meta">
+              <span>Plataforma Web • Diagnóstico com IA</span>
+              <span>Endereço: <code>scope.totvs.io</code></span>
+              <span>Lançamento: Set 2026</span>
+            </div>
+          </div>
+
+          <aside class="hero-summary-box reveal" style="border-left-color:rgba(255,122,0,0.55);" aria-label="Resumo de funcionalidades do Scope">
+            <div class="hero-summary-item">
+              <svg style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <div>
+                <strong>Error.log com Diagnóstico de IA</strong>
+                <span>Pilha de chamadas, variáveis, tabelas abertas e causas prováveis analisadas por agentes especialistas.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <div>
+                <strong>MSRLOCK e DBTracer</strong>
+                <span>Rastreamento de travas de registro, integridade referencial e consultas SQL que impactam a performance.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <div>
+                <strong>Logprofiler e Console</strong>
+                <span>Localize rapidamente rotinas lentas, chamadas repetidas e eventos críticos do AppServer com filtros visuais.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg style="color:#fb923c;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <div>
+                <strong>Exporta-dados e Explorador de Fontes</strong>
+                <span>Compare arquivos CSV/XLSX do Protheus e navegue por códigos ADVPL/TLPP com destaque de sintaxe.</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUIA RAPIDO ACIMA -->
+    <section class="page-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Pronto para usar em 3 passos</h2>
+        <div class="steps-row reveal">
+          <div class="step-card">
+            <div class="step-index" style="color:#fb923c;">01</div>
+            <h3>Escolha o módulo analítico</h3>
+            <p>Abra <code>scope.totvs.io</code> e selecione entre <strong>Error.log</strong>, <strong>MSRLOCK</strong>, <strong>DBTracer</strong>, <strong>Logprofiler</strong>, <strong>Console</strong> ou <strong>Exporta-dados</strong>.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-index" style="color:#fb923c;">02</div>
+            <h3>Anexe o log ou aponte os fontes</h3>
+            <p>Arraste o arquivo do ambiente Protheus e use os filtros rápidos para isolar exatamente o trecho problemático.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-index" style="color:#fb923c;">03</div>
+            <h3>Aja com base no diagnóstico</h3>
+            <p>Acione o diagnóstico assistido por IA para identificar a causa provável e a rotina responsável em instantes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIMULADOR INTERATIVO SCOPE -->
+    <section class="page-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Experimente a interface interativa</h2>
+
+        <div id="scope-sim" class="sim-window reveal">
+          <div class="sim-titlebar">
+            <div class="sim-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>scope.totvs.io — Simulador interativo</span>
+            <span class="ver-text">v2.1</span>
+          </div>
+
+          <div class="sim-shell">
+            <div class="sim-nav" role="tablist" aria-label="Abas do simulador Scope">
+              <button type="button" class="sim-tab active scope-accent" data-sim-tab="err">Error.log + IA</button>
+              <button type="button" class="sim-tab scope-accent" data-sim-tab="lock">MSRLOCK</button>
+              <button type="button" class="sim-tab scope-accent" data-sim-tab="dbt">DBTracer</button>
+              <button type="button" class="sim-tab scope-accent" data-sim-tab="prof">Logprofiler</button>
+              <button type="button" class="sim-tab scope-accent" data-sim-tab="src">Fontes ADVPL</button>
+            </div>
+
+            <div class="sim-body">
+              <div class="sim-panel active" data-sim-panel="err">
+                <div class="sim-panel-head">
+                  <h4>Análise de Error.log com IA Especialista</h4>
+                  <button type="button" id="scope-run-ai" class="sim-action-btn active">Diagnosticar com IA</button>
+                </div>
+                <pre class="sim-code" style="color:#fdba74;">THREAD ERROR — variable does not exist A1_CGC
+  → Called from U_PE_M410STTS (CUSTOM.PRW) line 84
+  → Called from A410GRAVA (MATA410.PRX) line 3190</pre>
+                <pre id="scope-ai-out" class="sim-code">Clique em "Diagnosticar com IA" para ver a análise automática dos 3 agentes especialistas.</pre>
+              </div>
+
+              <div class="sim-panel" data-sim-panel="lock">
+                <div class="sim-panel-head"><h4>Monitoramento de MSRLOCK</h4></div>
+                <table class="sim-table">
+                  <thead><tr><th>Tabela</th><th>RECNO</th><th>Rotina Bloqueadora</th><th>Espera</th></tr></thead>
+                  <tbody>
+                    <tr><td>SC5010</td><td>49102</td><td>MATA410</td><td style="color:#f87171;">18.4 s</td></tr>
+                    <tr><td>SE1010</td><td>11284</td><td>FINA040</td><td style="color:#f59e0b;">4.2 s</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="sim-panel" data-sim-panel="dbt">
+                <div class="sim-panel-head"><h4>DBTracer — Consultas SQL mais lentas</h4></div>
+                <pre class="sim-code">[2.41s] SELECT D2_DOC, D2_SERIE, D2_TOTAL FROM SD2010 WHERE D2_EMISSAO >= '20260101'
+  ↳ Sugestão: criar/utilizar índice composto por filial + data de emissão</pre>
+              </div>
+
+              <div class="sim-panel" data-sim-panel="prof">
+                <div class="sim-panel-head"><h4>Logprofiler — Tempo por Rotina</h4></div>
+                <div class="sim-card">
+                  <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>U_CALCIMP (312 chamadas)</span><strong style="color:#fb923c;">6.8 s</strong></div>
+                  <div class="sim-bar-track"><div class="sim-bar-fill" style="width:82%;background:linear-gradient(90deg,#ea580c,#fb923c);"></div></div>
+                </div>
+                <div class="sim-card">
+                  <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>MATA410 (14 chamadas)</span><strong style="color:#38bdf8;">2.1 s</strong></div>
+                  <div class="sim-bar-track"><div class="sim-bar-fill" style="width:32%;"></div></div>
+                </div>
+              </div>
+
+              <div class="sim-panel" data-sim-panel="src">
+                <div class="sim-panel-head"><h4>Explorador de Fontes ADVPL / TLPP</h4></div>
+                <pre class="sim-code">User Function PE_M410STTS()
+  Local aArea := GetArea()
+  If SA1->(DbSeek(xFilial("SA1") + SC5->C5_CLIENTE + SC5->C5_LOJACLI))
+    ConOut("Cliente validado: " + SA1->A1_CGC)
+  EndIf
+  RestArea(aArea)
+Return Nil</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORICO RETRAIDO -->
+    <section class="page-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Histórico de Versões — O que teve de bom em cada release</h2>
+
+        <div class="changelog-accordion reveal">
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v2.1</span>
+              <span class="release-summary-title">Diagnóstico inteligente com múltiplos agentes e visual refinado</span>
+              <span class="release-summary-date">Novembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>IA especialista em Error.log:</strong> análise guiada separando pilha de chamadas, contexto do ambiente e recomendações práticas.</li>
+                <li><strong>Experiência mais ágil:</strong> navegação direta em registros de travas e visual aprimorado nas telas analíticas.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v1.5</span>
+              <span class="release-summary-title">Módulos MSRLOCK, DBTracer, Logprofiler e Comparador de Exportações</span>
+              <span class="release-summary-date">Outubro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Cobertura completa de investigação:</strong> análise visual de locks, gargalos SQL, tempos por rotina e diferenças entre arquivos exportados.</li>
+                <li><strong>Filtros persistentes:</strong> preferências salvas por módulo para agilizar análises recorrentes.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v1.0</span>
+              <span class="release-summary-title">Lançamento da plataforma web com destaque de sintaxe ADVPL/TLPP</span>
+              <span class="release-summary-date">Setembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Primeira versão pública:</strong> interface web moderna para leitura de Error.log, Console e consulta de fontes Protheus com realce de sintaxe.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMENTARIOS -->
+    <section id="comentarios" class="page-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
+
+        <div class="comments-layout reveal">
+          <div class="comment-form-box">
+            <form id="comment-form">
+              <div class="field-group">
+                <label for="c-name">Seu nome *</label>
+                <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome">
+              </div>
+              <div class="field-group">
+                <label for="c-text">Seu comentário *</label>
+                <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Compartilhe como o Scope acelerou suas análises de log..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Publicar comentário</button>
+              <div class="form-feedback"></div>
+            </form>
+          </div>
+          <div class="comments-list-box">
+            <div id="comments-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
+      <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
+        <span>vinicius.domingues@totvs.com.br</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-open-suggest="TOTVS Scope">Sugerir melhoria</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DRAWER, SOBRE & SUGERIR MELHORIA -->
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
+    <div class="nav-drawer-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="brand-shimmer" style="font-size:0.98rem;">VINICIUS DOMINGUES</span>
+        <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <nav class="drawer-nav-list" aria-label="Links principais">
+        <button type="button" class="drawer-link" data-open-about><span>Sobre</span><span style="color:var(--muted);">→</span></button>
+        <a class="drawer-link" href="/viniciusdomingues#ferramentas" data-close-drawer><span>Ferramentas</span><span style="color:var(--muted);">→</span></a>
+        <div style="height:1px;background:var(--border);margin:0.5rem 0;"></div>
+        <a class="drawer-link" href="/viniciusdomingues/totvshub" data-close-drawer><span>TOTVSHub</span><span class="cat-text">App</span></a>
+        <a class="drawer-link" href="/viniciusdomingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
+        <a class="drawer-link" href="/viniciusdomingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
+      </nav>
+      <div style="margin-top:auto;">
+        <button type="button" class="btn btn-primary" style="width:100%;" data-open-suggest="TOTVS Scope">Sugerir melhoria</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="about-modal" class="portal-modal" aria-labelledby="about-modal-title">
+    <div class="portal-modal-head">
+      <h2 id="about-modal-title">Sobre o Criador</h2>
+      <button type="button" id="close-about-btn" class="modal-close-btn" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="portal-modal-body">
+      <div class="about-profile">
+        <img src="/viniciusdomingues/assets/vinicius-avatar.jpg" alt="Vinicius Domingues" width="68" height="68">
+        <div>
+          <strong style="font-size:1.05rem;display:block;">Vinicius Domingues</strong>
+          <span style="font-size:0.86rem;color:var(--muted);">Engenharia de Computação (FIAP) • Analista de Sistemas II — TOTVS</span>
+        </div>
+      </div>
+      <p style="margin:0 0 0.8rem;font-size:0.92rem;color:var(--muted);">Criador de aplicativos, plataformas web e assistentes de IA voltados à produtividade técnica no ecossistema TOTVS.</p>
+      <p style="margin:0;font-size:0.86rem;color:var(--muted);">Contato: <strong style="color:var(--text);">vinicius.domingues@totvs.com.br</strong></p>
+    </div>
+  </dialog>
+
+  <dialog id="suggest-modal" class="portal-modal" aria-labelledby="suggest-modal-title">
+    <div class="portal-modal-head">
+      <h2 id="suggest-modal-title">Sugerir melhoria</h2>
+      <button type="button" id="close-suggest-btn" class="modal-close-btn" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="portal-modal-body">
+      <form id="suggest-form">
+        <div class="field-group">
+          <label for="suggest-name">Seu nome *</label>
+          <input id="suggest-name" class="field-input" type="text" required placeholder="Como podemos te chamar?" autofocus>
+        </div>
+        <div class="field-group">
+          <label for="suggest-tool">Ferramenta</label>
+          <select id="suggest-tool" class="field-select">
+            <option value="TOTVS Scope" selected>TOTVS Scope</option>
+            <option value="TOTVSHub">TOTVSHub</option>
+            <option value="TOTVS ContentMaker">TOTVS ContentMaker</option>
+            <option value="Geral">Geral</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Nota</label>
+          <input type="hidden" id="suggest-rating" value="5">
+          <div class="star-picker" role="radiogroup" aria-label="Nota de 1 a 5">
+            <button type="button" class="star-btn active" data-star="1" aria-label="1 estrela"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="2" aria-label="2 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="3" aria-label="3 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="4" aria-label="4 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="5" aria-label="5 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="suggest-text">Sua sugestão *</label>
+          <textarea id="suggest-text" class="field-textarea" required placeholder="O que podemos melhorar no TOTVS Scope?"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enviar sugestão</button>
+        <div id="suggest-feedback" class="form-feedback"></div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="/viniciusdomingues/assets/portal.js"></script>
+</body>
+</html>

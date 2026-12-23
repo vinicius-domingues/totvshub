@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="cmBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#041926"/>
+      <stop offset="55%" stop-color="#082f49"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </linearGradient>
+    <linearGradient id="cmCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00c8ee"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#cmBg)"/>
+  <circle cx="820" cy="90" r="220" fill="#00c8ee" opacity="0.14"/>
+  <circle cx="140" cy="460" r="180" fill="#0284c7" opacity="0.12"/>
+  <!-- Window frame -->
+  <rect x="44" y="36" width="872" height="468" rx="18" fill="#0b1526" stroke="#1e3a5f" stroke-width="2"/>
+  <rect x="44" y="36" width="872" height="44" rx="18" fill="#0f2036"/>
+  <circle cx="72" cy="58" r="6" fill="#ef4444" opacity="0.8"/>
+  <circle cx="92" cy="58" r="6" fill="#f59e0b" opacity="0.8"/>
+  <circle cx="112" cy="58" r="6" fill="#10b981" opacity="0.8"/>
+  <text x="140" y="63" fill="#7dd3fc" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">contentmaker.totvs.io — Editor How To &amp; Webinar</text>
+  <!-- Sidebar -->
+  <rect x="44" y="80" width="186" height="424" fill="#091322"/>
+  <rect x="62" y="102" width="150" height="34" rx="8" fill="#00c8ee" opacity="0.22"/>
+  <text x="78" y="124" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">How To / Processos</text>
+  <text x="78" y="164" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Webinar &amp; Roteiro</text>
+  <text x="78" y="198" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Gerador Thumbnail</text>
+  <text x="78" y="232" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Checklist Qualidade</text>
+  <text x="78" y="266" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="13">Publicações</text>
+  <!-- Document canvas -->
+  <rect x="256" y="102" width="380" height="378" rx="12" fill="#11223b" stroke="#1e3a5f"/>
+  <rect x="280" y="126" width="140" height="10" rx="5" fill="url(#cmCyan)"/>
+  <rect x="280" y="150" width="320" height="16" rx="6" fill="#e2e8f0" opacity="0.85"/>
+  <rect x="280" y="178" width="260" height="10" rx="5" fill="#64748b" opacity="0.65"/>
+  <rect x="280" y="206" width="330" height="96" rx="10" fill="#0b172a" stroke="#00c8ee" stroke-opacity="0.35"/>
+  <text x="298" y="238" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">Passo 01 — Estruturação automática DOCX</text>
+  <rect x="298" y="254" width="270" height="8" rx="4" fill="#94a3b8" opacity="0.45"/>
+  <rect x="298" y="272" width="215" height="8" rx="4" fill="#94a3b8" opacity="0.35"/>
+  <rect x="280" y="320" width="150" height="36" rx="8" fill="#00c8ee"/>
+  <text x="304" y="343" fill="#041926" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800">Exportar Word</text>
+  <rect x="444" y="320" width="166" height="36" rx="8" fill="#10b981" opacity="0.9"/>
+  <text x="462" y="343" fill="#041926" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800">Enviar Governança</text>
+  <!-- Thumbnail preview card -->
+  <rect x="656" y="102" width="236" height="184" rx="12" fill="#0e2a47" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="676" y="134" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">WEBINAR THUMBNAIL</text>
+  <rect x="676" y="150" width="196" height="82" rx="8" fill="url(#cmCyan)" opacity="0.22"/>
+  <text x="692" y="196" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="16" font-weight="800">TOTVS Protheus</text>
+  <text x="692" y="216" fill="#7dd3fc" font-family="Segoe UI, sans-serif" font-size="11">Capa automática HD</text>
+  <!-- Checklist card -->
+  <rect x="656" y="304" width="236" height="176" rx="12" fill="#11223b" stroke="#1e3a5f"/>
+  <text x="676" y="334" fill="#10b981" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">CHECKLIST GOVERNANÇA</text>
+  <text x="676" y="366" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="12">✓ Padrão visual TOTVS</text>
+  <text x="676" y="394" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="12">✓ Sumário e links válidos</text>
+  <text x="676" y="422" fill="#e2e8f0" font-family="Segoe UI, sans-serif" font-size="12">✓ Thumbnail anexada</text>
+  <text x="676" y="450" fill="#10b981" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">✓ Pronto para publicação</text>
+</svg>
