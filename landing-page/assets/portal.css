@@ -746,6 +746,72 @@ main { flex: 1; position: relative; }
   letter-spacing: 0.06em;
 }
 
+/* Contribuintes no topo (flexbox com foto + nome ao lado e e-mail abaixo) */
+.contributors-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.contributors-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.contributors-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.35rem;
+}
+
+.contributor-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.18s ease;
+}
+
+.contributor-item:hover {
+  transform: translateY(-2px);
+}
+
+.contributor-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  flex-shrink: 0;
+}
+
+.contributor-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.contributor-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.contributor-email {
+  font-size: 0.78rem;
+  color: var(--muted);
+  transition: color 0.16s ease;
+}
+
+.contributor-item:hover .contributor-email {
+  color: var(--accent);
+}
+
 /* Filter bar: Todos / Apps / Plataformas / Gems */
 .filter-bar {
   display: flex;
