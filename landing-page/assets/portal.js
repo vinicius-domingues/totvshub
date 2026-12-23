@@ -4,15 +4,89 @@
   document.documentElement.classList.add("js-ready");
 
   // =========================================================================
-  // 0. THEME SWITCHER: Escuro, Claro Clássico, Star Wars, Vice City, Mario
+  // 0. THEME SWITCHER: Escuro, Claro Clássico, Star Wars, Vice City, Mario, Akatsuki
   // =========================================================================
   const THEMES = [
-    { id: "dark", label: "Escuro", colors: ["#070b14", "#38bdf8"] },
-    { id: "light", label: "Claro Clássico", colors: ["#f4f7fb", "#0284c7"] },
-    { id: "starwars", label: "Star Wars", colors: ["#020308", "#ffe81f"] },
-    { id: "vicecity", label: "Vice City", colors: ["#ff2a85", "#00f5d4"] },
-    { id: "mario", label: "Mario", colors: ["#e52521", "#facc15"] }
+    { id: "dark", label: "Escuro", colors: ["#070b14", "#38bdf8"], badge: "" },
+    { id: "light", label: "Claro Clássico", colors: ["#f4f7fb", "#0284c7"], badge: "" },
+    { id: "starwars", label: "Star Wars", colors: ["#020308", "#ffe81f"], badge: "★" },
+    { id: "vicecity", label: "Vice City", colors: ["#ff2a85", "#00f5d4"], badge: "◆" },
+    { id: "mario", label: "Mario", colors: ["#e52521", "#facc15"], badge: "●" },
+    { id: "akatsuki", label: "Akatsuki", colors: ["#080507", "#dc2626"], badge: "☁" }
   ];
+
+  const SPECIAL_THEME_FX = {
+    starwars: () =>
+      '<div class="fx-stars" aria-hidden="true"></div>' +
+      '<div class="fx-saber" aria-hidden="true"></div>' +
+      '<span class="theme-fx-label">STAR WARS</span>',
+    vicecity: () =>
+      '<div class="fx-sun" aria-hidden="true"></div>' +
+      '<div class="fx-grid-floor" aria-hidden="true"></div>' +
+      '<span class="theme-fx-label">VICE CITY</span>',
+    mario: () =>
+      '<svg class="fx-star-icon" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">' +
+      '<path d="M32 4l8.4 17 18.8 2.7-13.6 13.3 3.2 18.7L32 46.8 15.2 55.7l3.2-18.7L4.8 23.7 23.6 21 32 4z" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<ellipse cx="26" cy="30" rx="2.3" ry="5" fill="#1e293b"/>' +
+      '<ellipse cx="38" cy="30" rx="2.3" ry="5" fill="#1e293b"/>' +
+      '</svg>' +
+      '<span class="theme-fx-label">SUPER MARIO</span>',
+    akatsuki: () => {
+      const cloudSvg =
+        '<svg viewBox="0 0 140 80" fill="none" aria-hidden="true">' +
+        '<path d="M34 62h74c14 0 24-9 24-21 0-11-8-20-19-21-4-11-15-18-28-18-11 0-21 6-26 15-4-2-9-3-14-3-14 0-25 10-26 23-7 2-12 8-12 15 0 6 5 10 12 10h15z" fill="#dc2626" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>' +
+        '</svg>';
+      const sharinganSvg =
+        '<svg class="fx-sharingan" viewBox="0 0 120 120" aria-hidden="true">' +
+        '<circle cx="60" cy="60" r="54" fill="#dc2626" stroke="#090406" stroke-width="5"/>' +
+        '<circle cx="60" cy="60" r="34" fill="none" stroke="#090406" stroke-width="3"/>' +
+        '<circle cx="60" cy="60" r="11" fill="#090406"/>' +
+        '<circle cx="60" cy="26" r="7" fill="#090406"/>' +
+        '<circle cx="90" cy="77" r="7" fill="#090406"/>' +
+        '<circle cx="30" cy="77" r="7" fill="#090406"/>' +
+        '</svg>';
+      return (
+        '<div class="fx-cloud c1">' + cloudSvg + '</div>' +
+        '<div class="fx-cloud c2">' + cloudSvg + '</div>' +
+        sharinganSvg +
+        '<span class="theme-fx-label">AKATSUKI</span>'
+      );
+    }
+  };
+
+  let activeThemeFxTimer = null;
+
+  function playThemeTransition(themeId, onMidpoint) {
+    const builder = SPECIAL_THEME_FX[themeId];
+    if (!builder || reducedMotion) {
+      onMidpoint();
+      return;
+    }
+
+    document.querySelectorAll(".theme-fx-overlay").forEach((el) => el.remove());
+    if (activeThemeFxTimer) {
+      clearTimeout(activeThemeFxTimer);
+      activeThemeFxTimer = null;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "theme-fx-overlay fx-" + themeId;
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.innerHTML = builder();
+    document.body.appendChild(overlay);
+
+    // Troca o tema no auge visual da transicao
+    activeThemeFxTimer = setTimeout(() => {
+      onMidpoint();
+    }, 340);
+
+    overlay.addEventListener("animationend", (e) => {
+      if (e.target === overlay) overlay.remove();
+    });
+    setTimeout(() => {
+      if (overlay.parentNode) overlay.remove();
+    }, 1350);
+  }
 
   function getSavedTheme() {
     try {
@@ -83,12 +157,14 @@
         '<span class="theme-opt-swatches"><i style="background:' + t.colors[0] + ';border:1px solid rgba(148,163,184,0.45);"></i><i style="background:' + t.colors[1] + ';"></i></span>' +
         "<span>" + t.label + "</span>" +
         "</span>" +
-        '<span style="font-size:0.75rem;opacity:0.75;">' + (t.id === "starwars" ? "★" : t.id === "vicecity" ? "◆" : t.id === "mario" ? "●" : "") + "</span>";
+        '<span style="font-size:0.78rem;opacity:0.8;">' + (t.badge || "") + "</span>";
 
       opt.addEventListener("click", () => {
-        applyTheme(t.id);
         menu.hidden = true;
         btn.setAttribute("aria-expanded", "false");
+        const currentTheme = document.documentElement.dataset.theme;
+        if (currentTheme === t.id) return;
+        playThemeTransition(t.id, () => applyTheme(t.id));
       });
       menu.appendChild(opt);
     }
