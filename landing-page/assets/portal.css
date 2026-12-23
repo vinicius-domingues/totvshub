@@ -1789,8 +1789,20 @@ main { flex: 1; position: relative; }
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem 1.25rem;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--muted);
+}
+
+.tool-hero-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.tool-hero-meta svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .tool-hero-meta code {
@@ -1822,7 +1834,25 @@ main { flex: 1; position: relative; }
   );
   box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.5);
   overflow: hidden;
+  animation: featureStairIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hero-summary-item:nth-child(1) { animation-delay: 60ms; }
+.hero-summary-item:nth-child(2) { animation-delay: 160ms; }
+.hero-summary-item:nth-child(3) { animation-delay: 260ms; }
+.hero-summary-item:nth-child(4) { animation-delay: 360ms; }
+.hero-summary-item:nth-child(5) { animation-delay: 460ms; }
+
+@keyframes featureStairIn {
+  0% {
+    opacity: 0;
+    transform: translateX(46px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .hero-summary-item::before {
@@ -1913,12 +1943,34 @@ main { flex: 1; position: relative; }
   border-radius: 14px;
   padding: 1.15rem 1.25rem;
   background: var(--surface);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.step-card.step-rise-pending {
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.step-card.step-rise-in {
+  animation: stepRiseUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--step-i, 0) * 130ms);
+}
+
+@keyframes stepRiseUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .step-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .step-index {
@@ -2175,11 +2227,27 @@ main { flex: 1; position: relative; }
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  transition: border-color 0.18s ease;
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.changelog-accordion details:hover {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: color-mix(in srgb, var(--surface-alt) 72%, var(--surface));
+  transform: translateX(4px);
+  box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.changelog-accordion details:hover .changelog-chevron {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+.changelog-accordion details[open]:hover .changelog-chevron {
+  transform: rotate(90deg);
 }
 
 .changelog-accordion details[open] {
-  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .changelog-accordion summary {
@@ -3251,4 +3319,10 @@ footer {
 .footer-email {
   font-size: 0.84rem;
   color: var(--muted);
+}
+
+.footer-since {
+  font-size: 0.78rem;
+  color: var(--muted);
+  opacity: 0.78;
 }

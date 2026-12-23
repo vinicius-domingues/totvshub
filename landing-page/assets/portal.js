@@ -291,21 +291,47 @@
       }
     });
 
-    if (!belowFold.length) return;
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.remove("reveal-pending");
-            entry.target.classList.add("reveal-animate");
-            obs.unobserve(entry.target);
+    if (belowFold.length) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.remove("reveal-pending");
+              entry.target.classList.add("reveal-animate");
+              obs.unobserve(entry.target);
+            }
           }
-        }
-      },
-      { threshold: 0.06 }
-    );
-    belowFold.forEach((el) => obs.observe(el));
+        },
+        { threshold: 0.06 }
+      );
+      belowFold.forEach((el) => obs.observe(el));
+    }
+
+    // Animacao dos 3 passos surgindo de baixo na 1a vez que entram na tela
+    const stepsRows = document.querySelectorAll(".steps-row");
+    stepsRows.forEach((row) => {
+      const cards = Array.from(row.querySelectorAll(".step-card"));
+      if (!cards.length) return;
+      cards.forEach((c, idx) => {
+        c.style.setProperty("--step-i", String(idx));
+        c.classList.add("step-rise-pending");
+      });
+      const stepObs = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              cards.forEach((c) => {
+                c.classList.remove("step-rise-pending");
+                c.classList.add("step-rise-in");
+              });
+              stepObs.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 }
+      );
+      stepObs.observe(row);
+    });
   }
 
   // =========================================================================
