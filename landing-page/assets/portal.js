@@ -69,23 +69,24 @@
       activeThemeFxTimer = null;
     }
 
+    const host = document.querySelector(".hero-shell") || document.querySelector("main") || document.body;
     const overlay = document.createElement("div");
     overlay.className = "theme-fx-overlay fx-" + themeId;
     overlay.setAttribute("aria-hidden", "true");
     overlay.innerHTML = builder();
-    document.body.appendChild(overlay);
+    host.insertBefore(overlay, host.firstChild);
 
-    // Troca o tema no auge visual da transicao
+    // Troca o tema suavemente enquanto a animacao acontece atras do hero
     activeThemeFxTimer = setTimeout(() => {
       onMidpoint();
-    }, 340);
+    }, 260);
 
     overlay.addEventListener("animationend", (e) => {
       if (e.target === overlay) overlay.remove();
     });
     setTimeout(() => {
       if (overlay.parentNode) overlay.remove();
-    }, 1350);
+    }, 1500);
   }
 
   function getSavedTheme() {

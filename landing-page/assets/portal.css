@@ -293,51 +293,51 @@
 }
 
 /* =========================================================================
-   THEMED TRANSITION OVERLAY (Star Wars, Vice City, Mario, Akatsuki)
+   THEMED TRANSITION BACKDROP (Atras do Hero principal, sem tomar a tela toda)
    ========================================================================= */
 .theme-fx-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 9999;
+  z-index: 0;
   pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   opacity: 0;
-  animation: fxOverlayLife 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fxOverlayLife 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes fxOverlayLife {
   0% { opacity: 0; }
-  14% { opacity: 1; }
-  74% { opacity: 1; }
+  16% { opacity: 0.92; }
+  72% { opacity: 0.88; }
   100% { opacity: 0; }
 }
 
 .theme-fx-label {
   position: relative;
-  z-index: 4;
+  z-index: 2;
   font-family: "Outfit", "Space Grotesk", sans-serif;
-  font-size: clamp(1.3rem, 3vw, 2.3rem);
+  font-size: clamp(2rem, 6vw, 4.4rem);
   font-weight: 900;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   text-align: center;
   opacity: 0;
-  animation: fxLabelPop 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fxLabelPop 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes fxLabelPop {
-  0% { opacity: 0; transform: scale(0.84); }
-  22% { opacity: 1; transform: scale(1.03); }
-  72% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.08); }
+  0% { opacity: 0; transform: scale(0.88); }
+  24% { opacity: 0.28; transform: scale(1.02); }
+  74% { opacity: 0.24; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.06); }
 }
 
 /* 1. STAR WARS: Lightsaber diagonal slash + starfield hyperspace */
 .theme-fx-overlay.fx-starwars {
-  background: radial-gradient(circle at center, rgba(12, 18, 36, 0.94) 0%, rgba(2, 3, 8, 0.98) 100%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(12, 18, 36, 0.82) 0%, rgba(2, 3, 8, 0.45) 75%, transparent 100%);
 }
 
 .fx-starwars .fx-stars {
@@ -385,7 +385,7 @@
 
 /* 2. VICE CITY: Synthwave neon horizon sunset + perspective grid sweep */
 .theme-fx-overlay.fx-vicecity {
-  background: linear-gradient(180deg, #120624 0%, #3b0764 46%, #ff2a85 88%, #ff9e00 100%);
+  background: linear-gradient(180deg, rgba(18, 6, 36, 0.55) 0%, rgba(59, 7, 100, 0.65) 45%, rgba(255, 42, 133, 0.55) 85%, transparent 100%);
 }
 
 .fx-vicecity .fx-sun {
@@ -430,7 +430,7 @@
 
 /* 3. MARIO: Super Star burst + Mushroom Kingdom sky iris wipe */
 .theme-fx-overlay.fx-mario {
-  background: radial-gradient(circle at center, #fef08a 0%, #38bdf8 48%, #2563eb 100%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(254, 240, 138, 0.72) 0%, rgba(56, 189, 248, 0.58) 52%, transparent 100%);
 }
 
 .fx-mario .fx-star-icon {
@@ -457,7 +457,7 @@
 
 /* 4. AKATSUKI: Crimson cloak veil + Sharingan rotation + Akatsuki clouds */
 .theme-fx-overlay.fx-akatsuki {
-  background: radial-gradient(circle at center, #2a060b 0%, #090406 68%, #040203 100%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(69, 10, 16, 0.84) 0%, rgba(12, 5, 8, 0.55) 68%, transparent 100%);
 }
 
 .fx-akatsuki .fx-sharingan {
@@ -705,6 +705,27 @@ body {
   align-items: center;
   gap: 0.55rem;
   text-decoration: none;
+}
+
+.brand-static {
+  font-family: "Outfit", "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: clamp(1.06rem, 1.6vw, 1.38rem);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  line-height: 1.1;
+  color: var(--text);
+  display: inline-block;
+  animation: none !important;
+}
+
+footer .brand-shimmer,
+footer .brand-static {
+  animation: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: var(--text) !important;
 }
 
 .brand-wordmark {
