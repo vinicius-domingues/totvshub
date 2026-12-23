@@ -56,6 +56,6 @@ sc query "%SVC_NAME%"
 
 echo.
 echo [OK] Servico NSSM '%SVC_NAME%' instalado e ativo!
-echo   Portal:   http://10.171.83.139:7777/viniciusdomingues
-echo   TOTVSHub: http://10.171.83.139:7777/viniciusdomingues/totvshub
+echo   Portal:   http://10.171.83.139:7777/vinicius.domingues
+echo   TOTVSHub: http://10.171.83.139:7777/vinicius.domingues/totvshub
 pause

@@ -5,10 +5,10 @@ const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const PORT = parseInt(process.env.PORT || "7777", 10);
-const HUB_PATH = "/viniciusdomingues";
-const TOTVSHUB_PATH = "/viniciusdomingues/totvshub";
-const CONTENTMAKER_PATH = "/viniciusdomingues/contentmaker";
-const SCOPE_PATH = "/viniciusdomingues/scope";
+const HUB_PATH = "/vinicius.domingues";
+const TOTVSHUB_PATH = "/vinicius.domingues/totvshub";
+const CONTENTMAKER_PATH = "/vinicius.domingues/contentmaker";
+const SCOPE_PATH = "/vinicius.domingues/scope";
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 const HUB_HTML_PATH = path.join(__dirname, "hub.html");
@@ -331,6 +331,11 @@ const server = http.createServer(async (req, res) => {
   // Redirecionamentos amigaveis
   if (pathname === "/" || pathname === "") {
     res.writeHead(302, { Location: HUB_PATH });
+    return res.end();
+  }
+  if (pathname === "/viniciusdomingues" || pathname.startsWith("/viniciusdomingues/")) {
+    const rest = pathname.slice("/viniciusdomingues".length);
+    res.writeHead(302, { Location: HUB_PATH + rest + urlObj.search });
     return res.end();
   }
   if (pathname === "/totvshub-vinicius-domingues" || pathname === "/totvshub-vinicius-domingues/") {
