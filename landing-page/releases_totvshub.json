@@ -1,0 +1,115 @@
+[
+  {
+    "version": "v3.19.2",
+    "title": "Executável versionado, download limpo e atualização inteligente",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Identificação clara da versão",
+        "text": "o executável já é gerado e baixado do portal com a versão no nome e nos detalhes do Windows, sem sufixos técnicos."
+      },
+      {
+        "label": "Auto-update organizado",
+        "text": "ao atualizar automaticamente, o arquivo acompanha o nome da nova versão e limpa o executável anterior."
+      }
+    ]
+  },
+  {
+    "version": "v3.19.1",
+    "title": "Horário exato das ocorrências em Erros e Avisos",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Leitura mais rápida de alertas",
+        "text": "o painel Erros e Avisos no Monitoramento agora exibe o horário em que cada ocorrência aconteceu logo após a tag ERROR ou WARNING."
+      }
+    ]
+  },
+  {
+    "version": "v3.19.0",
+    "title": "Atualização automática integrada com reinício transparente",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Auto-update completo",
+        "text": "o aplicativo verifica novas versões automaticamente, baixa direto do portal oficial e reinicia já atualizado sem trabalho manual."
+      },
+      {
+        "label": "Segurança reforçada",
+        "text": "validação automática de integridade antes de substituir o executável."
+      }
+    ]
+  },
+  {
+    "version": "v3.18.0",
+    "title": "Novo layout de Backups e Facilitadores Protheus no SQL",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Design redesenhado de Backups",
+        "text": "tela organizada em três colunas com histórico, cartões de bancos e gerenciamento completo de restauração e exclusão segura."
+      },
+      {
+        "label": "Facilitadores Protheus",
+        "text": "atalhos visuais rápidos para montar consultas de estrutura do banco e dicionário de dados em poucos cliques."
+      },
+      {
+        "label": "Transações e locks",
+        "text": "visualização unificada de bloqueios ativos no banco."
+      }
+    ]
+  },
+  {
+    "version": "v3.17.0",
+    "title": "Aba Histórico, Carteira de APIs TOTVS, Bundles e Logs Multi-Tag",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Nova aba Histórico e alternância de Erros/Avisos",
+        "text": "acompanhamento visual de eventos críticos e visão rápida de alertas direto no monitoramento."
+      },
+      {
+        "label": "TOTVSHub API Swagger",
+        "text": "carteira pronta de APIs TOTVS por setor e ícones oficiais nas ferramentas integradas."
+      },
+      {
+        "label": "Central de Downloads com Bundles",
+        "text": "acesso direto aos pacotes completos Protheus e filtragem combinada de múltiplas tags nos logs."
+      }
+    ]
+  },
+  {
+    "version": "v3.16.0",
+    "title": "Testador de API, navegação fluida, abertura em tela cheia e personalização",
+    "date": "Dezembro 2026",
+    "items": [
+      {
+        "label": "Experiência muito mais rápida",
+        "text": "troca instantânea entre abas, grades SQL fluidas e abertura automática em tela cheia."
+      },
+      {
+        "label": "Novas automações operacionais",
+        "text": "reinício do SQL Server, parada forçada de serviços travados, acoplamento automático de D-1 e atualização facilitada de dicionário."
+      },
+      {
+        "label": "Interface personalizável",
+        "text": "cards com botões customizáveis, agrupamento visual de logs no editor de configuração e filtros personalizados de arquivos."
+      }
+    ]
+  },
+  {
+    "version": "v3.6.0 – v3.15.0",
+    "title": "SQL integrado, Menu Lateral moderno e ecossistema de Ferramentas",
+    "date": "Nov – Dez 2026",
+    "items": [
+      {
+        "label": "Novo visual com menu lateral recolhível",
+        "text": "navegação moderna inspirada em dashboards web com temas claro e escuro."
+      },
+      {
+        "label": "Módulos completos integrados",
+        "text": "cliente SQL Server próprio, Central de Downloads, integração com VS Code, Azure DevOps, ContentMaker e Scope."
+      }
+    ]
+  }
+]

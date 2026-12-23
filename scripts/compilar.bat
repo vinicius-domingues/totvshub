@@ -146,6 +146,15 @@ if exist "Dist_Protected\TOTVSHub.exe.old" del /F /Q "Dist_Protected\TOTVSHub.ex
 if exist "Dist_Protected\Mapping.txt" del /F /Q "Dist_Protected\Mapping.txt" >nul 2>&1
 if exist "Dist_Protected\Corp\Mapping.txt" del /F /Q "Dist_Protected\Corp\Mapping.txt" >nul 2>&1
 
+:: [4/4] Atualiza automaticamente o Historico de Versoes no portal (/vinicius.domingues/totvshub)
+echo.
+echo [4/4] Atualizando Historico de Versoes no portal...
+set "NODE_BIN=E:\Node\node-v24.16.0-win-x64\node.exe"
+if not exist "%NODE_BIN%" set "NODE_BIN=node"
+if exist "scripts\sync_changelog.js" (
+    "%NODE_BIN%" "scripts\sync_changelog.js"
+)
+
 popd
 echo.
 echo ========================================
