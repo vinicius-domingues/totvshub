@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Documentação TOTVSHub - Vinicius Domingues</title>
+  <meta name="description" content="Manual passo a passo de todas as telas, botões e atalhos do TOTVSHub.">
+  <link rel="stylesheet" href="/vinicius.domingues/assets/portal.css">
+  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"vicecity";}catch(e){}</script>
+</head>
+<body data-tool-id="totvshub" data-tool-name="TOTVSHub">
+  <header class="topbar">
+    <div class="container topbar-grid">
+      <div class="topbar-left">
+        <a class="back-arrow-btn" href="/vinicius.domingues/totvshub" aria-label="Voltar para TOTVSHub" title="Voltar para TOTVSHub">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </a>
+        <a class="subpage-brand-title" href="/vinicius.domingues/totvshub/docs">
+          <span>Documentação — TOTVSHub</span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <div class="live-center" aria-live="polite">
+          <svg class="live-eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <strong id="live-total-viewers" data-countup="{{ONLINE_TOTAL}}">{{ONLINE_TOTAL}}</strong>
+          <span>visualizando agora</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container docs-shell">
+      <aside class="docs-toc" aria-label="Índice da documentação">
+        <p class="docs-toc-label">Guia TOTVSHub</p>
+        <ul class="docs-toc-list">
+          <li><a href="#primeiros-passos">1. Primeiros passos</a></li>
+          <li><a href="#monitoramento">2. Monitoramento e Logs</a></li>
+          <li><a href="#appserver">3. AppServer e Ambientes</a></li>
+          <li><a href="#ssms">4. SQL Server (SSMS) e Backups</a></li>
+          <li><a href="#api-swagger">5. API Swagger e Ferramentas</a></li>
+          <li><a href="#dbaccess-license">6. DBAccess, SmartView e License</a></li>
+          <li><a href="#tds-central">7. TDS VSCode e Central Downloads</a></li>
+          <li><a href="#atalhos">8. Atalhos e Produtividade</a></li>
+        </ul>
+      </aside>
+
+      <article class="docs-article">
+        <h1>Manual de Uso do TOTVSHub</h1>
+        <p class="docs-lead">
+          Referência direta dos botões, abas e fluxos operacionais disponíveis no TOTVSHub. Cada seção indica exatamente onde clicar e o que o aplicativo executa em segundo plano.
+        </p>
+
+        <section id="primeiros-passos" class="docs-section">
+          <h2>1. Primeiros passos</h2>
+          <ol class="docs-steps">
+            <li>Baixe o executável na página principal do TOTVSHub e coloque-o em uma pasta fixa (por exemplo, <code>C:\TOTVSHub\TOTVSHub.exe</code>).</li>
+            <li>Ao abrir pela primeira vez, selecione a pasta raiz onde ficam seus ambientes Protheus (por exemplo, <code>C:\TOTVS\bases</code>).</li>
+            <li>O scanner mapeia automaticamente os arquivos <code>appserver.ini</code>, serviços Windows, portas TCP/WebApp/REST, DBAccess, SmartView e License Server.</li>
+            <li>Sempre que uma nova versão estiver disponível no portal, o aplicativo exibe o aviso de atualização automática integrada.</li>
+          </ol>
+        </section>
+
+        <section id="monitoramento" class="docs-section">
+          <h2>2. Monitoramento, Erros/Avisos e Logs</h2>
+          <p>Tela inicial padrão dividida em três colunas: serviços ativos à esquerda, consumo consolidado de CPU e RAM ao centro, e visualizador de logs em tempo real à direita.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão / Controle</th><th>O que faz</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Erros e Avisos</kbd></td><td>Alterna o painel de logs para destacar imediatamente entradas críticas (<code>THREAD ERROR</code>, <code>ERROR</code>, <code>DBError</code>) e alertas de ambientes em execução.</td></tr>
+                <tr><td><kbd class="ui-key">+ Tag</kbd> / Chips de filtro</td><td>Permite selecionar múltiplas tags simultaneamente (<code>ERROR</code>, <code>WARNING</code>, <code>REST</code>, <code>THREAD ERROR</code>) ou criar filtros personalizados nos logs.</td></tr>
+                <tr><td><kbd class="ui-key">Truncar / Arquivar</kbd></td><td>Arquiva o log atual com data/hora em cópia <code>.old</code> e zera o arquivo ativo quando ultrapassa o tamanho desejado (alerta automático acima de 100 MB).</td></tr>
+                <tr><td><kbd class="ui-key">Histórico</kbd> (Aba)</td><td>Exibe a linha do tempo cronológica de eventos capturados (quedas, picos de CPU/RAM, locks de banco e alterações em pasta).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="appserver" class="docs-section">
+          <h2>3. AppServer e Ambientes (protheus + tec)</h2>
+          <p>Gerencia inicialização, parada, manutenção de RPO/binário e edição visual do <code>appserver.ini</code> com histórico automático de 5 snapshots.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão / Ação no Card</th><th>O que faz</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Iniciar</kbd> / <kbd class="ui-key">Parar</kbd> / <kbd class="ui-key">Reiniciar</kbd></td><td>Controla o serviço Windows ou console <code>appserver.exe -console</code>, com parada em cascata (serviço + PID + porta) para processos travados.</td></tr>
+                <tr><td><kbd class="ui-key">Protheus (webapp)</kbd> / <kbd class="ui-key">Protheus (tcp)</kbd></td><td>Abre o Protheus direto no navegador padrão apontando para a porta configurada em <code>[WEBAPP]</code> ou <code>[TCP]</code>.</td></tr>
+                <tr><td><kbd class="ui-key">Editar .ini</kbd></td><td>Abre o editor visual agrupado do <code>appserver.ini</code> com botão <kbd class="ui-key">Restaurar versão anterior</kbd> (rollback dos últimos 5 backups).</td></tr>
+                <tr><td><kbd class="ui-key">Substituir D-1</kbd> / <kbd class="ui-key">Substituir RPO</kbd></td><td>Permite <kbd class="ui-key">Baixar</kbd> o RPO D-1 oficial ou <kbd class="ui-key">Atualizar/informar</kbd> um arquivo <code>.rpo</code> local, com validação de versão e backup automático em <code>totvshub_rpo_old</code>.</td></tr>
+                <tr><td><kbd class="ui-key">Ver Fontes do D-1 (CSV)</kbd></td><td>Lista os fontes presentes no D-1 com busca e botão <kbd class="ui-key">Copiar Lista Filtrada</kbd>.</td></tr>
+                <tr><td><kbd class="ui-key">Atualizar WebApp</kbd> / <kbd class="ui-key">Atualizar DBApi</kbd></td><td>Substitui <code>webapp.dll</code> ou copia a <code>dbapi.dll</code> atualizada diretamente da pasta <code>client</code> do DBAccess configurado.</td></tr>
+                <tr><td><kbd class="ui-key">Trocar / Atualizar Binário</kbd></td><td>Derruba o AppServer, renomeia a pasta antiga para <code>appserver.old</code> incremental, instala o novo binário e preserva <code>appserver.ini</code>, <code>webapp.dll</code> e pasta <code>logs</code>.</td></tr>
+                <tr><td><kbd class="ui-key">Clonar ambiente</kbd> / <kbd class="ui-key">Comparar ambiente</kbd></td><td>Clona a base sorteando portas livres + nova <code>SpecialKey</code>; ou abre Diff visual lado a lado entre dois <code>appserver.ini</code>.</td></tr>
+                <tr><td><kbd class="ui-key">👁 Ocultos</kbd></td><td>Alterna entre bases visíveis e bases ocultadas pelo usuário na listagem.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="docs-note">
+            <strong>Central de Alertas:</strong> caso haja conflito de portas (TCP, WebApp, REST) ou <code>SpecialKey</code> duplicada, clique em <kbd class="ui-key">Realocar porta livre</kbd> ou <kbd class="ui-key">Alterar prefixo</kbd> para resolver em um clique com backup automático do <code>.ini</code>.
+          </div>
+        </section>
+
+        <section id="ssms" class="docs-section">
+          <h2>4. SQL Server (SSMS), Backups e Facilitadores</h2>
+          <p>Acessível pela aba <strong>Ferramentas → SQL Server (SSMS)</strong>, oferece execução rápida de queries, gestão de backups <code>.bak</code> e consulta de locks sem abrir o Management Studio.</p>
+          <ol class="docs-steps">
+            <li>Clique em <kbd class="ui-key">Conectar</kbd> (ou <kbd class="ui-key">Alterar conexão</kbd>) e informe servidor, autenticação (Windows ou SQL) e banco.</li>
+            <li>Digite sua consulta SQL e clique em <kbd class="ui-key">▶ Executar (F5)</kbd> (ou <kbd class="ui-key">■ Cancelar</kbd> para interromper). Use <kbd class="ui-key">Exportar CSV</kbd> para salvar a grade de resultado.</li>
+            <li>Clique em <kbd class="ui-key">⚡ Adicionar facilitadores</kbd> para gerar consultas prontas do dicionário Protheus (<code>SX3</code>, <code>SIX</code>, <code>SX1..SXB</code>, <code>SX7</code>) e abrir com <kbd class="ui-key">Abrir no Editor SQL</kbd> ou <kbd class="ui-key">Copiar SQL</kbd>.</li>
+            <li>Na seção de Backups, escolha o destino com <kbd class="ui-key">📁 Pasta</kbd> e clique em <kbd class="ui-key">💾 Iniciar Backup (.bak)</kbd>; gerencie restauração ou exclusão dupla pelos cartões de bancos.</li>
+            <li>Em <strong>Transações e locks</strong>, clique em <kbd class="ui-key">↻ Atualizar</kbd> para inspecionar bloqueios e use <kbd class="ui-key">Encerrar Sessão (KILL)</kbd> quando precisar destravar uma sessão presa.</li>
+          </ol>
+        </section>
+
+        <section id="api-swagger" class="docs-section">
+          <h2>5. TOTVSHub API Swagger e Ferramentas</h2>
+          <p>Testador REST nativo para validar APIs do Protheus sem ferramentas externas.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão</th><th>Função</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Carteira APIs</kbd></td><td>Abre a biblioteca pronta de endpoints TOTVS organizados por módulo para preencher método e rota em um clique.</td></tr>
+                <tr><td><kbd class="ui-key">+ Adicionar parâmetro</kbd> / <kbd class="ui-key">+ Adicionar header</kbd></td><td>Adiciona query params e cabeçalhos HTTP (como <code>Authorization</code> e <code>tenantId</code>).</td></tr>
+                <tr><td><kbd class="ui-key">Formatar JSON</kbd> / <kbd class="ui-key">▶ Enviar</kbd></td><td>Indenta o payload JSON do corpo e dispara a requisição exibindo status HTTP, latência, <kbd class="ui-key">Retorno</kbd> e <kbd class="ui-key">Headers do Retorno</kbd>.</td></tr>
+                <tr><td><kbd class="ui-key">Copiar retorno</kbd> / <kbd class="ui-key">Histórico</kbd></td><td>Copia a resposta JSON ou recarrega requisições executadas anteriormente.</td></tr>
+                <tr><td><kbd class="ui-key">↗ Abrir portal api.totvs.com.br</kbd></td><td>Abre a documentação oficial de APIs da TOTVS no navegador.</td></tr>
+                <tr><td><kbd class="ui-key">+ Nova ferramenta</kbd></td><td>Permite cadastrar atalhos personalizados além de Postman, Supportens, VS Code, ContentMaker e Scope.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="dbaccess-license" class="docs-section">
+          <h2>6. DBAccess, SmartView e License Server</h2>
+          <ul>
+            <li><strong>DBAccess:</strong> monitore CPU/RAM/latência, clique em <kbd class="ui-key">📝 Abrir dbaccess.ini Completo</kbd> para editar e <kbd class="ui-key">💾 Salvar Alterações</kbd>, use <kbd class="ui-key">Atualizar DBApi</kbd> em lote para múltiplos AppServers ou troque o binário preservando <code>dbaccess.ini</code>.</li>
+            <li><strong>SmartView:</strong> valida automaticamente as portas <code>7017</code> (Home) e <code>7019</code> (Diagnostic) com latência TCP e acesso direto.</li>
+            <li><strong>License Server:</strong> detecta servidor local ou remoto pelos arquivos <code>.ini</code>, exibe status online/offline e lista todas as <code>SpecialKey</code> das bases com botão de correção rápida para duplicidades.</li>
+          </ul>
+        </section>
+
+        <section id="tds-central" class="docs-section">
+          <h2>7. TDS VSCode e Central de Downloads</h2>
+          <ul>
+            <li><strong>TDS VSCode:</strong> tela 50/50 para editar <code>servers.json</code> e <code>launch.json</code>, incluir servidores diretamente a partir de um ambiente cadastrado, ocultar entradas e restaurar até 15 snapshots anteriores.</li>
+            <li><strong>Central de Downloads:</strong> concentra downloads de Bundles Protheus, RPO D-1, AppServer, DBAccess e Expedição Contínua. Use <kbd class="ui-key">+ Novo card</kbd>, <kbd class="ui-key">+ Nova opção</kbd> ou <kbd class="ui-key">↺ Restaurar original</kbd> para customizar sua central.</li>
+          </ul>
+        </section>
+
+        <section id="atalhos" class="docs-section">
+          <h2>8. Atalhos e Produtividade</h2>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Atalho / Recurso</th><th>Ação</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Ctrl + K</kbd></td><td>Abre a <strong>Command Palette</strong> para buscar qualquer ambiente, serviço ou ferramenta pelo teclado.</td></tr>
+                <tr><td><kbd class="ui-key">F5</kbd> (no SQL/SSMS)</td><td>Executa imediatamente a query selecionada ou completa no editor SQL.</td></tr>
+                <tr><td><strong>Bandeja do Windows (Tray)</strong></td><td>Permite iniciar/parar ambientes e abrir <code>Protheus (webapp)</code> ou <code>Protheus (tcp)</code> sem abrir a janela principal.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
+      <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
+        <span>vinicius.domingues@totvs.com.br</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
+    <div class="nav-drawer-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="brand-shimmer" style="font-size:0.98rem;">VINICIUS DOMINGUES</span>
+        <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <nav class="drawer-nav-list" aria-label="Links principais">
+        <a class="drawer-link" href="/vinicius.domingues" data-close-drawer><span>Início</span><span style="color:var(--muted);">→</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/totvshub" data-close-drawer><span>TOTVSHub</span><span class="cat-text">App</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
+      </nav>
+    </div>
+  </dialog>
+
+  <script src="/vinicius.domingues/assets/portal.js"></script>
+</body>
+</html>

@@ -455,6 +455,86 @@
     }
   }
 
+  const activeTypeTimers = new WeakMap();
+
+  function typewriterReveal(el, fullText, startDelayMs, stepMs) {
+    if (!el) return;
+    const prev = activeTypeTimers.get(el);
+    if (prev) clearTimeout(prev);
+
+    const text = String(fullText || "");
+    if (reducedMotion || text.length === 0) {
+      el.classList.remove("typing-caret");
+      el.textContent = text;
+      return;
+    }
+
+    el.textContent = "";
+    const speed = stepMs || 16;
+    let idx = 0;
+
+    function tick() {
+      el.classList.add("typing-caret");
+      const chunk = text.length > 140 ? 2 : 1;
+      idx = Math.min(text.length, idx + chunk);
+      el.textContent = text.slice(0, idx);
+      if (idx < text.length) {
+        activeTypeTimers.set(el, setTimeout(tick, speed));
+      } else {
+        setTimeout(() => el.classList.remove("typing-caret"), 550);
+      }
+    }
+
+    activeTypeTimers.set(el, setTimeout(tick, startDelayMs || 0));
+  }
+
+  function renderFloatingComments(items) {
+    const dock = document.getElementById("floating-comments-dock");
+    if (!dock) return;
+    dock.textContent = "";
+    if (!items || !items.length) {
+      dock.hidden = true;
+      return;
+    }
+    const topItems = items.slice(0, 3);
+    dock.hidden = false;
+
+    topItems.forEach((item, i) => {
+      const bubble = document.createElement("aside");
+      bubble.className = "floating-comment-bubble";
+      bubble.style.setProperty("--fi", String(i));
+
+      const head = document.createElement("div");
+      head.className = "floating-comment-head";
+
+      const author = document.createElement("span");
+      author.className = "floating-comment-author";
+      author.textContent = item.author_name;
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "floating-comment-close";
+      closeBtn.setAttribute("aria-label", "Fechar destaque de comentário");
+      closeBtn.textContent = "×";
+      closeBtn.addEventListener("click", () => {
+        bubble.remove();
+        if (!dock.children.length) dock.hidden = true;
+      });
+
+      head.appendChild(author);
+      head.appendChild(closeBtn);
+
+      const body = document.createElement("p");
+      body.className = "floating-comment-body";
+
+      bubble.appendChild(head);
+      bubble.appendChild(body);
+      dock.appendChild(bubble);
+
+      typewriterReveal(body, item.comment_text, 220 + i * 380, 18);
+    });
+  }
+
   function renderCommentsList(container, items) {
     if (!container) return;
     container.textContent = "";
@@ -465,7 +545,7 @@
       container.appendChild(empty);
       return;
     }
-    for (const item of items) {
+    items.forEach((item, idx) => {
       const wrap = document.createElement("article");
       wrap.className = "comment-item";
 
@@ -485,12 +565,17 @@
 
       const body = document.createElement("p");
       body.className = "comment-text";
-      body.textContent = item.comment_text;
 
       wrap.appendChild(head);
       wrap.appendChild(body);
       container.appendChild(wrap);
-    }
+
+      if (idx < 4) {
+        typewriterReveal(body, item.comment_text, idx * 240, 14);
+      } else {
+        body.textContent = item.comment_text;
+      }
+    });
   }
 
   async function loadComments(toolId, listEl, countEl) {
@@ -500,6 +585,9 @@
       if (data && data.ok) {
         renderCommentsList(listEl, data.items);
         if (countEl) animateNumber(countEl, data.items.length, 400);
+        if (listEl && listEl.id === "comments-list") {
+          renderFloatingComments(data.items);
+        }
       }
     } catch {}
   }

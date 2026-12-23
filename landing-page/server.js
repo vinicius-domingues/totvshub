@@ -15,6 +15,9 @@ const HUB_HTML_PATH = path.join(__dirname, "hub.html");
 const TOTVSHUB_HTML_PATH = path.join(__dirname, "index.html");
 const CONTENTMAKER_HTML_PATH = path.join(__dirname, "contentmaker.html");
 const SCOPE_HTML_PATH = path.join(__dirname, "scope.html");
+const DOCS_TOTVSHUB_HTML_PATH = path.join(__dirname, "docs-totvshub.html");
+const DOCS_CONTENTMAKER_HTML_PATH = path.join(__dirname, "docs-contentmaker.html");
+const DOCS_SCOPE_HTML_PATH = path.join(__dirname, "docs-scope.html");
 const ASSETS_DIR = path.join(__dirname, "assets");
 const VERSION_FILE = path.join(ROOT_DIR, "telemetry-service", "versao.txt");
 
@@ -716,6 +719,32 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("Erro ao carregar pagina Scope: " + err.message);
+    }
+  }
+
+  // Paginas de Documentacao: /totvshub/docs, /contentmaker/docs, /scope/docs
+  const docRouteMap = {
+    [TOTVSHUB_PATH + "/docs"]: { file: DOCS_TOTVSHUB_HTML_PATH, tool: "totvshub" },
+    [TOTVSHUB_PATH + "/docs/"]: { file: DOCS_TOTVSHUB_HTML_PATH, tool: "totvshub" },
+    [CONTENTMAKER_PATH + "/docs"]: { file: DOCS_CONTENTMAKER_HTML_PATH, tool: "contentmaker" },
+    [CONTENTMAKER_PATH + "/docs/"]: { file: DOCS_CONTENTMAKER_HTML_PATH, tool: "contentmaker" },
+    [SCOPE_PATH + "/docs"]: { file: DOCS_SCOPE_HTML_PATH, tool: "scope" },
+    [SCOPE_PATH + "/docs/"]: { file: DOCS_SCOPE_HTML_PATH, tool: "scope" }
+  };
+
+  if (docRouteMap[pathname]) {
+    try {
+      const cfg = docRouteMap[pathname];
+      const snap = buildStatsSnapshot();
+      const html = renderHtml(cfg.file, {
+        VERSION: readAppVersion(),
+        ONLINE_TOTAL: snap.onlineTotal
+      });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      return res.end(html);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Erro ao carregar documentacao: " + err.message);
     }
   }
 

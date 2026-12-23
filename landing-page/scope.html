@@ -99,6 +99,13 @@
                   <line x1="10" y1="14" x2="21" y2="3"/>
                 </svg>
               </a>
+              <a class="btn btn-doc" href="/vinicius.domingues/scope/docs">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+                <span>Documentação</span>
+              </a>
             </div>
 
             <div class="tool-hero-meta">
@@ -159,6 +166,32 @@
               </div>
             </div>
           </aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="comentarios" class="page-section comments-hero-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
+
+        <div class="comments-layout reveal">
+          <div class="comment-form-box">
+            <form id="comment-form">
+              <div class="field-group">
+                <label for="c-name">Seu nome *</label>
+                <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome">
+              </div>
+              <div class="field-group">
+                <label for="c-text">Seu comentário *</label>
+                <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Compartilhe como o Scope acelerou suas análises de log..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Publicar comentário</button>
+              <div class="form-feedback"></div>
+            </form>
+          </div>
+          <div class="comments-list-box">
+            <div id="comments-list"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -377,33 +410,9 @@
         </div>
       </div>
     </section>
-
-    <section id="comentarios" class="page-section">
-      <div class="container">
-        <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
-
-        <div class="comments-layout reveal">
-          <div class="comment-form-box">
-            <form id="comment-form">
-              <div class="field-group">
-                <label for="c-name">Seu nome *</label>
-                <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome">
-              </div>
-              <div class="field-group">
-                <label for="c-text">Seu comentário *</label>
-                <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Compartilhe como o Scope acelerou suas análises de log..."></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary">Publicar comentário</button>
-              <div class="form-feedback"></div>
-            </form>
-          </div>
-          <div class="comments-list-box">
-            <div id="comments-list"></div>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
+
+  <div id="floating-comments-dock" class="floating-comments-dock" hidden aria-live="polite" aria-label="Principais comentários"></div>
 
   <footer>
     <div class="container footer-inner">

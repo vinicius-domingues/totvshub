@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Documentação TOTVS Scope - Vinicius Domingues</title>
+  <meta name="description" content="Guia completo de todos os módulos, botões e diagnósticos do TOTVS Scope.">
+  <link rel="stylesheet" href="/vinicius.domingues/assets/portal.css">
+  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"vicecity";}catch(e){}</script>
+</head>
+<body data-tool-id="scope" data-tool-name="TOTVS Scope">
+  <header class="topbar">
+    <div class="container topbar-grid">
+      <div class="topbar-left">
+        <a class="back-arrow-btn" href="/vinicius.domingues/scope" aria-label="Voltar para TOTVS Scope" title="Voltar para TOTVS Scope">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </a>
+        <a class="subpage-brand-title" href="/vinicius.domingues/scope/docs">
+          <span>Documentação — TOTVS Scope</span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <div class="live-center" aria-live="polite">
+          <svg class="live-eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <strong id="live-total-viewers" data-countup="{{ONLINE_TOTAL}}">{{ONLINE_TOTAL}}</strong>
+          <span>visualizando agora</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container docs-shell">
+      <aside class="docs-toc" aria-label="Índice da documentação Scope">
+        <p class="docs-toc-label">Guia TOTVS Scope</p>
+        <ul class="docs-toc-list">
+          <li><a href="#fluxo-geral">1. Como navegar</a></li>
+          <li><a href="#error-log">2. Error.log + IA</a></li>
+          <li><a href="#msrlock">3. MSRLOCK</a></li>
+          <li><a href="#dbtracer">4. DBTracer</a></li>
+          <li><a href="#logprofiler">5. Logprofiler</a></li>
+          <li><a href="#console">6. Console</a></li>
+          <li><a href="#exporta-fontes">7. Exporta-dados e Fontes</a></li>
+          <li><a href="#configuracoes">8. Configurações e TDN</a></li>
+        </ul>
+      </aside>
+
+      <article class="docs-article">
+        <h1>Manual de Uso do TOTVS Scope</h1>
+        <p class="docs-lead">
+          O TOTVS Scope organiza logs, traces e arquivos técnicos do Protheus em 6 setores analíticos mais o explorador de fontes ADVPL/TLPP. Abaixo está o passo a passo exato de cada tela e seus botões.
+        </p>
+
+        <section id="fluxo-geral" class="docs-section">
+          <h2>1. Como navegar nos 6 setores</h2>
+          <ol class="docs-steps">
+            <li>Acesse <code>https://scope.totvs.io/</code>. Na tela <strong>Home</strong>, escolha um dos 6 cartões de setor ou abra o menu lateral esquerdo em <strong>Análises</strong>.</li>
+            <li>Em cada setor, clique em <kbd class="ui-key">Selecionar</kbd> (ou arraste o arquivo para a área de upload) e pressione <kbd class="ui-key">Analisar</kbd> para estruturar os dados localmente no navegador.</li>
+            <li>Use o ícone de informação (<code>i</code>) em cada card da Home para abrir diretamente a documentação oficial daquele log no TDN TOTVS.</li>
+          </ol>
+        </section>
+
+        <section id="error-log" class="docs-section">
+          <h2>2. Error.log e Diagnóstico Assistido por IA</h2>
+          <p>Interpreta arquivos <code>/system/error.log</code> separando cabeçalho, pilha de chamadas, variáveis públicas/privadas, tabelas abertas e queries ativas.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão</th><th>O que faz</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Selecionar</kbd> / <kbd class="ui-key">Analisar</kbd></td><td>Carrega o <code>error.log</code> e monta a estrutura visual completa do erro.</td></tr>
+                <tr><td><kbd class="ui-key">Gerar</kbd></td><td>Aciona o diagnóstico de IA local (extraindo apenas os trechos relevantes da pilha, contexto e fonte) para apontar causa provável e orientação técnica.</td></tr>
+                <tr><td><kbd class="ui-key">Ver tipos de erro</kbd></td><td>Abre o catálogo de exceções frequentes e padrões reconhecidos pelo leitor.</td></tr>
+                <tr><td><kbd class="ui-key">+ Flag</kbd></td><td>Marca ocorrências específicas para acompanhamento rápido durante a investigação.</td></tr>
+                <tr><td><kbd class="ui-key">Copiar pilha</kbd> / <kbd class="ui-key">Copiar SQL</kbd> / <kbd class="ui-key">Copiar</kbd></td><td>Copia a stack trace limpa, a consulta SQL capturada no erro ou o bloco selecionado pronto para colar em tickets.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="msrlock" class="docs-section">
+          <h2>3. MSRLOCK (Travas e Integridade)</h2>
+          <p>Analisa arquivos <code>msrlock.eof</code> ou <code>.txt</code> gerados durante falhas de lock ou integridade referencial no banco.</p>
+          <ol class="docs-steps">
+            <li>Clique em <kbd class="ui-key">Selecionar</kbd> e depois em <kbd class="ui-key">Analisar</kbd> para agrupar tabelas, RECNOs e rotinas bloqueadoras.</li>
+            <li>Quando a pasta de fontes estiver apontada, clique em <kbd class="ui-key">Fonte disponível</kbd> para abrir a linha exata da rotina envolvida.</li>
+            <li>Use <kbd class="ui-key">Trecho completo</kbd> para expandir o bloco bruto do log, <kbd class="ui-key">Copiar</kbd> para compartilhar a evidência ou <kbd class="ui-key">Gerar</kbd> para resumo assistido.</li>
+          </ol>
+        </section>
+
+        <section id="dbtracer" class="docs-section">
+          <h2>4. DBTracer (Desempenho SQL)</h2>
+          <p>Processa arquivos <code>trace.trc</code> do DBAccess / DBMonitor para localizar queries lentas, acessos customizados e operações de EOF.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão</th><th>O que faz</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Mais Lentas</kbd> / <kbd class="ui-key">Mais Rápidas</kbd> / <kbd class="ui-key">Sequência</kbd></td><td>Reordena imediatamente todas as consultas SQL por maior tempo, menor tempo ou ordem cronológica de execução.</td></tr>
+                <tr><td><kbd class="ui-key">Ver na aba Customizações</kbd> / <kbd class="ui-key">Ver na aba EOF</kbd></td><td>Isola queries originadas em customizações (<code>U_</code>) ou leituras com EOF excessivo.</td></tr>
+                <tr><td><kbd class="ui-key">Bindado</kbd></td><td>Alterna a exibição entre parâmetros bindados e query resolvida para execução direta no banco.</td></tr>
+                <tr><td><kbd class="ui-key">Adicionar Flag</kbd> / <kbd class="ui-key">Limpar todas</kbd></td><td>Cria marcadores de filtro por tabela, rotina ou texto e limpa todos os filtros de uma vez.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="logprofiler" class="docs-section">
+          <h2>5. Logprofiler (Perfilamento de Execução)</h2>
+          <p>Mede tempos de resposta e consumo por rotina/função em arquivos <code>logprofiler.log</code> ou <code>.txt</code>.</p>
+          <ol class="docs-steps">
+            <li>Carregue o arquivo com <kbd class="ui-key">Selecionar</kbd> → <kbd class="ui-key">Analisar</kbd>.</li>
+            <li>Alterne entre <kbd class="ui-key">Maior tempo</kbd>, <kbd class="ui-key">Mais chamadas</kbd> e <kbd class="ui-key">Sequência</kbd> para identificar gargalos de loop ou funções lentas.</li>
+            <li>Clique em <kbd class="ui-key">Gerar</kbd> para consolidar os principais ofensores da execução.</li>
+          </ol>
+        </section>
+
+        <section id="console" class="docs-section">
+          <h2>6. Console (Eventos do AppServer)</h2>
+          <p>Lê arquivos <code>console.log</code> (<code>ConsoleLog=1</code>) destacando inicializações, encerramento de threads e saídas <code>ConOut()</code> / <code>FWLogMsg()</code>.</p>
+          <p>Use <kbd class="ui-key">Selecionar</kbd> → <kbd class="ui-key">Analisar</kbd>, crie filtros rápidos com <kbd class="ui-key">Adicionar Flag</kbd>, navegue entre ocorrências com <kbd class="ui-key">‹ Anterior</kbd> e exporte trechos com <kbd class="ui-key">Copiar</kbd>.</p>
+        </section>
+
+        <section id="exporta-fontes" class="docs-section">
+          <h2>7. Exporta-dados e Explorador de Fontes</h2>
+          <ul>
+            <li><strong>Exporta-dados:</strong> clique em <kbd class="ui-key">Selecionar arquivo</kbd> para abrir exportações APSDU / CSV / XLSX, aplique filtros com <kbd class="ui-key">Adicionar tag</kbd>, fixe colunas importantes (ou use <kbd class="ui-key">Desfixar</kbd>) e limpe filtros com <kbd class="ui-key">Limpar todas</kbd>.</li>
+            <li><strong>Fontes:</strong> clique em <kbd class="ui-key">Selecionar arquivo</kbd> para abrir códigos <code>.prw</code> / <code>.prx</code> / <code>.tlpp</code> com destaque de sintaxe e comparação de <kbd class="ui-key">Data do Fonte</kbd> vs <kbd class="ui-key">Nova Data do Fonte</kbd>.</li>
+          </ul>
+        </section>
+
+        <section id="configuracoes" class="docs-section">
+          <h2>8. Configurações e Referências TDN</h2>
+          <p>Em <strong>Configurações</strong>, informe o <kbd class="ui-key">Caminho da Pasta Alvo</kbd> de fontes/logs e utilize <kbd class="ui-key">Salvar alterações</kbd>, <kbd class="ui-key">Exportar</kbd>, <kbd class="ui-key">Importar</kbd> ou <kbd class="ui-key">Restaurar padrão</kbd> para compartilhar suas regras com o time.</p>
+
+          <h3>Documentação oficial TOTVS (TDN) relacionada</h3>
+          <div class="docs-tdn-list">
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/tec/Ocorrencia+de+Erro+-+Error+Log" target="_blank" rel="noopener noreferrer">TDN — Error.log ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/tec/Controle+de+Locks" target="_blank" rel="noopener noreferrer">TDN — Controle de Locks (MsRLock) ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/tec/DbTrace" target="_blank" rel="noopener noreferrer">TDN — DbTrace ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/tec/ConsoleLog" target="_blank" rel="noopener noreferrer">TDN — ConsoleLog ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/tec/LogProfiler" target="_blank" rel="noopener noreferrer">TDN — LogProfiler ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/display/public/PROT/Dicionario+de+Dados" target="_blank" rel="noopener noreferrer">TDN — Dicionário de Dados ↗</a>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
+      <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
+        <span>vinicius.domingues@totvs.com.br</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
+    <div class="nav-drawer-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="brand-shimmer" style="font-size:0.98rem;">VINICIUS DOMINGUES</span>
+        <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <nav class="drawer-nav-list" aria-label="Links principais">
+        <a class="drawer-link" href="/vinicius.domingues" data-close-drawer><span>Início</span><span style="color:var(--muted);">→</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/totvshub" data-close-drawer><span>TOTVSHub</span><span class="cat-text">App</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
+      </nav>
+    </div>
+  </dialog>
+
+  <script src="/vinicius.domingues/assets/portal.js"></script>
+</body>
+</html>

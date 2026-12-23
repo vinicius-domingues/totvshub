@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Documentação TOTVS ContentMaker - Vinicius Domingues</title>
+  <meta name="description" content="Guia passo a passo de produção de How To, Webinars, cortes, áudio, capas e envio à Governança no ContentMaker.">
+  <link rel="stylesheet" href="/vinicius.domingues/assets/portal.css">
+  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"vicecity";}catch(e){}</script>
+</head>
+<body data-tool-id="contentmaker" data-tool-name="TOTVS ContentMaker">
+  <header class="topbar">
+    <div class="container topbar-grid">
+      <div class="topbar-left">
+        <a class="back-arrow-btn" href="/vinicius.domingues/contentmaker" aria-label="Voltar para ContentMaker" title="Voltar para ContentMaker">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </a>
+        <a class="subpage-brand-title" href="/vinicius.domingues/contentmaker/docs">
+          <span>Documentação — ContentMaker</span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <div class="live-center" aria-live="polite">
+          <svg class="live-eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <strong id="live-total-viewers" data-countup="{{ONLINE_TOTAL}}">{{ONLINE_TOTAL}}</strong>
+          <span>visualizando agora</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container docs-shell">
+      <aside class="docs-toc" aria-label="Índice da documentação ContentMaker">
+        <p class="docs-toc-label">Guia ContentMaker</p>
+        <ul class="docs-toc-list">
+          <li><a href="#acesso-conta">1. Acesso e Minha conta</a></li>
+          <li><a href="#produzir">2. Produzir How To e Webinar</a></li>
+          <li><a href="#edicao-video">3. Cortes, Áudio e Renderização</a></li>
+          <li><a href="#capa-governanca">4. Capa, Texto e Governança</a></li>
+          <li><a href="#publicacoes-regras">5. Publicações e Regras</a></li>
+          <li><a href="#tdn">6. Referências TDN</a></li>
+        </ul>
+      </aside>
+
+      <article class="docs-article">
+        <h1>Manual de Uso do TOTVS ContentMaker</h1>
+        <p class="docs-lead">
+          Passo a passo completo do fluxo de produção em <code>http://contentmaker.totvs.io/</code> — do upload e corte automático de vídeo até a geração da capa oficial e envio à Governança.
+        </p>
+
+        <section id="acesso-conta" class="docs-section">
+          <h2>1. Acesso e configuração em Minha conta</h2>
+          <ol class="docs-steps">
+            <li>Acesse <code>http://contentmaker.totvs.io/</code> e autentique-se com seu usuário corporativo.</li>
+            <li>Abra o menu lateral em <strong>Minha conta</strong> e confira seus dados de autoria: <kbd class="ui-key">Nome</kbd>, <kbd class="ui-key">E-mail</kbd>, <kbd class="ui-key">Equipe</kbd>, <kbd class="ui-key">Segmento</kbd>, <kbd class="ui-key">Release</kbd> e <kbd class="ui-key">Nome do gestor</kbd>.</li>
+            <li>Clique em <kbd class="ui-key">Alterar</kbd> e depois em <kbd class="ui-key">Salvar</kbd> — essas informações preenchem automaticamente os metadados de publicação.</li>
+          </ol>
+        </section>
+
+        <section id="produzir" class="docs-section">
+          <h2>2. Produzir How To ou Webinar</h2>
+          <p>No menu lateral esquerdo, expanda <strong>Produzir</strong> e escolha o formato desejado:</p>
+          <ul>
+            <li><strong>How To:</strong> voltado para tutoriais objetivos passo a passo com padronização visual e pacote pronto para publicação.</li>
+            <li><strong>Webinar:</strong> voltado para apresentações completas, roteiro, capa oficial em alta resolução e divulgação no YouTube / Unit.</li>
+          </ul>
+          <p>Antes de iniciar, você pode consultar o botão <kbd class="ui-key">Regras</kbd> para conferir os critérios obrigatórios da Governança.</p>
+        </section>
+
+        <section id="edicao-video" class="docs-section">
+          <h2>3. Envio de vídeos, cortes, áudio e renderização</h2>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Botão / Controle</th><th>O que faz</th></tr></thead>
+              <tbody>
+                <tr><td><kbd class="ui-key">Enviar vídeos</kbd></td><td>Carrega um ou mais arquivos de gravação para compor o conteúdo.</td></tr>
+                <tr><td><kbd class="ui-key">Corte automático</kbd> + <kbd class="ui-key">Margem do corte automático (s)</kbd></td><td>Remove pausas e silêncios automaticamente respeitando a margem em segundos configurada.</td></tr>
+                <tr><td><kbd class="ui-key">Cortar manual</kbd> / <kbd class="ui-key">Cortar instante</kbd> / <kbd class="ui-key">Até</kbd> / <kbd class="ui-key">Remover</kbd></td><td>Define trechos exatos para cortar ou descartar manualmente na linha do tempo.</td></tr>
+                <tr><td><kbd class="ui-key">Aumentar voz</kbd> + <kbd class="ui-key">Percentual de aumento</kbd></td><td>Amplifica o volume da narração para manter clareza uniforme.</td></tr>
+                <tr><td><kbd class="ui-key">Mudar velocidade</kbd> + <kbd class="ui-key">Velocidade</kbd></td><td>Ajusta o ritmo do vídeo (ex.: <code>0.75x</code>, <code>1x</code>, <code>1.25x</code>, <code>1.5x</code>).</td></tr>
+                <tr><td><kbd class="ui-key">Música padrão</kbd> / <kbd class="ui-key">Música de fundo</kbd></td><td>Aplica a trilha sonora institucional padronizada em volume balanceado.</td></tr>
+                <tr><td><kbd class="ui-key">Renderizar</kbd> / <kbd class="ui-key">Ajustar</kbd></td><td>Processa o vídeo final com os cortes e áudio aplicados, permitindo voltar em <kbd class="ui-key">Ajustar</kbd> caso queira refinar algum trecho.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="capa-governanca" class="docs-section">
+          <h2>4. Metadados, Capa e Envio à Governança</h2>
+          <ol class="docs-steps">
+            <li>Preencha o <kbd class="ui-key">Tema do conteúdo</kbd> e a <kbd class="ui-key">Descrição</kbd> — ou clique em <kbd class="ui-key">Criar sugestões</kbd> para gerar propostas de título e resumo automaticamente.</li>
+            <li>Confira a thumbnail oficial montada no padrão TOTVS e clique em <kbd class="ui-key">Baixar Capa</kbd> (ou <kbd class="ui-key">Baixar tudo</kbd> para baixar vídeo + capa + arquivos).</li>
+            <li>Use <kbd class="ui-key">Copiar tudo</kbd> para copiar os metadados formatados ou clique em <kbd class="ui-key">Enviar e-mail</kbd> para disparar o conteúdo diretamente à Governança.</li>
+          </ol>
+        </section>
+
+        <section id="publicacoes-regras" class="docs-section">
+          <h2>5. Publicações e Filtros</h2>
+          <p>No menu <strong>Publicações</strong>, acompanhe todos os conteúdos já gerados pela equipe usando os filtros rápidos:</p>
+          <ul>
+            <li><strong>Origem:</strong> <kbd class="ui-key">Todos</kbd>, <kbd class="ui-key">Apenas Unit</kbd> ou <kbd class="ui-key">Apenas YouTube</kbd>.</li>
+            <li><strong>Ordenação:</strong> <kbd class="ui-key">Mais novos</kbd> ou <kbd class="ui-key">Mais antigos</kbd>.</li>
+          </ul>
+        </section>
+
+        <section id="tdn" class="docs-section">
+          <h2>6. Documentação Oficial no TDN TOTVS</h2>
+          <p>Referências oficiais vinculadas diretamente pela plataforma ContentMaker:</p>
+          <div class="docs-tdn-list">
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/x/dwWlGw" target="_blank" rel="noopener noreferrer">TDN — Guia ContentMaker (1) ↗</a>
+            <a class="docs-tdn-link" href="https://tdn.totvs.com/x/Q1yfQ" target="_blank" rel="noopener noreferrer">TDN — Guia ContentMaker (2) ↗</a>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
+      <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
+        <span>vinicius.domingues@totvs.com.br</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
+    <div class="nav-drawer-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="brand-shimmer" style="font-size:0.98rem;">VINICIUS DOMINGUES</span>
+        <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <nav class="drawer-nav-list" aria-label="Links principais">
+        <a class="drawer-link" href="/vinicius.domingues" data-close-drawer><span>Início</span><span style="color:var(--muted);">→</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/totvshub" data-close-drawer><span>TOTVSHub</span><span class="cat-text">App</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
+        <a class="drawer-link" href="/vinicius.domingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
+      </nav>
+    </div>
+  </dialog>
+
+  <script src="/vinicius.domingues/assets/portal.js"></script>
+</body>
+</html>
