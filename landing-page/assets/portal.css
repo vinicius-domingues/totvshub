@@ -2565,6 +2565,13 @@ main { flex: 1; position: relative; }
   color: var(--text);
 }
 
+.comment-rating-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--amber);
+  letter-spacing: 0.02em;
+}
+
 .comment-date {
   font-size: 0.76rem;
   color: var(--muted);

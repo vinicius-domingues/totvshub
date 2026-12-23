@@ -97,9 +97,12 @@ try {
   }
 } catch {}
 
-// Garante coluna accesses em bancos existentes
+// Garante coluna accesses em tool_stats e rating em comments para bancos existentes
 try {
   db.exec("ALTER TABLE tool_stats ADD COLUMN accesses INTEGER NOT NULL DEFAULT 0;");
+} catch {}
+try {
+  db.exec("ALTER TABLE comments ADD COLUMN rating INTEGER;");
 } catch {}
 
 // Garante registros iniciais
@@ -199,19 +202,60 @@ const stmtListSuggestions = db.prepare(`
 `);
 
 const stmtInsertComment = db.prepare(`
-  INSERT INTO comments (created_at, tool_id, author_name, comment_text)
-  VALUES (?, ?, ?, ?)
+  INSERT INTO comments (created_at, tool_id, author_name, comment_text, rating)
+  VALUES (?, ?, ?, ?, ?)
+`);
+const stmtFindCommentDup = db.prepare(`
+  SELECT id FROM comments WHERE tool_id = ? AND author_name = ? AND created_at = ? LIMIT 1
 `);
 const stmtListCommentsByTool = db.prepare(`
-  SELECT id, created_at, tool_id, author_name, comment_text
+  SELECT id, created_at, tool_id, author_name, comment_text, rating
   FROM comments
   WHERE tool_id = ?
-  ORDER BY id DESC
+  ORDER BY created_at DESC, id DESC
   LIMIT 100
 `);
 const stmtCountCommentsByTool = db.prepare(`
   SELECT tool_id, COUNT(*) AS total FROM comments GROUP BY tool_id
 `);
+
+// Importacao idempotente dos comentarios reais do ContentMaker (excluidos apenas testes e ponto isolado)
+const REAL_CONTENTMAKER_COMMENTS = [
+  { author: "Sabrina Aleixo", rating: 10, created_at: "2026-05-08T08:49:59.690-03:00", text: "Ferramenta prática e rápida para ajudar na edição de vídeo, Parabéns excelente inovação." },
+  { author: "Jonatas Torres", rating: 10, created_at: "2026-05-13T16:50:15.440-03:00", text: "A ferramenta atendeu basicamente toda a necessidade operacional, é intuitiva e fácil de se usar, ajuda demais na criação de vídeo HowTo. Gostaria só de adicionar alguns detalhes que notei para refinamento:\n1 - Notei que a qualidade do vídeo original diminuiu levemente após a renderização, não sei se pelo formato ou por haver muitos cortes configurados;\n2 - Após a tentativa de renderização o título e o vídeo anexado são apagados, se ocorre algum erro como estouro do limite ou se após a visualização quiser excluir um corte precisa colocar novamente o título e anexar o vídeo." },
+  { author: "Sabrina Aleixo", rating: 10, created_at: "2026-07-03T10:25:38.457-03:00", text: "Excelente ferramenta." },
+  { author: "Jonatas Torres", rating: 10, created_at: "2026-07-07T17:11:55.363-03:00", text: "Até o momento a ferramenta supre a expectativa em facilitar a edição de vídeos, creio que as melhorias podem e são ajustadas conforme o uso, mas no geral a nota máxima é devido a ferramenta auxiliar completamente a necessidade de criação de conteúdo HowTo" },
+  { author: "Helen Carvalho", rating: 10, created_at: "2026-07-16T16:32:52.360-03:00", text: "Maravilhoso!!! Parabéns" },
+  { author: "Douglas Cavalcanti", rating: 10, created_at: "2026-07-20T14:39:34.480-03:00", text: "Muito bom!" },
+  { author: "Rogerio Junior", rating: 10, created_at: "2026-07-24T08:31:53.510-03:00", text: "Otima plataforma" },
+  { author: "D. Rosa", rating: 10, created_at: "2026-08-11T13:55:13.600-03:00", text: "Excelente experiencia até o momento" },
+  { author: "Anônimo", rating: 10, created_at: "2026-08-31T15:26:08.937-03:00", text: "Muito show a ferramenta , facilita bastante na criação dos vídeos , nota 10!" },
+  { author: "D. Rosa", rating: 10, created_at: "2026-09-14T17:45:06.413-03:00", text: "Muito prático, facilita o processo de publicação de vídeos e podemos executar outras tarefas enquanto a ferramenta trabalha na edição." },
+  { author: "Sabrina Aleixo", rating: 10, created_at: "2026-09-22T13:57:54.663-03:00", text: "Excelente conteúdo." },
+  { author: "Michelle Santos", rating: 10, created_at: "2026-09-30T20:59:53.897-03:00", text: "Excelente ferramenta no ganho de tempo, onde não precisamos nos preocupar com a edição principalmente ao inserir título e as vinhetas da TOTVS." },
+  { author: "Amanda Souza", rating: 10, created_at: "2026-10-07T10:36:22.367-03:00", text: "Ótima Ferramenta" },
+  { author: "Michelle Santos", rating: 10, created_at: "2026-10-22T21:19:10.643-03:00", text: "Ótima ferramenta. Veio para trazer agilidade e eficiência." },
+  { author: "Poliana Garcia", rating: 10, created_at: "2026-10-27T10:49:00.967-03:00", text: "muito bom!" },
+  { author: "Marcos da Costa", rating: 8, created_at: "2026-10-28T16:16:20.373-03:00", text: "Ter opção para acelerar um dos vídeos ou todos os vídeos da edição, para enquadrar no tempo máximo previsto pela governança; atualmente realizo este ajuste no capcut." },
+  { author: "Marcos da Costa", rating: 5, created_at: "2026-10-28T16:25:49.393-03:00", text: "Reduzir a música de fundo de forma gradual entre a vinheta de abertura e o início do vídeo; aumentar a música de fundo de forma gradual entre o fim do vídeo e a Vinheta Institucional" },
+  { author: "Marcos da Costa", rating: 5, created_at: "2026-10-28T16:31:43.010-03:00", text: "Ter uma opção para adicionar a voz de um robô e não aparecer a voz do analista. Em sites da internet existem opções para converter 'text to speech', onde podemos criar os áudios" },
+  { author: "Marcos da Costa", rating: 7, created_at: "2026-10-29T15:16:32.690-03:00", text: "Aceitar caracteres especiais no título - exemplo 13º (décimo terceiro)" },
+  { author: "Marcos da Costa", rating: 5, created_at: "2026-10-29T15:16:51.100-03:00", text: "aumentar o número de caracteres no campo 'Título da introdução do vídeo'" },
+  { author: "Oswaldo Aivarone", rating: 10, created_at: "2026-11-03T15:37:42.650-03:00", text: "Ferramenta muito boa e útil. Parabéns" },
+  { author: "Everton Santana", rating: 10, created_at: "2026-11-10T11:24:19.230-03:00", text: "Otimizamos bastante nosso tempo e aumentamos a produtividade." },
+  { author: "Sabrina Aleixo", rating: 10, created_at: "2026-11-18T17:00:58.623-03:00", text: "Excelente ferramenta." },
+  { author: "Thiago Prado", rating: 10, created_at: "2026-11-27T08:39:06.327-03:00", text: "Ferramenta muito importante, que proporciona um enorme ganho de tempo no processo de edição de vídeos." },
+  { author: "Douglas Cavalcanti", rating: 10, created_at: "2026-12-10T09:49:38.960-03:00", text: "Excelente ferramenta" }
+];
+
+try {
+  for (const c of REAL_CONTENTMAKER_COMMENTS) {
+    const exists = stmtFindCommentDup.get("contentmaker", c.author, c.created_at);
+    if (!exists) {
+      stmtInsertComment.run(c.created_at, "contentmaker", c.author, c.text, c.rating);
+    }
+  }
+} catch {}
 
 // ============================================================================
 // Presenca em Tempo Real via SSE (conexoes abertas de verdade)
@@ -569,7 +613,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         const nowIso = new Date().toISOString();
-        const info = stmtInsertComment.run(nowIso, toolId, authorName, commentText);
+        const ratingVal = body.rating !== undefined && body.rating !== null ? Math.max(1, Math.min(10, parseInt(body.rating, 10) || 10)) : null;
+        const info = stmtInsertComment.run(nowIso, toolId, authorName, commentText, ratingVal);
         broadcastStats();
         return sendJson(res, 201, {
           ok: true,
@@ -578,7 +623,8 @@ const server = http.createServer(async (req, res) => {
             created_at: nowIso,
             tool_id: toolId,
             author_name: authorName,
-            comment_text: commentText
+            comment_text: commentText,
+            rating: ratingVal
           }
         });
       } catch (err) {

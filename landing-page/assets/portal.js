@@ -525,7 +525,8 @@
       dock.hidden = true;
       return;
     }
-    const topItems = items.slice(0, 3);
+    const preferred = items.filter((it) => (it.rating == null || it.rating >= 9) && String(it.comment_text || "").length <= 220);
+    const topItems = (preferred.length ? preferred : items).slice(0, 3);
     dock.hidden = false;
 
     topItems.forEach((item, i) => {
@@ -536,9 +537,19 @@
       const head = document.createElement("div");
       head.className = "floating-comment-head";
 
+      const authorWrap = document.createElement("span");
+      authorWrap.style.cssText = "display:inline-flex;align-items:center;gap:0.4rem;";
       const author = document.createElement("span");
       author.className = "floating-comment-author";
       author.textContent = item.author_name;
+      authorWrap.appendChild(author);
+
+      if (item.rating) {
+        const badge = document.createElement("span");
+        badge.className = "comment-rating-badge";
+        badge.textContent = "★ " + item.rating + "/10";
+        authorWrap.appendChild(badge);
+      }
 
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
@@ -550,7 +561,7 @@
         if (!dock.children.length) dock.hidden = true;
       });
 
-      head.appendChild(author);
+      head.appendChild(authorWrap);
       head.appendChild(closeBtn);
 
       const body = document.createElement("p");
@@ -581,15 +592,25 @@
       const head = document.createElement("div");
       head.className = "comment-head";
 
+      const authorWrap = document.createElement("span");
+      authorWrap.style.cssText = "display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;";
       const author = document.createElement("span");
       author.className = "comment-author";
       author.textContent = item.author_name;
+      authorWrap.appendChild(author);
+
+      if (item.rating) {
+        const badge = document.createElement("span");
+        badge.className = "comment-rating-badge";
+        badge.textContent = "★ " + item.rating + "/10";
+        authorWrap.appendChild(badge);
+      }
 
       const dt = document.createElement("span");
       dt.className = "comment-date";
       dt.textContent = formatPtDate(item.created_at);
 
-      head.appendChild(author);
+      head.appendChild(authorWrap);
       head.appendChild(dt);
 
       const body = document.createElement("p");
