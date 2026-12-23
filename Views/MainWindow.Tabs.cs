@@ -1105,7 +1105,7 @@ namespace TOTVSHub
             outBadgeText = null;
             Border tabBorder = new Border();
             tabBorder.Height = 36;
-            tabBorder.Padding = new Thickness(10, 0, 10, 0);
+            tabBorder.Padding = new Thickness(7, 0, 7, 0);
             tabBorder.CornerRadius = new CornerRadius(8, 8, 0, 0);
             tabBorder.VerticalAlignment = VerticalAlignment.Bottom;
 
@@ -1127,7 +1127,7 @@ namespace TOTVSHub
                 FrameworkElement feIcon = icon as FrameworkElement;
                 if (feIcon != null)
                 {
-                    feIcon.Margin = new Thickness(0, 0, 8, 0);
+                    feIcon.Margin = new Thickness(0, 0, 5, 0);
                     feIcon.VerticalAlignment = VerticalAlignment.Center;
                 }
                 contentStack.Children.Add(icon);
@@ -1135,7 +1135,7 @@ namespace TOTVSHub
 
             TextBlock textBlock = new TextBlock();
             textBlock.Text = label;
-            textBlock.FontSize = 13;
+            textBlock.FontSize = 12;
             textBlock.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
             textBlock.Foreground = isActive ? UiTheme.TextPrimary : UiTheme.TextSecondary;
             textBlock.VerticalAlignment = VerticalAlignment.Center;
