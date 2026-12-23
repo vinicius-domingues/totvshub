@@ -4,789 +4,416 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>TOTVSHub v{{VERSION}} — Vinicius Domingues</title>
-  <meta name="description" content="Baixe o TOTVSHub v{{VERSION}}: monitoramento em tempo real, AppServer, DBAccess, SSMS com Backup 20/40/40 e Facilitadores Protheus, TOTVSHub API Swagger, editor visual de .ini, D-1 e Expedição Contínua.">
-  <style>
-    :root {
-      color-scheme: dark light;
-
-      --bg-dark: #070b14;
-      --bg-light: #f8fafc;
-      --surface-dark: #111827;
-      --surface-light: #ffffff;
-      --surface-alt-dark: #162033;
-      --surface-alt-light: #f1f5f9;
-      --border-dark: #243044;
-      --border-light: #cbd5e1;
-      --text-dark: #f8fafc;
-      --text-light: #0f172a;
-      --muted-dark: #94a3b8;
-      --muted-light: #475569;
-      --accent-dark: #38bdf8;
-      --accent-light: #0284c7;
-      --primary: #0284c7;
-      --primary-hover: #0ea5e9;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-
-      --bg: var(--bg-dark);
-      --surface: var(--surface-dark);
-      --surface-alt: var(--surface-alt-dark);
-      --border: var(--border-dark);
-      --text: var(--text-dark);
-      --muted: var(--muted-dark);
-      --accent: var(--accent-dark);
-    }
-
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: var(--bg-light);
-        --surface: var(--surface-light);
-        --surface-alt: var(--surface-alt-light);
-        --border: var(--border-light);
-        --text: var(--text-light);
-        --muted: var(--muted-light);
-        --accent: var(--accent-light);
-      }
-    }
-
-    @supports (color: light-dark(white, black)) {
-      :root {
-        --bg: light-dark(var(--bg-light), var(--bg-dark));
-        --surface: light-dark(var(--surface-light), var(--surface-dark));
-        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
-        --border: light-dark(var(--border-light), var(--border-dark));
-        --text: light-dark(var(--text-light), var(--text-dark));
-        --muted: light-dark(var(--muted-light), var(--muted-dark));
-        --accent: light-dark(var(--accent-light), var(--accent-dark));
-      }
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; accent-color: var(--primary); }
-
-    body {
-      margin: 0;
-      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.55;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    a { color: inherit; }
-    .container { width: 80%; margin-inline: auto; }
-
-    @media (max-width: 768px) {
-      .container { width: calc(100% - 2rem); }
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      backdrop-filter: blur(12px);
-      background: color-mix(in srgb, var(--bg) 86%, transparent);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      min-height: 68px;
-    }
-
-    .brand-group { display: flex; align-items: center; gap: 0.75rem; }
-
-    .back-portal {
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--muted);
-      padding: 0.3rem 0.65rem;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .back-portal:hover { color: var(--text); border-color: var(--accent); }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.65rem;
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 1.15rem;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.18rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      background: color-mix(in srgb, var(--primary) 18%, transparent);
-      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-      color: var(--accent);
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 1.25rem;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .nav-links a { text-decoration: none; font-weight: 600; transition: color 0.15s ease; }
-    .nav-links a:hover, .nav-links a:focus-visible { color: var(--text); }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.55rem;
-      padding: 0.75rem 1.35rem;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 0.95rem;
-      text-decoration: none;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease;
-    }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .btn-primary { background: var(--primary); color: #ffffff; box-shadow: 0 8px 24px -8px rgba(2, 132, 199, 0.55); }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
-    .btn-secondary:hover { border-color: var(--accent); background: var(--surface-alt); }
-    .btn-sm { padding: 0.52rem 1rem; font-size: 0.85rem; }
-
-    .hero {
-      padding: 3.4rem 0 2.5rem;
-      background: radial-gradient(60% 45% at 50% 0%, rgba(2, 132, 199, 0.18), transparent 70%);
-    }
-
-    .hero-head { text-align: center; max-width: 860px; margin-inline: auto; }
-
-    .live-strip {
-      display: inline-flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: 0.55rem;
-      margin-bottom: 1.15rem;
-    }
-
-    .pill-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.32rem 0.85rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .pill-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(2rem, 4.4vw, 3.15rem);
-      line-height: 1.12;
-      letter-spacing: -0.03em;
-      font-weight: 800;
-    }
-
-    .hero-sub {
-      margin: 1.05rem auto 0;
-      max-width: 700px;
-      font-size: 1.06rem;
-      color: var(--muted);
-    }
-
-    .hero-actions {
-      margin-top: 1.75rem;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.85rem;
-    }
-
-    .hero-meta {
-      margin-top: 1rem;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.6rem 1.4rem;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    .hero-meta code {
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 0.78rem;
-      color: var(--accent);
-    }
-
-    .preview-shell {
-      margin-top: 2.4rem;
-      border-radius: 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: 0 28px 65px -20px rgba(0, 0, 0, 0.55);
-      overflow: hidden;
-    }
-
-    .preview-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.65rem 1rem;
-      background: var(--surface-alt);
-      border-bottom: 1px solid var(--border);
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .window-dots { display: flex; gap: 0.42rem; }
-    .window-dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
-    .preview-shell img { display: block; width: 100%; height: auto; }
-
-    .section { padding: 3.2rem 0; }
-    .section-head { max-width: 740px; margin-bottom: 1.9rem; }
-    .section-kicker { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.4rem; }
-    h2 { margin: 0; font-size: clamp(1.5rem, 2.8vw, 2.05rem); letter-spacing: -0.02em; }
-    .section-desc { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.97rem; }
-
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 1.15rem;
-    }
-
-    .feature-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.4rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-      transition: border-color 0.16s ease, transform 0.16s ease;
-    }
-    .feature-card:hover { border-color: var(--accent); transform: translateY(-2px); }
-
-    .feature-head { display: flex; align-items: center; gap: 0.75rem; }
-    .feature-icon {
-      width: 40px; height: 40px; border-radius: 10px;
-      display: grid; place-items: center; font-size: 1.15rem; font-weight: 800;
-      background: color-mix(in srgb, var(--primary) 16%, transparent);
-      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-      color: var(--accent); flex-shrink: 0;
-    }
-    .feature-card h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-    .feature-card p { margin: 0; font-size: 0.92rem; color: var(--muted); }
-    .feature-bullets { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.87rem; color: var(--text); }
-    .feature-bullets li { margin-bottom: 0.28rem; }
-
-    .download-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .dl-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-      padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;
-    }
-    .dl-card.recommended { border-color: var(--primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent); }
-    .dl-top-badges { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
-    .dl-badge {
-      display: inline-block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 0.05em; padding: 0.2rem 0.55rem; border-radius: 6px;
-      background: color-mix(in srgb, var(--emerald) 18%, transparent); color: var(--emerald);
-    }
-    .dl-count-badge {
-      font-size: 0.78rem; font-weight: 700; color: var(--accent);
-      background: var(--surface-alt); border: 1px solid var(--border);
-      padding: 0.2rem 0.6rem; border-radius: 999px; font-variant-numeric: tabular-nums;
-    }
-    .dl-meta {
-      font-family: Consolas, "Courier New", monospace; font-size: 0.78rem; color: var(--muted);
-      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px;
-      padding: 0.65rem 0.8rem; word-break: break-all;
-    }
-
-    /* Timeline / Historico de Versoes */
-    .changelog-list {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .release-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--primary);
-      border-radius: 12px;
-      padding: 1.25rem 1.4rem;
-    }
-
-    .release-card.latest {
-      border-left-color: var(--emerald);
-      box-shadow: 0 12px 32px -18px rgba(16, 185, 129, 0.35);
-    }
-
-    .release-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-      margin-bottom: 0.65rem;
-    }
-
-    .release-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-      flex-wrap: wrap;
-    }
-
-    .release-ver {
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 0.9rem;
-      font-weight: 800;
-      padding: 0.2rem 0.6rem;
-      border-radius: 8px;
-      background: color-mix(in srgb, var(--primary) 18%, transparent);
-      color: var(--accent);
-    }
-
-    .release-card.latest .release-ver {
-      background: color-mix(in srgb, var(--emerald) 20%, transparent);
-      color: var(--emerald);
-    }
-
-    .release-headline {
-      font-size: 1.05rem;
-      font-weight: 700;
-    }
-
-    .release-date {
-      font-size: 0.8rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .release-items {
-      margin: 0;
-      padding-left: 1.2rem;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .release-items li { margin-bottom: 0.3rem; }
-    .release-items strong { color: var(--text); }
-
-    .steps-grid { margin-top: 1.4rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-    .step-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; }
-    .step-num {
-      display: inline-flex; width: 26px; height: 26px; border-radius: 999px;
-      align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 800;
-      background: var(--primary); color: #ffffff; margin-bottom: 0.55rem;
-    }
-    .step-box h4 { margin: 0 0 0.35rem; font-size: 0.96rem; }
-    .step-box p { margin: 0; font-size: 0.86rem; color: var(--muted); }
-
-    footer { border-top: 1px solid var(--border); padding: 1.8rem 0 2.5rem; margin-top: 2rem; font-size: 0.86rem; color: var(--muted); }
-    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem; }
-
-    @media (max-width: 820px) {
-      .nav-links { display: none; }
-      .hero { padding-top: 2.2rem; }
-    }
-  </style>
+  <title>TOTVSHub - Vinicius Domingues</title>
+  <meta name="description" content="TOTVSHub — Central desktop completa para gerenciar AppServer, DBAccess, SQL Server (SSMS), API Swagger, SmartView, License, Logs e Downloads.">
+  <link rel="stylesheet" href="/viniciusdomingues/assets/portal.css">
 </head>
-<body>
+<body data-tool-id="totvshub" data-tool-name="TOTVSHub">
   <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="brand-group">
-        <a class="back-portal" href="/viniciusdomingues">← Portal</a>
-        <a class="brand" href="/viniciusdomingues/totvshub">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/>
-            <path d="M7.5 10.5c2.8-2.2 6.2-2.2 9 0M7.5 13.5c2.8 2.2 6.2 2.2 9 0" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"/>
+    <div class="container topbar-grid">
+      <div class="topbar-left">
+        <!-- Item 28: Arrow Left icon only (sem '<- Portal') -->
+        <a class="back-arrow-btn" href="/viniciusdomingues" aria-label="Voltar ao início" title="Voltar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
           </svg>
+        </a>
+        <a class="subpage-brand-title" href="/viniciusdomingues/totvshub">
           <span>TOTVSHub</span>
-          <span class="brand-badge">v{{VERSION}}</span>
+          <span class="ver-text">v{{VERSION}}</span>
         </a>
       </div>
 
-      <nav class="nav-links" aria-label="Navegação principal">
-        <a href="#preview">Interface</a>
-        <a href="#funcionalidades">Funcionalidades</a>
-        <a href="#download">Download</a>
-        <a href="#historico">Histórico de Versões</a>
-        <a href="#instalacao">Instalação</a>
-      </nav>
+      <div class="topbar-center">
+        <div class="live-center" aria-live="polite">
+          <svg class="live-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <strong id="live-total-viewers" data-countup="{{ONLINE_TOTAL}}">{{ONLINE_TOTAL}}</strong>
+          <span>visualizando agora</span>
+        </div>
+      </div>
 
-      <a class="btn btn-primary btn-sm" href="/viniciusdomingues/totvshub/download/TOTVSHub.exe">
-        ⬇ Baixar v{{VERSION}}
-      </a>
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline btn-sm" data-open-suggest="TOTVSHub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
+          </svg>
+          <span>Sugerir melhoria</span>
+        </button>
+
+        <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main>
-    <section class="hero">
+    <!-- SPLIT HERO: Left = Wide Title + Single Clean Download (sem Corp) | Right = Summarized Features (Item 14, 16, 17, 25, 26) -->
+    <section class="hero-shell">
+      <div class="hero-ambient" aria-hidden="true"></div>
       <div class="container">
-        <div class="hero-head">
-          <div class="live-strip" aria-live="polite">
-            <span class="pill-tag">
-              <span class="pill-dot" aria-hidden="true"></span>
-              <span id="live-online">{{TOTVSHUB_ONLINE}}</span> visualizando agora
-            </span>
-            <span class="pill-tag">👁 <span id="live-views">{{TOTVSHUB_VIEWS}}</span> visualizações</span>
-            <span class="pill-tag">⬇ <span id="live-downloads">{{TOTVSHUB_DOWNLOADS}}</span> downloads</span>
-          </div>
+        <div class="split-hero">
+          <div class="reveal">
+            <h1 class="tool-hero-title">Gerencie todo o seu ecossistema TOTVS Protheus em um só lugar</h1>
+            <p class="tool-hero-sub">
+              Central desktop completa para iniciar, monitorar e diagnosticar AppServer, DBAccess, SQL Server (SSMS), API Swagger, SmartView, License, TDS VSCode, Logs, D-1, Bundles e Expedição Contínua.
+            </p>
 
-          <h1>Gerencie todo o seu ecossistema TOTVS Protheus em um só lugar</h1>
-          <p class="hero-sub">
-            Central desktop completa para iniciar, monitorar e diagnosticar AppServer, DBAccess, SQL Server (SSMS com Backup 20/40/40 e Facilitadores Protheus), TOTVSHub API Swagger, SmartView, License, TDS VSCode, Logs, D-1, Bundles e Expedição Contínua.
-          </p>
+            <div class="tool-hero-actions">
+              <a class="btn btn-primary" href="/viniciusdomingues/totvshub/download/app">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Baixar TOTVSHub.exe ({{APP_SIZE}})</span>
+              </a>
 
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="/viniciusdomingues/totvshub/download/TOTVSHub.exe">
-              ⬇ Baixar TOTVSHub.exe ({{STD_SIZE}})
-            </a>
-            <a class="btn btn-secondary" href="/viniciusdomingues/totvshub/download/TOTVSHub_Corp.exe">
-              ⬇ Versão Corporativa sem UAC ({{CORP_SIZE}})
-            </a>
-          </div>
-
-          <div class="hero-meta">
-            <span>Windows 10 / 11 (x64)</span>
-            <span>Executável único protegido • Sem dependências</span>
-            <span>SHA-256: <code>{{STD_SHA_SHORT}}</code></span>
-          </div>
-        </div>
-
-        <div id="preview" class="preview-shell">
-          <div class="preview-bar">
-            <div class="window-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
+              <button type="button" class="btn btn-outline" data-open-suggest="TOTVSHub">
+                <span>Sugerir melhoria</span>
+              </button>
             </div>
-            <span>TOTVSHub v{{VERSION}} — Monitoramento, Histórico, Erros/Avisos e Abas Completas</span>
-            <span>1920 × 1020</span>
+
+            <div class="tool-hero-meta">
+              <span>Windows 10 / 11 (x64)</span>
+              <span>Executável único protegido • Sem dependências</span>
+              <span>Atualização automática integrada</span>
+              <span>SHA-256: <code>{{APP_SHA_SHORT}}</code></span>
+              <span><strong id="totvshub-downloads" data-countup="{{TOTVSHUB_DOWNLOADS}}">{{TOTVSHUB_DOWNLOADS}}</strong> downloads</span>
+            </div>
           </div>
-          <img
-            src="/viniciusdomingues/assets/totvshub-preview.png"
-            alt="Captura de tela real do TOTVSHub v{{VERSION}} exibindo as abas Histórico, Central, Ferramentas, Ambientes, AppServer, DBAccess, SmartView, License, TDS VSCode e Monitoramento"
-            width="1920"
-            height="1020"
-            fetchpriority="high">
+
+          <!-- Item 25: Resumo das funcionalidades ao lado direito do Hero -->
+          <aside class="hero-summary-box reveal" aria-label="Resumo de funcionalidades">
+            <div class="hero-summary-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <div>
+                <strong>Monitoramento, Erros/Avisos e Histórico</strong>
+                <span>CPU, RAM, alertas de erro em tempo real e linha do tempo de eventos das instâncias e do banco.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <div>
+                <strong>SQL Server (SSMS), Backups e Facilitadores</strong>
+                <span>Consultas rápidas, gestão visual de backups .bak, transações e locks e facilitadores do dicionário Protheus.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <div>
+                <strong>TOTVSHub API Swagger e Ferramentas</strong>
+                <span>Testador REST integrado com carteira de APIs TOTVS e atalhos rápidos para Postman, Supportens, VS Code e portais.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <div>
+                <strong>AppServer, Editor .ini e Logs Multi-Tag</strong>
+                <span>Controle de múltiplos ambientes, parada forçada de serviços travados, editor visual e filtros inteligentes de logs.</span>
+              </div>
+            </div>
+            <div class="hero-summary-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <div>
+                <strong>Central de Downloads, Bundles e D-1</strong>
+                <span>Baixe Bundles Protheus, RPO D-1, AppServer, DBAccess e Expedição Contínua com acoplamento automatizado.</span>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
 
-    <section id="funcionalidades" class="section">
+    <!-- ITEM 20: GUIA RAPIDO MAIS PRA CIMA (Logo abaixo do Hero, sem eyebrow kicker) -->
+    <section id="instalacao" class="page-section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Funcionalidades completas</div>
-          <h2>O que cada módulo do TOTVSHub faz</h2>
-          <p class="section-desc">
-            Cada recurso foi projetado para eliminar tarefas manuais repetitivas no dia a dia de analistas, desenvolvedores ADVPL/TLPP e equipes de sustentação Protheus.
-          </p>
-        </div>
-
-        <div class="features-grid">
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">◉</div>
-              <h3>Monitoramento, Erros/Avisos e Aba Histórico</h3>
-            </div>
-            <p>Visão consolidada em tempo real de todos os serviços ativos com linha do tempo dedicada.</p>
-            <ul class="feature-bullets">
-              <li>Gráficos ao vivo de CPU e RAM consolidados e por instância.</li>
-              <li>Ícone vermelho de tag no painel de logs alternando instantaneamente entre <strong>Logs ao vivo</strong> e <strong>Erros e Avisos</strong> (<code>ERROR</code> / <code>WARNING</code>).</li>
-              <li>Aba dedicada <strong>Histórico</strong> registrando locks de banco, picos de CPU/RAM, erros de log, paradas de instâncias e alterações em pastas.</li>
-            </ul>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">⛁</div>
-              <h3>SQL Server (SSMS), Backup 20/40/40 e Facilitadores Protheus</h3>
-            </div>
-            <p>Execute queries com performance, gerencie backups por banco e monitore locks ao vivo.</p>
-            <ul class="feature-bullets">
-              <li><strong>Backup .bak 20/40/40</strong>: 20% histórico, 40% cards de bancos (<strong>Realizar backup</strong> / <strong>Voltar backup</strong>) e 40% backups do banco selecionado com <strong>Deletar (confirmação dupla)</strong>.</li>
-              <li><strong>Facilitadores Protheus</strong>: tags rápidas para Gatilhos, Índices, Colunas, Chaves, Restrições, Estatísticas e Dicionário (<code>SIX</code>, <code>SX1</code> a <code>SXB</code>) com flag <code>D_E_L_E_T_ = ''</code>.</li>
-              <li><strong>Transações e locks</strong> ao vivo, nomes completos de colunas (<code>A1_COD</code>) e reinício do serviço <code>SQL Server (MSSQLSERVER)</code>.</li>
-            </ul>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">{ }</div>
-              <h3>TOTVSHub API Swagger &amp; Ferramentas</h3>
-            </div>
-            <p>Testador de API integrado com carteira oficial TOTVS e atalhos reais para suas ferramentas.</p>
-            <ul class="feature-bullets">
-              <li><strong>TOTVSHub API Swagger</strong>: método, URL, params, headers, Auth (Bearer/Basic/API Key), corpo JSON, retorno formatado e <strong>Carteira de APIs TOTVS</strong> por setor (<code>api.totvs.com.br</code>).</li>
-              <li>Atalhos nativos com logos oficiais para <strong>Postman (local)</strong>, <strong>Supportens</strong>, <strong>VS Code</strong>, <strong>Azure DevOps</strong>, <strong>TOTVS ContentMaker</strong> e <strong>TOTVS Scope</strong>.</li>
-            </ul>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">⊞</div>
-              <h3>AppServer, Editor .ini e Operações 1-Clique</h3>
-            </div>
-            <p>Controle completo de múltiplos ambientes Protheus como Console ou Serviço Windows.</p>
-            <ul class="feature-bullets">
-              <li><strong>Forçar parada de serviços</strong>: varre todas as portas do <code>appserver.ini</code> e encerra processos travados em cascata.</li>
-              <li>Detecção instantânea de <code>RPOCustom</code>, D-1 com flag para acoplar direto na pasta D-1 e Expedição Contínua SDF direto na <code>systemload</code>.</li>
-              <li>Editor visual de <code>appserver.ini</code> com blocos agrupados para <strong>REST</strong> e <strong>Logs</strong>, além de botões customizáveis nos cards.</li>
-            </ul>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">☷</div>
-              <h3>Logs Multi-Tag &amp; Filtros Entra/Sai</h3>
-            </div>
-            <p>Leitura em tempo real com filtragem combinada e personalização global.</p>
-            <ul class="feature-bullets">
-              <li>Seleção simultânea de múltiplas tags (<code>THREAD ERROR</code>, <code>ERROR</code>, <code>WARNING</code>, <code>DBError</code>, <code>FATAL</code>, <code>REST</code>) + criação rápida de tags globais.</li>
-              <li>Regras configuráveis de <strong>Entra / Sai por trecho no nome do log</strong> e truncamento em 1 clique.</li>
-            </ul>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-head">
-              <div class="feature-icon" aria-hidden="true">⬇</div>
-              <h3>Central de Downloads, DBAccess, SmartView, License &amp; TDS</h3>
-            </div>
-            <p>Todo o ecossistema Protheus acessível e monitorado em segundos.</p>
-            <ul class="feature-bullets">
-              <li><strong>Central de Downloads</strong> com <strong>Bundles Protheus</strong> (11 versões Win/Linux), RPO D-1, AppServer, WebApp, WebAgent, DBAccess, LIB e Expedição Contínua.</li>
-              <li><strong>License</strong> com detector de <code>SpecialKey</code> duplicada e controle de <strong>DBAccess</strong>, <strong>SmartView</strong> e <strong>TDS VSCode</strong>.</li>
-            </ul>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section id="download" class="section">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Download oficial</div>
-          <h2>Escolha a versão ideal para o seu ambiente</h2>
-          <p class="section-desc">
-            Ambos os executáveis são independentes, protegidos com ofuscação e ocultação de strings, prontos para executar sem instalador obrigatório.
-          </p>
-        </div>
-
-        <div class="download-grid">
-          <div class="dl-card recommended">
-            <div>
-              <div class="dl-top-badges">
-                <span class="dl-badge">Recomendado</span>
-                <span class="dl-count-badge">⬇ <span id="dl-std-count">{{STD_DOWNLOADS}}</span> downloads</span>
-              </div>
-              <h3>TOTVSHub.exe (Padrão Administrador)</h3>
-              <p style="color:var(--muted);font-size:0.92rem;margin:0.4rem 0 0.85rem;">
-                Executa com privilégios elevados para gerenciar Serviços Windows (AppServer, DBAccess, SQL Server), forçar parada de processos e alterar pastas sem restrições.
-              </p>
-              <div class="dl-meta">
-                Versão: v{{VERSION}}<br>
-                Tamanho: {{STD_SIZE}}<br>
-                SHA-256: {{STD_SHA}}
-              </div>
-            </div>
-            <a class="btn btn-primary" href="/viniciusdomingues/totvshub/download/TOTVSHub.exe">
-              ⬇ Baixar TOTVSHub.exe
-            </a>
+        <h2 class="section-title-single reveal">Pronto para usar em 3 passos</h2>
+        <div class="steps-row reveal">
+          <div class="step-card">
+            <div class="step-index">01</div>
+            <h3>Baixe o executável</h3>
+            <p>Clique em <strong>Baixar TOTVSHub.exe</strong> acima e salve o arquivo em uma pasta fixa (ex: <code>C:\TOTVSHub\</code>).</p>
           </div>
-
-          <div class="dl-card">
-            <div>
-              <div class="dl-top-badges">
-                <span class="dl-badge" style="background:color-mix(in srgb, var(--primary) 18%, transparent);color:var(--accent);">Sem UAC</span>
-                <span class="dl-count-badge">⬇ <span id="dl-corp-count">{{CORP_DOWNLOADS}}</span> downloads</span>
-              </div>
-              <h3>TOTVSHub_Corp.exe (Corporativo)</h3>
-              <p style="color:var(--muted);font-size:0.92rem;margin:0.4rem 0 0.85rem;">
-                Versão <code>asInvoker</code> que abre sem solicitar elevação de Administrador (UAC), ideal para estações corporativas com política restrita.
-              </p>
-              <div class="dl-meta">
-                Versão: v{{VERSION}}<br>
-                Tamanho: {{CORP_SIZE}}<br>
-                SHA-256: {{CORP_SHA}}
-              </div>
-            </div>
-            <a class="btn btn-secondary" href="/viniciusdomingues/totvshub/download/TOTVSHub_Corp.exe">
-              ⬇ Baixar TOTVSHub_Corp.exe
-            </a>
+          <div class="step-card">
+            <div class="step-index">02</div>
+            <h3>Execute diretamente</h3>
+            <p>Dê duplo clique no executável. Ele abre em tela cheia, sem precisar instalar dependências extras ou configurações manuais.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-index">03</div>
+            <h3>Aponte sua pasta de bases</h3>
+            <p>Indique sua pasta raiz (ex: <code>C:\bases</code>) e o TOTVSHub mapeia automaticamente ambientes, serviços, portas e bancos.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="historico" class="section">
+    <!-- ITEM 29: SIMULADOR INTERATIVO DA INTERFACE COM ABAS CLICAVEIS -->
+    <section id="interface" class="page-section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Evolução contínua</div>
-          <h2>Histórico de Versões — O que teve de bom em cada release</h2>
-          <p class="section-desc">
-            Acompanhe todas as novidades, ganhos de produtividade e melhorias entregues em cada versão do TOTVSHub.
-          </p>
-        </div>
+        <h2 class="section-title-single reveal">Experimente a interface interativa</h2>
 
-        <div class="changelog-list">
-          <article class="release-card latest">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.19.0</span>
-                <span class="release-headline">Auto-Update Integrado ao Portal com Download e Reinício Automáticos</span>
-              </div>
-              <span class="release-date">Atual • Dezembro 2026</span>
-            </div>
-            <ul class="release-items">
-              <li><strong>Consulta automática ao portal:</strong> o TOTVSHub verifica <code>/api/totvshub/version</code> na abertura, periodicamente em segundo plano e ao clicar em <strong>Verificar atualizações</strong>.</li>
-              <li><strong>Download direto com validação de integridade:</strong> detecta automaticamente a variante correta (<code>TOTVSHub.exe</code> ou <code>TOTVSHub_Corp.exe</code>), valida assinatura PE (<code>MZ</code>) e confere o hash <strong>SHA-256</strong> oficial antes de aplicar.</li>
-              <li><strong>Substituição atômica e reinício automático:</strong> troca o executável com backup seguro e reabre o TOTVSHub já atualizado sem intervenção manual.</li>
-            </ul>
-          </article>
+        <div id="totvshub-sim" class="sim-window reveal">
+          <div class="sim-titlebar">
+            <div class="sim-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>TOTVSHub — Simulador interativo (clique nas abas e botões)</span>
+            <span class="ver-text">v{{VERSION}}</span>
+          </div>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.18.0</span>
-                <span class="release-headline">Backup .bak 20/40/40 + Facilitadores SQL Protheus</span>
-              </div>
-              <span class="release-date">Dezembro 2026</span>
+          <div class="sim-shell">
+            <div class="sim-nav" role="tablist" aria-label="Abas do simulador TOTVSHub">
+              <button type="button" class="sim-tab active" data-sim-tab="mon">Monitoramento</button>
+              <button type="button" class="sim-tab" data-sim-tab="app">AppServer</button>
+              <button type="button" class="sim-tab" data-sim-tab="ssms">SQL / SSMS</button>
+              <button type="button" class="sim-tab" data-sim-tab="api">API Swagger</button>
+              <button type="button" class="sim-tab" data-sim-tab="logs">Logs</button>
+              <button type="button" class="sim-tab" data-sim-tab="hist">Histórico</button>
             </div>
-            <ul class="release-items">
-              <li><strong>Novo Backup .bak em 3 colunas (20/40/40):</strong> Histórico à esquerda, cards de bancos mapeados no centro (com <strong>Realizar backup</strong> e <strong>Voltar backup</strong>) e lista de backups do banco à direita com <strong>Deletar com confirmação dupla</strong>.</li>
-              <li><strong>Facilitadores Protheus no SSMS:</strong> tags rápidas abaixo do <code>Executar (F5)</code> para consultar Gatilhos, Índices, Colunas, Chaves, Restrições, Estatísticas e todo o dicionário (<code>SIX</code>, <code>SX1</code> a <code>SXB</code>) com checkbox <code>Retirada deletados (D_E_L_E_T_ = '')</code>.</li>
-              <li><strong>Transações e locks:</strong> módulo renomeado e unificado em todo o fluxo do SSMS.</li>
-            </ul>
-          </article>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.17.0 / v3.17.1</span>
-                <span class="release-headline">Aba Histórico, Carteira de APIs TOTVS, Bundles e Multi-Tag em Logs</span>
+            <div class="sim-body">
+              <!-- TAB 1: MONITORAMENTO -->
+              <div class="sim-panel active" data-sim-panel="mon">
+                <div class="sim-panel-head">
+                  <h4>Monitoramento em tempo real</h4>
+                  <button type="button" id="sim-toggle-errors" class="sim-action-btn danger">Erros e Avisos (2)</button>
+                </div>
+                <div class="sim-grid-2">
+                  <div class="sim-card">
+                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;">
+                      <span>CPU Consolidada</span>
+                      <strong style="color:#38bdf8;">24%</strong>
+                    </div>
+                    <div class="sim-bar-track"><div class="sim-bar-fill" style="width:24%;"></div></div>
+                  </div>
+                  <div class="sim-card">
+                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;">
+                      <span>Memória RAM (Instâncias)</span>
+                      <strong style="color:#10b981;">1.8 GB / 16 GB</strong>
+                    </div>
+                    <div class="sim-bar-track"><div class="sim-bar-fill" style="width:38%;background:linear-gradient(90deg,#059669,#10b981);"></div></div>
+                  </div>
+                </div>
+                <pre id="sim-mon-logs" class="sim-code">[11:45:01] AppServer PROTHEUS_DEV (porta 1234) — Online • 6 threads ativas
+[11:45:03] DBAccess Local (porta 7890) — Conectado ao SQL Server (MSSQLSERVER)
+[11:45:06] SmartView &amp; License Server — Verificados sem conflito de SpecialKey</pre>
+                <pre id="sim-mon-errors" class="sim-code" hidden style="border-color:rgba(239,68,68,0.45);color:#fca5a5;">[ERROR] 11:42:08 — THREAD ERROR: Alias SA1 não posicionado em MATA410
+[WARNING] 11:42:11 — Consulta em SD2010 levou 1.42s acima do limite monitorado</pre>
               </div>
-              <span class="release-date">Dezembro 2026</span>
-            </div>
-            <ul class="release-items">
-              <li><strong>Aba Histórico dedicada</strong> abaixo de Monitoramento (tanto no menu lateral quanto nas abas superiores) + botão vermelho de tag no painel de logs para alternar entre Logs e Erros/Avisos.</li>
-              <li><strong>TOTVSHub API Swagger:</strong> carteira de APIs TOTVS pré-configuradas por setor (<code>api.totvs.com.br</code>) com preenchimento automático da porta REST ativa.</li>
-              <li><strong>Central de Downloads — Card Bundles:</strong> acesso direto aos 11 pacotes oficiais de Bundles Protheus (Windows e Linux).</li>
-              <li><strong>Logs multi-seleção:</strong> combinação de múltiplas tags ao mesmo tempo + adição rápida de tags globais à direita.</li>
-              <li><strong>Logos reais embutidos</strong> de Postman e Supportens + melhorias em License (cópia exclusiva na SpecialKey) e cancelamento de D-1 sem fechar a janela.</li>
-            </ul>
-          </article>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.16.0</span>
-                <span class="release-headline">Testador de API, Performance Geral, Ofuscação e Operações Automáticas</span>
+              <!-- TAB 2: APPSERVER -->
+              <div class="sim-panel" data-sim-panel="app">
+                <div class="sim-panel-head">
+                  <h4>Ambientes AppServer</h4>
+                  <span style="font-size:0.78rem;color:#94a3b8;">Clique para iniciar ou parar cada ambiente</span>
+                </div>
+                <div class="sim-grid-2">
+                  <div class="sim-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                      <strong>PROTHEUS_12.1.2410</strong>
+                      <span id="sim-svc-1" data-running="true" data-port="1234" style="font-size:0.78rem;color:#10b981;font-weight:700;">● Online (Porta 1234)</span>
+                    </div>
+                    <p style="margin:0 0 0.75rem;font-size:0.8rem;color:#94a3b8;">RPOCustom detectado • REST 8084 • Editor .ini agrupado</p>
+                    <button type="button" class="sim-action-btn" data-sim-svc="sim-svc-1">Parar</button>
+                  </div>
+                  <div class="sim-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                      <strong>PROTHEUS_12.1.2510</strong>
+                      <span id="sim-svc-2" data-running="false" data-port="1250" style="font-size:0.78rem;color:#f87171;font-weight:700;">● Parado</span>
+                    </div>
+                    <p style="margin:0 0 0.75rem;font-size:0.8rem;color:#94a3b8;">Pronto para D-1 automático • Forçar parada de serviços</p>
+                    <button type="button" class="sim-action-btn" data-sim-svc="sim-svc-2">Iniciar</button>
+                  </div>
+                </div>
               </div>
-              <span class="release-date">Dezembro 2026</span>
-            </div>
-            <ul class="release-items">
-              <li><strong>Reiniciar SQL Server (MSSQLSERVER)</strong> no menu <code>⋮</code> do SSMS e do DBAccess + <strong>Forçar parada de serviços</strong> (varredura de portas do <code>.ini</code> em cascata).</li>
-              <li><strong>Flags automáticas</strong> para acoplar D-1 direto na pasta D-1 e enviar Expedição Contínua com SDF direto para <code>systemload</code>.</li>
-              <li><strong>Agrupamento de tags de Logs no editor .ini</strong> (igual ao bloco REST), abertura 100% tela cheia, detecção instantânea de <code>RPOCustom</code> e navegação fluida sem travamentos.</li>
-              <li><strong>SSMS ultra-rápido:</strong> correção do cabeçalho completo (<code>A1_COD</code>) e virtualização otimizada para seleção de células sem lentidão.</li>
-              <li><strong>Personalização total:</strong> botões dos cards removíveis/restauráveis, unidades de tempo padronizadas (<code>m</code> / <code>s</code>), filtros Entra/Sai de logs e proteção automática do <code>.exe</code> com Obfuscar.</li>
-            </ul>
-          </article>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.12.0 – v3.15.7</span>
-                <span class="release-headline">SSMS Fluido com Alertas de Lock, UPDDISTR Automático e Ferramentas TOTVS</span>
+              <!-- TAB 3: SQL / SSMS -->
+              <div class="sim-panel" data-sim-panel="ssms">
+                <div class="sim-panel-head">
+                  <h4>SQL Server (SSMS) — Facilitadores Protheus</h4>
+                  <button type="button" id="sim-sql-run" class="sim-action-btn active">Executar (F5)</button>
+                </div>
+                <div class="sim-chip-row">
+                  <button type="button" class="sim-action-btn active" data-sim-fac="sx3">SX3 Campos</button>
+                  <button type="button" class="sim-action-btn" data-sim-fac="six">SIX Índices</button>
+                  <button type="button" class="sim-action-btn" data-sim-fac="triggers">SX7 Gatilhos</button>
+                </div>
+                <pre id="sim-sql-code" class="sim-code">SELECT X3_CAMPO, X3_TIPO, X3_TAMANHO, X3_TITULO
+FROM SX3010
+WHERE X3_ARQUIVO = 'SA1' AND D_E_L_E_T_ = ''
+ORDER BY X3_ORDEM;</pre>
+                <div id="sim-sql-output" class="sim-card" style="padding:0.5rem 0.75rem;overflow-x:auto;">
+                  <table class="sim-table">
+                    <thead><tr><th>X3_CAMPO</th><th>X3_TIPO</th><th>X3_TAMANHO</th><th>X3_TITULO</th></tr></thead>
+                    <tbody>
+                      <tr><td>A1_COD</td><td>C</td><td>6</td><td>Codigo</td></tr>
+                      <tr><td>A1_LOJA</td><td>C</td><td>2</td><td>Loja</td></tr>
+                      <tr><td>A1_NOME</td><td>C</td><td>40</td><td>Nome</td></tr>
+                      <tr><td>A1_CGC</td><td>C</td><td>14</td><td>CNPJ/CPF</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <span class="release-date">Dezembro 2026</span>
-            </div>
-            <ul class="release-items">
-              <li>Monitor de locks em background com notificações do Windows, memória do último banco e cópia de células sem cabeçalho.</li>
-              <li>Flag <strong>Abrir Protheus UPDDISTR</strong> após atualizar dicionário (inativando REST/WebServices automaticamente com backup).</li>
-              <li>Cards nativos de <strong>VS Code</strong>, <strong>Azure DevOps</strong>, <strong>TOTVS ContentMaker</strong>, <strong>TOTVS Scope</strong> e cadastro de ferramentas customizadas do Windows.</li>
-            </ul>
-          </article>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.6.0 – v3.11.0</span>
-                <span class="release-headline">SSMS Integrado, Menu Lateral Angular, Central Customizável e VS Code Sync</span>
+              <!-- TAB 4: API SWAGGER -->
+              <div class="sim-panel" data-sim-panel="api">
+                <div class="sim-panel-head">
+                  <h4>TOTVSHub API Swagger</h4>
+                  <button type="button" id="sim-api-send" class="sim-action-btn active">Enviar Requisição</button>
+                </div>
+                <div class="sim-card" style="font-family:Consolas,monospace;font-size:0.82rem;color:#38bdf8;">
+                  GET http://localhost:8084/rest/api/crm/v1/customerVendor?pageSize=2
+                </div>
+                <pre id="sim-api-resp" class="sim-code">Clique em "Enviar Requisição" para testar o retorno JSON da API TOTVS.</pre>
               </div>
-              <span class="release-date">Dezembro 2026</span>
-            </div>
-            <ul class="release-items">
-              <li>Nascimento das abas <strong>Central de Downloads</strong> e <strong>Ferramentas</strong> com cliente SQL Server (SSMS) completo integrado.</li>
-              <li>Modo <strong>Menu Lateral estilo Angular</strong> recolhível, botão <strong>Atualizar fontes (VS Code)</strong> sincronizando <code>servers.json</code> e atualização de dicionário <code>bra → systemload</code>.</li>
-            </ul>
-          </article>
 
-          <article class="release-card">
-            <div class="release-head">
-              <div class="release-title-wrap">
-                <span class="release-ver">v3.0.0 – v3.5.3</span>
-                <span class="release-headline">Aba Ambientes, Logs Estilo Notepad++, License 50/50 e Auto-Update</span>
+              <!-- TAB 5: LOGS -->
+              <div class="sim-panel" data-sim-panel="logs">
+                <div class="sim-panel-head">
+                  <h4>Logs com seleção múltipla de tags</h4>
+                  <div class="sim-chip-row">
+                    <button type="button" class="sim-action-btn active" data-sim-logtag="ERROR">ERROR</button>
+                    <button type="button" class="sim-action-btn active" data-sim-logtag="WARNING">WARNING</button>
+                    <button type="button" class="sim-action-btn active" data-sim-logtag="REST">REST</button>
+                  </div>
+                </div>
+                <pre id="sim-logs-output" class="sim-code"></pre>
               </div>
-              <span class="release-date">Dezembro 2026</span>
+
+              <!-- TAB 6: HISTORICO -->
+              <div class="sim-panel" data-sim-panel="hist">
+                <div class="sim-panel-head">
+                  <h4>Linha do tempo — Histórico de Eventos</h4>
+                </div>
+                <pre class="sim-code">11:44:12 • [PASTA] RPO D-1 acoplado automaticamente no ambiente PROTHEUS_12.1.2410
+11:42:08 • [LOG] Tag ERROR detectada no console do AppServer
+11:39:50 • [BANCO] Lock identificado e liberado em SC5010
+11:31:15 • [RECURSOS] Pico de CPU normalizado após finalização de compilação</pre>
+              </div>
             </div>
-            <ul class="release-items">
-              <li>Fluxo D-1 unificado, troca de binário AppServer/DBAccess, atualização de DBApi e clonagem/comparação de ambientes completos (<code>protheus</code> + <code>tec</code>).</li>
-              <li>Visualizador de logs com abas estilo Notepad++, validação de <code>LicenseServer</code> e <code>SpecialKey</code>, e verificação automática de novas versões.</li>
-            </ul>
-          </article>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="instalacao" class="section">
+    <!-- ITEM 19 & 24: HISTORICO DE VERSOES TODO RETRAIDO (DESIGN E FUNCIONALIDADES) -->
+    <section id="historico" class="page-section">
       <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Guia rápido</div>
-          <h2>Pronto para usar em 3 passos</h2>
-        </div>
+        <h2 class="section-title-single reveal">Histórico de Versões — O que teve de bom em cada release</h2>
 
-        <div class="steps-grid">
-          <div class="step-box">
-            <div class="step-num">1</div>
-            <h4>Baixe o executável</h4>
-            <p>Clique no botão de download acima e salve o <code>TOTVSHub.exe</code> em uma pasta fixa (ex: <code>C:\TOTVSHub\</code>).</p>
+        <div class="changelog-accordion reveal">
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v3.19.0</span>
+              <span class="release-summary-title">Atualização automática integrada com reinício transparente</span>
+              <span class="release-summary-date">Dezembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Auto-update completo:</strong> o aplicativo verifica novas versões automaticamente, baixa direto do portal oficial e reinicia já atualizado sem trabalho manual.</li>
+                <li><strong>Segurança reforçada:</strong> validação automática de integridade antes de substituir o executável.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v3.18.0</span>
+              <span class="release-summary-title">Novo layout de Backups e Facilitadores Protheus no SQL</span>
+              <span class="release-summary-date">Dezembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Design redesenhado de Backups:</strong> tela organizada em três colunas com histórico, cartões de bancos e gerenciamento completo de restauração e exclusão segura.</li>
+                <li><strong>Facilitadores Protheus:</strong> atalhos visuais rápidos para montar consultas de estrutura do banco e dicionário de dados em poucos cliques.</li>
+                <li><strong>Transações e locks:</strong> visualização unificada de bloqueios ativos no banco.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v3.17.0</span>
+              <span class="release-summary-title">Aba Histórico, Carteira de APIs TOTVS, Bundles e Logs Multi-Tag</span>
+              <span class="release-summary-date">Dezembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Nova aba Histórico e alternância de Erros/Avisos:</strong> acompanhamento visual de eventos críticos e visão rápida de alertas direto no monitoramento.</li>
+                <li><strong>TOTVSHub API Swagger:</strong> carteira pronta de APIs TOTVS por setor e ícones oficiais nas ferramentas integradas.</li>
+                <li><strong>Central de Downloads com Bundles:</strong> acesso direto aos pacotes completos Protheus e filtragem combinada de múltiplas tags nos logs.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v3.16.0</span>
+              <span class="release-summary-title">Testador de API, navegação fluida, abertura em tela cheia e personalização</span>
+              <span class="release-summary-date">Dezembro 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Experiência muito mais rápida:</strong> troca instantânea entre abas, grades SQL fluidas e abertura automática em tela cheia.</li>
+                <li><strong>Novas automações operacionais:</strong> reinício do SQL Server, parada forçada de serviços travados, acoplamento automático de D-1 e atualização facilitada de dicionário.</li>
+                <li><strong>Interface personalizável:</strong> cards com botões customizáveis, agrupamento visual de logs no editor de configuração e filtros personalizados de arquivos.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <svg class="changelog-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="ver-text">v3.6.0 – v3.15.0</span>
+              <span class="release-summary-title">SQL integrado, Menu Lateral moderno e ecossistema de Ferramentas</span>
+              <span class="release-summary-date">Nov – Dez 2026</span>
+            </summary>
+            <div class="release-body">
+              <ul>
+                <li><strong>Novo visual com menu lateral recolhível:</strong> navegação moderna inspirada em dashboards web com temas claro e escuro.</li>
+                <li><strong>Módulos completos integrados:</strong> cliente SQL Server próprio, Central de Downloads, integração com VS Code, Azure DevOps, ContentMaker e Scope.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ITEM 23: COMENTARIOS NA FERRAMENTA -->
+    <section id="comentarios" class="page-section">
+      <div class="container">
+        <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
+
+        <div class="comments-layout reveal">
+          <div class="comment-form-box">
+            <form id="comment-form">
+              <div class="field-group">
+                <label for="c-name">Seu nome *</label>
+                <input id="c-name" name="author_name" class="field-input" type="text" required placeholder="Digite seu nome">
+              </div>
+              <div class="field-group">
+                <label for="c-text">Seu comentário *</label>
+                <textarea id="c-text" name="comment_text" class="field-textarea" required placeholder="Compartilhe como o TOTVSHub tem ajudado no seu dia a dia..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Publicar comentário</button>
+              <div class="form-feedback"></div>
+            </form>
           </div>
-          <div class="step-box">
-            <div class="step-num">2</div>
-            <h4>Execute diretamente</h4>
-            <p>Dê duplo clique no <code>TOTVSHub.exe</code>. Ele abre em tela cheia automaticamente e não precisa instalar runtimes extras.</p>
-          </div>
-          <div class="step-box">
-            <div class="step-num">3</div>
-            <h4>Informe sua pasta de bases</h4>
-            <p>Na primeira abertura, indique sua pasta raiz (ex: <code>C:\bases</code>) e o TOTVSHub detecta automaticamente todos os AppServers, DBAccess e portas.</p>
+
+          <div class="comments-list-box">
+            <div id="comments-list"></div>
           </div>
         </div>
       </div>
@@ -795,37 +422,100 @@
 
   <footer>
     <div class="container footer-inner">
-      <span><strong>TOTVSHub v{{VERSION}}</strong> — Desenvolvido por Vinicius Domingues</span>
-      <span>Contato: vinicius.domingues@totvs.com.br</span>
+      <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
+      <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
+        <span>vinicius.domingues@totvs.com.br</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-open-suggest="TOTVSHub">Sugerir melhoria</button>
+      </div>
     </div>
   </footer>
 
-  <script>
-    (function () {
-      function applyStats(data) {
-        if (!data) return;
-        const set = (id, val) => {
-          const el = document.getElementById(id);
-          if (el && val !== undefined && val !== null) el.textContent = String(val);
-        };
-        if (data.tools && data.tools.totvshub) {
-          set("live-online", data.tools.totvshub.online);
-          set("live-views", data.tools.totvshub.views);
-          set("live-downloads", data.tools.totvshub.downloads);
-        }
-        if (data.files) {
-          set("dl-std-count", data.files["TOTVSHub.exe"] || 0);
-          set("dl-corp-count", data.files["TOTVSHub_Corp.exe"] || 0);
-        }
-      }
+  <!-- DRAWER, SOBRE & SUGERIR MELHORIA -->
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
+    <div class="nav-drawer-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="brand-shimmer" style="font-size:0.98rem;">VINICIUS DOMINGUES</span>
+        <button type="button" id="close-menu-btn" class="modal-close-btn" aria-label="Fechar menu" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <nav class="drawer-nav-list" aria-label="Links principais">
+        <button type="button" class="drawer-link" data-open-about><span>Sobre</span><span style="color:var(--muted);">→</span></button>
+        <a class="drawer-link" href="/viniciusdomingues#ferramentas" data-close-drawer><span>Ferramentas</span><span style="color:var(--muted);">→</span></a>
+        <div style="height:1px;background:var(--border);margin:0.5rem 0;"></div>
+        <a class="drawer-link" href="/viniciusdomingues/totvshub" data-close-drawer><span>TOTVSHub</span><span class="cat-text">App</span></a>
+        <a class="drawer-link" href="/viniciusdomingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
+        <a class="drawer-link" href="/viniciusdomingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
+      </nav>
+      <div style="margin-top:auto;">
+        <button type="button" class="btn btn-primary" style="width:100%;" data-open-suggest="TOTVSHub">Sugerir melhoria</button>
+      </div>
+    </div>
+  </dialog>
 
-      if (typeof EventSource !== "undefined") {
-        const es = new EventSource("/api/presence?tool=totvshub");
-        es.onmessage = function (ev) {
-          try { applyStats(JSON.parse(ev.data)); } catch {}
-        };
-      }
-    })();
-  </script>
+  <dialog id="about-modal" class="portal-modal" aria-labelledby="about-modal-title">
+    <div class="portal-modal-head">
+      <h2 id="about-modal-title">Sobre o Criador</h2>
+      <button type="button" id="close-about-btn" class="modal-close-btn" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="portal-modal-body">
+      <div class="about-profile">
+        <img src="/viniciusdomingues/assets/vinicius-avatar.jpg" alt="Vinicius Domingues" width="68" height="68">
+        <div>
+          <strong style="font-size:1.05rem;display:block;">Vinicius Domingues</strong>
+          <span style="font-size:0.86rem;color:var(--muted);">Engenharia de Computação (FIAP) • Analista de Sistemas II — TOTVS</span>
+        </div>
+      </div>
+      <p style="margin:0 0 0.8rem;font-size:0.92rem;color:var(--muted);">Criador de aplicativos, plataformas web e assistentes de IA voltados à produtividade técnica no ecossistema TOTVS.</p>
+      <p style="margin:0;font-size:0.86rem;color:var(--muted);">Contato: <strong style="color:var(--text);">vinicius.domingues@totvs.com.br</strong></p>
+    </div>
+  </dialog>
+
+  <dialog id="suggest-modal" class="portal-modal" aria-labelledby="suggest-modal-title">
+    <div class="portal-modal-head">
+      <h2 id="suggest-modal-title">Sugerir melhoria</h2>
+      <button type="button" id="close-suggest-btn" class="modal-close-btn" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="portal-modal-body">
+      <form id="suggest-form">
+        <div class="field-group">
+          <label for="suggest-name">Seu nome *</label>
+          <input id="suggest-name" class="field-input" type="text" required placeholder="Como podemos te chamar?" autofocus>
+        </div>
+        <div class="field-group">
+          <label for="suggest-tool">Ferramenta</label>
+          <select id="suggest-tool" class="field-select">
+            <option value="TOTVSHub" selected>TOTVSHub</option>
+            <option value="TOTVS ContentMaker">TOTVS ContentMaker</option>
+            <option value="TOTVS Scope">TOTVS Scope</option>
+            <option value="Geral">Geral</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Nota</label>
+          <input type="hidden" id="suggest-rating" value="5">
+          <div class="star-picker" role="radiogroup" aria-label="Nota de 1 a 5">
+            <button type="button" class="star-btn active" data-star="1" aria-label="1 estrela"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="2" aria-label="2 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="3" aria-label="3 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="4" aria-label="4 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+            <button type="button" class="star-btn active" data-star="5" aria-label="5 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="suggest-text">Sua sugestão *</label>
+          <textarea id="suggest-text" class="field-textarea" required placeholder="O que podemos melhorar no TOTVSHub?"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enviar sugestão</button>
+        <div id="suggest-feedback" class="form-feedback"></div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="/viniciusdomingues/assets/portal.js"></script>
 </body>
 </html>
