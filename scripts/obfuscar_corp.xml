@@ -1,7 +1,7 @@
 <?xml version='1.0'?>
 <Obfuscator>
-  <Var name="InPath" value="." />
-  <Var name="OutPath" value=".\Dist_Protected" />
+  <Var name="InPath" value=".\Corp" />
+  <Var name="OutPath" value=".\Dist_Protected\Corp" />
   <Var name="KeepPublicApi" value="false" />
   <Var name="HidePrivateApi" value="true" />
   <Var name="HideStrings" value="true" />
@@ -13,7 +13,7 @@
   <Var name="OptimizeMethods" value="true" />
   <Var name="SuppressIldasm" value="true" />
 
-  <Module file="$(InPath)\TOTVSHub_Corp.exe">
+  <Module file="$(InPath)\TOTVSHub.exe">
     <!-- Preserva ponto de entrada e DTOs serializados via JSON/Binding -->
     <SkipMethod type="TOTVSHub.Program" name="Main" />
     <SkipType name="TOTVSHub.MainWindow/SsmsGridRow" skipProperties="true" skipMethods="true" skipFields="true" />

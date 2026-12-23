@@ -1815,13 +1815,24 @@ namespace TOTVSHub
                     }
 
                     // 3. Gera script atomico de substituicao e reinicio automatico
+                    // Se o executavel atual contiver versao no nome (ex: TOTVSHub_v3.19.2.exe), atualiza o nome para a nova versao
+                    string currentFileName = Path.GetFileName(currentExe);
+                    string targetExe = currentExe;
+                    if (!string.IsNullOrEmpty(cleanVer) &&
+                        Regex.IsMatch(currentFileName, @"^TOTVSHub_v\d+(\.\d+)*\.exe$", RegexOptions.IgnoreCase))
+                    {
+                        targetExe = Path.Combine(currentDir, "TOTVSHub_v" + cleanVer + ".exe");
+                    }
+                    bool sameTarget = string.Equals(currentExe, targetExe, StringComparison.OrdinalIgnoreCase);
+
                     string updaterBat = Path.Combine(Path.GetTempPath(), string.Format("totvshub_selfupdate_{0}.cmd", currentPid));
                     StringBuilder bat = new StringBuilder();
                     bat.AppendLine("@echo off");
                     bat.AppendLine("setlocal");
                     bat.AppendLine("set \"PID=" + currentPid + "\"");
                     bat.AppendLine("set \"SRC=" + tempNewExe + "\"");
-                    bat.AppendLine("set \"DST=" + currentExe + "\"");
+                    bat.AppendLine("set \"CUR=" + currentExe + "\"");
+                    bat.AppendLine("set \"DST=" + targetExe + "\"");
                     bat.AppendLine("set \"DSTDIR=" + currentDir + "\"");
                     bat.AppendLine("set \"OLD=" + currentExe + ".old\"");
                     bat.AppendLine("set /a TRIES=0");
@@ -1837,7 +1848,7 @@ namespace TOTVSHub
                     bat.AppendLine("set /a CTRIES=0");
                     bat.AppendLine(":try_copy");
                     bat.AppendLine("if exist \"%OLD%\" del /F /Q \"%OLD%\" >nul 2>&1");
-                    bat.AppendLine("move /Y \"%DST%\" \"%OLD%\" >nul 2>&1");
+                    bat.AppendLine("move /Y \"%CUR%\" \"%OLD%\" >nul 2>&1");
                     bat.AppendLine("copy /Y \"%SRC%\" \"%DST%\" >nul 2>&1");
                     bat.AppendLine("if %errorlevel% neq 0 (");
                     bat.AppendLine("  set /a CTRIES+=1");
@@ -1845,11 +1856,13 @@ namespace TOTVSHub
                     bat.AppendLine("    ping -n 2 127.0.0.1 >nul");
                     bat.AppendLine("    goto :try_copy");
                     bat.AppendLine("  )");
-                    bat.AppendLine("  if exist \"%OLD%\" if not exist \"%DST%\" move /Y \"%OLD%\" \"%DST%\" >nul 2>&1");
+                    bat.AppendLine("  if exist \"%OLD%\" if not exist \"%CUR%\" move /Y \"%OLD%\" \"%CUR%\" >nul 2>&1");
                     bat.AppendLine("  goto :cleanup");
                     bat.AppendLine(")");
                     bat.AppendLine("del /F /Q \"%SRC%\" >nul 2>&1");
                     bat.AppendLine("del /F /Q \"%OLD%\" >nul 2>&1");
+                    if (!sameTarget)
+                        bat.AppendLine("if exist \"%CUR%\" del /F /Q \"%CUR%\" >nul 2>&1");
                     bat.AppendLine("start \"\" /D \"%DSTDIR%\" \"%DST%\"");
                     bat.AppendLine(":cleanup");
                     bat.AppendLine("del /F /Q \"%~f0\" >nul 2>&1");

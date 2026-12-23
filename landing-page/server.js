@@ -396,16 +396,40 @@ function getFileMeta(filePath) {
   }
 }
 
-function resolveBinary(name) {
-  if (name === "TOTVSHub.exe") {
-    const p1 = path.join(ROOT_DIR, "Dist_Protected", "TOTVSHub.exe");
-    const p2 = path.join(ROOT_DIR, "TOTVSHub.exe");
-    return fs.existsSync(p1) ? p1 : p2;
+function resolveBinary(kind) {
+  const version = readAppVersion();
+  const verFile = `TOTVSHub_v${version}.exe`;
+  const lower = String(kind || "").toLowerCase();
+
+  // Variante sem UAC (pasta Corp / Release_Corp) — sem 'Corp' no nome do .exe
+  if (lower === "app" || lower === "corp" || lower === "totvshub_corp.exe") {
+    const candidates = [
+      path.join(ROOT_DIR, "Dist_Protected", "Corp", verFile),
+      path.join(ROOT_DIR, "Release_Corp", verFile),
+      path.join(ROOT_DIR, "Dist_Protected", "Corp", "TOTVSHub.exe"),
+      path.join(ROOT_DIR, "Release_Corp", "TOTVSHub.exe"),
+      path.join(ROOT_DIR, "Dist_Protected", "TOTVSHub_Corp.exe"),
+      path.join(ROOT_DIR, "TOTVSHub_Corp.exe")
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) return p;
+    }
+    return null;
   }
-  if (name === "TOTVSHub_Corp.exe" || name === "app") {
-    const p1 = path.join(ROOT_DIR, "Dist_Protected", "TOTVSHub_Corp.exe");
-    const p2 = path.join(ROOT_DIR, "TOTVSHub_Corp.exe");
-    return fs.existsSync(p1) ? p1 : p2;
+
+  // Variante Padrao (Admin)
+  if (lower === "admin" || lower === "totvshub.exe" || /^totvshub_v[\d.]+\.exe$/i.test(lower)) {
+    const candidates = [
+      path.join(ROOT_DIR, "Dist_Protected", verFile),
+      path.join(ROOT_DIR, "Release_All", verFile),
+      path.join(ROOT_DIR, "Dist_Protected", "TOTVSHub.exe"),
+      path.join(ROOT_DIR, verFile),
+      path.join(ROOT_DIR, "TOTVSHub.exe")
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) return p;
+    }
+    return null;
   }
   return null;
 }
@@ -549,14 +573,15 @@ const server = http.createServer(async (req, res) => {
   // Manifesto de auto-update do TOTVSHub
   if (pathname === "/api/totvshub/version" || pathname === TOTVSHUB_PATH + "/version.json" || pathname === "/api/version") {
     const version = readAppVersion();
-    const stdMeta = getFileMeta(resolveBinary("TOTVSHub.exe"));
-    const corpMeta = getFileMeta(resolveBinary("TOTVSHub_Corp.exe"));
+    const verFile = `TOTVSHub_v${version}.exe`;
+    const stdMeta = getFileMeta(resolveBinary("admin"));
+    const corpMeta = getFileMeta(resolveBinary("corp"));
     const hostHeader = (req.headers.host || ("10.171.83.139:" + PORT)).trim();
     const origin = "http://" + hostHeader;
     return sendJson(res, 200, {
       version,
-      downloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub.exe",
-      corpDownloadUrl: origin + TOTVSHUB_PATH + "/download/TOTVSHub_Corp.exe",
+      downloadUrl: origin + TOTVSHUB_PATH + "/download/admin/" + verFile,
+      corpDownloadUrl: origin + TOTVSHUB_PATH + "/download/corp/" + verFile,
       sha256: stdMeta.exists ? stdMeta.sha256 : "",
       corpSha256: corpMeta.exists ? corpMeta.sha256 : "",
       sizeBytes: stdMeta.bytes || 0,
@@ -828,17 +853,27 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(fullPath).pipe(res);
   }
 
-  // Download TOTVSHub:
-  // - /download/app (botao unico da pagina: entrega binario sem UAC com nome limpo TOTVSHub.exe)
-  // - /download/TOTVSHub.exe e /download/TOTVSHub_Corp.exe (mantidos para auto-update)
+  // Download TOTVSHub (sem 'Corp' no nome do .exe, com versao incluida: TOTVSHub_vX.Y.Z.exe)
+  // - /download ou /download/app ou /download/corp/... -> entrega binario sem UAC como TOTVSHub_vX.Y.Z.exe
+  // - /download/admin/... ou /download/TOTVSHub.exe -> entrega binario Admin como TOTVSHub_vX.Y.Z.exe
+  // - /download/TOTVSHub_Corp.exe -> alias legado de compatibilidade para auto-update antigo
   if (pathname === TOTVSHUB_PATH + "/download" || pathname.startsWith(TOTVSHUB_PATH + "/download/")) {
-    const rawName = pathname === TOTVSHUB_PATH + "/download" ? "app" : path.basename(pathname);
-    const target = resolveBinary(rawName);
+    const version = readAppVersion();
+    const verFileName = `TOTVSHub_v${version}.exe`;
+    const subPath = pathname.slice((TOTVSHUB_PATH + "/download").length).replace(/^\/+/, "");
+    let kind = "app";
+    if (subPath.toLowerCase().startsWith("admin/")) kind = "admin";
+    else if (subPath.toLowerCase().startsWith("corp/")) kind = "corp";
+    else if (subPath.toLowerCase() === "totvshub.exe") kind = "admin";
+    else if (subPath.toLowerCase() === "totvshub_corp.exe") kind = "corp";
+    else if (subPath === "" || subPath.toLowerCase() === "app" || /^totvshub_v[\d.]+\.exe$/i.test(subPath)) kind = "app";
+
+    const target = resolveBinary(kind);
     if (!target || !fs.existsSync(target)) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("Arquivo nao encontrado");
     }
-    const downloadFileName = rawName === "app" ? "TOTVSHub.exe" : rawName;
+    const downloadFileName = verFileName;
     const stat = fs.statSync(target);
     if (req.method === "GET") {
       try {
