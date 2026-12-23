@@ -571,71 +571,76 @@
     activeTypeTimers.set(el, setTimeout(tick, startDelayMs || 0));
   }
 
-  function renderFloatingComments(items) {
-    const dock = document.getElementById("floating-comments-dock");
-    if (!dock) return;
-    dock.textContent = "";
-    if (!items || !items.length) {
-      dock.hidden = true;
+  function selectMuralComments(items) {
+    if (!items || !items.length) return [];
+    const maxMural = items.length >= 6 ? 4 : Math.max(1, Math.floor(items.length / 2));
+    const scored = items.map((it, idx) => {
+      const rate = it.rating != null ? Number(it.rating) : 8;
+      const len = String(it.comment_text || "").length;
+      const idealLenBonus = len >= 18 && len <= 190 ? 2 : (len < 18 ? 0.5 : -1);
+      return { it, score: rate * 10 + idealLenBonus - idx * 0.05 };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, maxMural).map((s) => s.it);
+  }
+
+  function renderMuralComments(muralEl, muralItems) {
+    if (!muralEl) return;
+    muralEl.textContent = "";
+    if (!muralItems || !muralItems.length) {
+      muralEl.hidden = true;
       return;
     }
-    const preferred = items.filter((it) => (it.rating == null || it.rating >= 9) && String(it.comment_text || "").length <= 220);
-    const topItems = (preferred.length ? preferred : items).slice(0, 3);
-    dock.hidden = false;
+    muralEl.hidden = false;
+    const tilts = ["-2.1deg", "1.7deg", "1.3deg", "-1.8deg"];
+    const offsets = ["0px", "8px", "-2px", "6px"];
 
-    topItems.forEach((item, i) => {
-      const bubble = document.createElement("aside");
-      bubble.className = "floating-comment-bubble";
-      bubble.style.setProperty("--fi", String(i));
+    muralItems.forEach((item, i) => {
+      const card = document.createElement("article");
+      card.className = "mural-card";
+      card.style.setProperty("--rot", tilts[i % tilts.length]);
+      card.style.setProperty("--yoff", offsets[i % offsets.length]);
 
       const head = document.createElement("div");
-      head.className = "floating-comment-head";
+      head.className = "mural-card-head";
 
-      const authorWrap = document.createElement("span");
-      authorWrap.style.cssText = "display:inline-flex;align-items:center;gap:0.4rem;";
       const author = document.createElement("span");
-      author.className = "floating-comment-author";
+      author.className = "mural-card-author";
       author.textContent = item.author_name;
-      authorWrap.appendChild(author);
+      head.appendChild(author);
 
       if (item.rating) {
         const badge = document.createElement("span");
         badge.className = "comment-rating-badge";
         badge.textContent = "★ " + item.rating + "/10";
-        authorWrap.appendChild(badge);
+        head.appendChild(badge);
       }
 
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "floating-comment-close";
-      closeBtn.setAttribute("aria-label", "Fechar destaque de comentário");
-      closeBtn.textContent = "×";
-      closeBtn.addEventListener("click", () => {
-        bubble.remove();
-        if (!dock.children.length) dock.hidden = true;
-      });
-
-      head.appendChild(authorWrap);
-      head.appendChild(closeBtn);
-
       const body = document.createElement("p");
-      body.className = "floating-comment-body";
+      body.className = "mural-card-text";
 
-      bubble.appendChild(head);
-      bubble.appendChild(body);
-      dock.appendChild(bubble);
+      const dt = document.createElement("span");
+      dt.className = "mural-card-date";
+      dt.textContent = formatPtDate(item.created_at);
 
-      typewriterReveal(body, item.comment_text, 220 + i * 380, 18);
+      card.appendChild(head);
+      card.appendChild(body);
+      card.appendChild(dt);
+      muralEl.appendChild(card);
+
+      typewriterReveal(body, item.comment_text, 120 + i * 260, 15);
     });
   }
 
-  function renderCommentsList(container, items) {
+  function renderCommentsList(container, items, hasMuralItems) {
     if (!container) return;
     container.textContent = "";
     if (!items || !items.length) {
       const empty = document.createElement("p");
       empty.style.cssText = "margin:0;color:var(--muted);font-size:0.88rem;";
-      empty.textContent = "Nenhum comentário ainda. Seja o primeiro a compartilhar sua experiência!";
+      empty.textContent = hasMuralItems
+        ? "Todos os comentários atuais estão em destaque no mural ao lado. Publique o seu!"
+        : "Nenhum comentário ainda. Seja o primeiro a compartilhar sua experiência!";
       container.appendChild(empty);
       return;
     }
@@ -674,8 +679,8 @@
       wrap.appendChild(body);
       container.appendChild(wrap);
 
-      if (idx < 4) {
-        typewriterReveal(body, item.comment_text, idx * 240, 14);
+      if (idx < 3) {
+        typewriterReveal(body, item.comment_text, 160 + idx * 220, 14);
       } else {
         body.textContent = item.comment_text;
       }
@@ -687,10 +692,27 @@
       const resp = await fetch("/api/comments?tool=" + encodeURIComponent(toolId));
       const data = await resp.json();
       if (data && data.ok) {
-        renderCommentsList(listEl, data.items);
-        if (countEl) animateNumber(countEl, data.items.length, 400);
-        if (listEl && listEl.id === "comments-list") {
-          renderFloatingComments(data.items);
+        const allItems = data.items || [];
+        if (countEl) animateNumber(countEl, allItems.length, 400);
+
+        const muralEl = listEl && listEl.id === "comments-list" ? document.getElementById("comments-mural") : null;
+        const layoutEl = muralEl ? muralEl.closest(".comments-layout") : null;
+
+        if (muralEl) {
+          if (allItems.length === 0) {
+            muralEl.hidden = true;
+            if (layoutEl) layoutEl.classList.add("is-empty");
+            renderCommentsList(listEl, [], false);
+          } else {
+            if (layoutEl) layoutEl.classList.remove("is-empty");
+            const muralItems = selectMuralComments(allItems);
+            const muralIds = new Set(muralItems.map((it) => it.id));
+            const remaining = allItems.filter((it) => !muralIds.has(it.id));
+            renderMuralComments(muralEl, muralItems);
+            renderCommentsList(listEl, remaining, muralItems.length > 0);
+          }
+        } else {
+          renderCommentsList(listEl, allItems, false);
         }
       }
     } catch {}

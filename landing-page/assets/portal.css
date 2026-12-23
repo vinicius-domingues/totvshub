@@ -2333,8 +2333,101 @@ main { flex: 1; position: relative; }
 
 .comments-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .comments-layout { grid-template-columns: 1fr; }
+}
+
+.comments-layout.is-empty {
   grid-template-columns: 1fr;
-  gap: 1.1rem;
+}
+
+.comments-mural {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.95rem;
+  padding: 1.15rem;
+  border-radius: 16px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--border));
+  background:
+    radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 55%),
+    radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    color-mix(in srgb, var(--surface) 78%, transparent);
+  min-height: 290px;
+}
+
+.comments-mural[hidden] { display: none; }
+
+.mural-card {
+  position: relative;
+  flex: 1 1 calc(50% - 0.6rem);
+  min-width: 195px;
+  padding: 0.95rem 1.05rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--surface) 95%, transparent),
+    color-mix(in srgb, var(--surface-alt) 85%, transparent)
+  );
+  box-shadow: 0 14px 28px -16px rgba(0, 0, 0, 0.58);
+  transform: rotate(var(--rot, 0deg)) translateY(var(--yoff, 0px));
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, z-index 0s;
+}
+
+.mural-card::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.mural-card:hover {
+  transform: rotate(0deg) translateY(-4px) scale(1.02);
+  border-color: var(--accent);
+  box-shadow: 0 18px 34px -14px color-mix(in srgb, var(--accent) 45%, transparent);
+  z-index: 3;
+}
+
+.mural-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+
+.mural-card-author {
+  font-weight: 800;
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.mural-card-text {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.48;
+}
+
+.mural-card-date {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  opacity: 0.75;
 }
 
 .rating-10-picker {
@@ -2382,7 +2475,7 @@ main { flex: 1; position: relative; }
 
 #comments-list,
 #gem-comments-list {
-  max-height: 270px;
+  max-height: 310px;
   overflow-y: auto;
   padding-right: 0.45rem;
   scrollbar-width: thin;
