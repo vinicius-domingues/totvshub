@@ -11,7 +11,10 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const VERSION_FILE = path.join(ROOT_DIR, "telemetry-service", "versao.txt");
 const THEME_FILE = path.join(ROOT_DIR, "Theme", "UiTheme.cs");
 const RELEASES_JSON = path.join(ROOT_DIR, "landing-page", "releases_totvshub.json");
-const INDEX_HTML = path.join(ROOT_DIR, "landing-page", "index.html");
+const TARGET_HTML_FILES = [
+  path.join(ROOT_DIR, "landing-page", "index.html"),
+  process.env.CENTRAL_VINI_HTML || "E:\\Projects\\central-vini\\index.html"
+];
 
 const MONTHS_PT = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -151,32 +154,35 @@ function main() {
     console.log(`[CHANGELOG] Nova versao ${verTag} adicionada automaticamente em landing-page\\releases_totvshub.json`);
   }
 
-  if (!fs.existsSync(INDEX_HTML)) {
-    console.error("[CHANGELOG] landing-page\\index.html nao encontrado.");
-    process.exit(1);
-  }
-
-  const html = fs.readFileSync(INDEX_HTML, "utf8");
   const startMarker = "<!-- CHANGELOG:START -->";
   const endMarker = "<!-- CHANGELOG:END -->";
-  const startIdx = html.indexOf(startMarker);
-  const endIdx = html.indexOf(endMarker);
+  const cardsHtml = releases.map(renderReleaseCard).join("\n\n");
+  let updatedCount = 0;
 
-  if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
-    console.error("[CHANGELOG] Marcadores CHANGELOG:START / CHANGELOG:END nao encontrados em index.html.");
-    process.exit(1);
+  for (const htmlPath of TARGET_HTML_FILES) {
+    if (!htmlPath || !fs.existsSync(htmlPath)) continue;
+    const html = fs.readFileSync(htmlPath, "utf8");
+    const startIdx = html.indexOf(startMarker);
+    const endIdx = html.indexOf(endMarker);
+
+    if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
+      console.warn(`[CHANGELOG] Marcadores nao encontrados em ${htmlPath}`);
+      continue;
+    }
+
+    const updated =
+      html.slice(0, startIdx + startMarker.length) +
+      "\n" +
+      cardsHtml +
+      "\n          " +
+      html.slice(endIdx);
+
+    fs.writeFileSync(htmlPath, updated, "utf8");
+    updatedCount++;
+    console.log(`[CHANGELOG] Atualizado: ${htmlPath}`);
   }
 
-  const cardsHtml = releases.map(renderReleaseCard).join("\n\n");
-  const updated =
-    html.slice(0, startIdx + startMarker.length) +
-    "\n" +
-    cardsHtml +
-    "\n          " +
-    html.slice(endIdx);
-
-  fs.writeFileSync(INDEX_HTML, updated, "utf8");
-  console.log(`[CHANGELOG] Historico de Versoes atualizado no portal (${releases.length} releases, atual: ${verTag}).`);
+  console.log(`[CHANGELOG] Historico de Versoes sincronizado em ${updatedCount} portal(is) (${releases.length} releases, atual: ${verTag}).`);
 }
 
 main();
