@@ -7,15 +7,17 @@
   <title>VINICIUS DOMINGUES</title>
   <meta name="description" content="Ferramentas e soluções inteligentes para o dia a dia desenvolvidas por Vinicius Domingues.">
   <link rel="stylesheet" href="/vinicius.domingues/assets/portal.css">
-  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"dark";}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"vicecity";}catch(e){}</script>
 </head>
-<body data-tool-id="hub" data-tool-name="Geral">
-  <!-- HEADER: Left = VINICIUS DOMINGUES shimmer | Center = Green Eye live viewers | Right = Hamburger -->
+<body data-tool-id="hub" data-tool-name="Site">
   <header class="topbar">
     <div class="container topbar-grid">
       <div class="topbar-left">
         <a class="brand-link" href="/vinicius.domingues" aria-label="Início Vinicius Domingues">
-          <span class="brand-shimmer">VINICIUS DOMINGUES</span>
+          <span class="brand-wordmark">
+            <span class="brand-shimmer">VINICIUS</span>
+            <span class="dom-word" aria-label="DOMINGUES"><span class="dom-letter" style="--i:0">D</span><span class="dom-letter" style="--i:1">O</span><span class="dom-letter" style="--i:2">M</span><span class="dom-letter" style="--i:3">I</span><span class="dom-letter" style="--i:4">N</span><span class="dom-letter" style="--i:5">G</span><span class="dom-letter" style="--i:6">U</span><span class="dom-letter" style="--i:7">E</span><span class="dom-letter" style="--i:8">S</span></span>
+          </span>
         </a>
       </div>
 
@@ -31,7 +33,7 @@
       </div>
 
       <div class="topbar-right">
-        <button type="button" class="btn btn-outline btn-sm" data-open-suggest="Geral">
+        <button type="button" class="btn btn-outline btn-sm" data-open-suggest="Site">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
           </svg>
@@ -49,6 +51,41 @@
     </div>
   </header>
 
+  <!-- Letreiro infinito com parallax abaixo do header -->
+  <div class="marquee-bar" aria-label="Soluções disponíveis">
+    <div class="marquee-viewport">
+      <div class="marquee-parallax" data-marquee-parallax>
+        <div class="marquee-track">
+          <div class="marquee-group">
+            <a class="marquee-item" href="/vinicius.domingues/totvshub"><span class="marquee-dot is-app"></span>TOTVSHub</a>
+            <a class="marquee-item" href="/vinicius.domingues/contentmaker"><span class="marquee-dot is-platform"></span>TOTVS ContentMaker</a>
+            <a class="marquee-item" href="/vinicius.domingues/scope"><span class="marquee-dot is-scope"></span>TOTVS Scope</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Chatti v2</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Wisepaper</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Especialista Python</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Brainstone</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Antibad</a>
+            <a class="marquee-item" href="#ferramentas"><span class="marquee-dot is-gem"></span>Buddy da Lei</a>
+          </div>
+          <div class="marquee-group" aria-hidden="true">
+            <a class="marquee-item" href="/vinicius.domingues/totvshub" tabindex="-1"><span class="marquee-dot is-app"></span>TOTVSHub</a>
+            <a class="marquee-item" href="/vinicius.domingues/contentmaker" tabindex="-1"><span class="marquee-dot is-platform"></span>TOTVS ContentMaker</a>
+            <a class="marquee-item" href="/vinicius.domingues/scope" tabindex="-1"><span class="marquee-dot is-scope"></span>TOTVS Scope</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Chatti v2</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Wisepaper</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Especialista Python</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Brainstone</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Antibad</a>
+            <a class="marquee-item" href="#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Buddy da Lei</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="marquee-pause-btn" data-marquee-toggle aria-label="Pausar letreiro" title="Pausar letreiro">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    </button>
+  </div>
+
   <main>
     <section class="hero-shell">
       <div class="hero-ambient" aria-hidden="true"></div>
@@ -65,12 +102,16 @@
               <span class="stat-caption">Visualizações</span>
             </div>
             <div class="stat-item">
+              <span class="stat-num" id="stat-accesses-total" data-countup="{{ACCESSES_TOTAL}}">{{ACCESSES_TOTAL}}</span>
+              <span class="stat-caption">Acessos</span>
+            </div>
+            <div class="stat-item">
               <span class="stat-num" id="stat-downloads-total" data-countup="{{DOWNLOADS_TOTAL}}">{{DOWNLOADS_TOTAL}}</span>
               <span class="stat-caption">Downloads</span>
             </div>
             <div class="stat-item">
               <span class="stat-num" data-countup="9">9</span>
-              <span class="stat-caption">Soluções ativas</span>
+              <span class="stat-caption">Soluções</span>
             </div>
           </div>
 
@@ -92,7 +133,6 @@
 
     <section id="ferramentas" style="padding: 0.6rem 0 3.6rem;">
       <div class="container">
-        <!-- Sem titulo 'Ferramentas Disponíveis' (Item 11) — direto nos filtros Apps / Plataformas / Gems (Item 7) -->
         <div class="filter-bar reveal">
           <div class="filter-tabs" role="tablist" aria-label="Filtrar soluções por categoria">
             <button type="button" class="filter-tab active" role="tab" aria-selected="true" data-filter="all">
@@ -118,7 +158,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text">App</span>
-                <span class="ver-text">v{{VERSION}}</span>
               </div>
 
               <h2 class="card-title">TOTVSHub</h2>
@@ -135,10 +174,10 @@
               </div>
 
               <div class="card-actions">
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <a class="btn btn-primary btn-sm" href="/vinicius.domingues/totvshub">Conhecer</a>
-                  <a class="btn btn-outline btn-sm" href="/vinicius.domingues/totvshub/download/app" aria-label="Baixar TOTVSHub">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <div class="card-actions-group">
+                  <a class="btn btn-primary btn-sm card-primary-link" href="/vinicius.domingues/totvshub">Conhecer</a>
+                  <a class="btn btn-download btn-sm card-secondary-action" href="/vinicius.domingues/totvshub/download/app" aria-label="Baixar TOTVSHub">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                       <polyline points="7 10 12 15 17 10"/>
                       <line x1="12" y1="15" x2="12" y2="3"/>
@@ -158,14 +197,13 @@
             </div>
           </article>
 
-          <!-- PLATAFORMA 1: TOTVS ContentMaker (Sem online/visualizações - Item 15) -->
+          <!-- PLATAFORMA 1: TOTVS ContentMaker -->
           <article class="portal-card reveal" data-category="plataformas">
             <img class="card-bg-img" src="/vinicius.domingues/assets/contentmaker-preview.svg" alt="Interface do TOTVS ContentMaker" width="960" height="540">
             <div class="card-scrim" aria-hidden="true"></div>
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-platform">Plataforma</span>
-                <span class="ver-text">v2.4</span>
               </div>
 
               <h2 class="card-title">TOTVS ContentMaker</h2>
@@ -182,27 +220,34 @@
               </div>
 
               <div class="card-actions">
-                <a class="btn btn-primary btn-sm" href="/vinicius.domingues/contentmaker">Conhecer</a>
-                <a class="btn btn-outline btn-sm" href="http://contentmaker.totvs.io/" target="_blank" rel="noopener noreferrer">
-                  <span>Acessar</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                    <polyline points="15 3 21 3 21 9"/>
-                    <line x1="10" y1="14" x2="21" y2="3"/>
+                <div class="card-actions-group">
+                  <a class="btn btn-primary btn-sm card-primary-link" href="/vinicius.domingues/contentmaker">Conhecer</a>
+                  <a class="btn btn-access btn-sm card-secondary-action" href="http://contentmaker.totvs.io/" target="_blank" rel="noopener noreferrer" data-track-access="contentmaker">
+                    <span>Acessar</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                      <polyline points="15 3 21 3 21 9"/>
+                      <line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                  </a>
+                </div>
+                <span class="card-dl-stat" title="Total de acessos">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                   </svg>
-                </a>
+                  <span id="contentmaker-accesses" data-countup="{{CONTENTMAKER_ACCESSES}}">{{CONTENTMAKER_ACCESSES}}</span>
+                </span>
               </div>
             </div>
           </article>
 
-          <!-- PLATAFORMA 2: TOTVS Scope (Sem online/visualizações - Item 15) -->
+          <!-- PLATAFORMA 2: TOTVS Scope -->
           <article class="portal-card reveal" data-category="plataformas">
             <img class="card-bg-img" src="/vinicius.domingues/assets/scope-preview.svg" alt="Interface do TOTVS Scope" width="960" height="540">
             <div class="card-scrim" aria-hidden="true"></div>
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-scope">Plataforma</span>
-                <span class="ver-text">v2.1</span>
               </div>
 
               <h2 class="card-title">TOTVS Scope</h2>
@@ -219,27 +264,34 @@
               </div>
 
               <div class="card-actions">
-                <a class="btn btn-primary btn-sm" href="/vinicius.domingues/scope">Conhecer</a>
-                <a class="btn btn-outline btn-sm" href="https://scope.totvs.io/" target="_blank" rel="noopener noreferrer">
-                  <span>Acessar</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                    <polyline points="15 3 21 3 21 9"/>
-                    <line x1="10" y1="14" x2="21" y2="3"/>
+                <div class="card-actions-group">
+                  <a class="btn btn-primary btn-sm card-primary-link" href="/vinicius.domingues/scope">Conhecer</a>
+                  <a class="btn btn-access btn-sm card-secondary-action" href="https://scope.totvs.io/" target="_blank" rel="noopener noreferrer" data-track-access="scope">
+                    <span>Acessar</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                      <polyline points="15 3 21 3 21 9"/>
+                      <line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                  </a>
+                </div>
+                <span class="card-dl-stat" title="Total de acessos">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                   </svg>
-                </a>
+                  <span id="scope-accesses" data-countup="{{SCOPE_ACCESSES}}">{{SCOPE_ACCESSES}}</span>
+                </span>
               </div>
             </div>
           </article>
 
-          <!-- GEMS (Item 31) -->
+          <!-- GEMS -->
           <article class="portal-card reveal" data-category="gems">
             <img class="card-bg-img" src="/vinicius.domingues/assets/gem-preview.svg" alt="Gem Chatti v2" width="800" height="480" loading="lazy">
             <div class="card-scrim" aria-hidden="true"></div>
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v2.0</span>
               </div>
               <h2 class="card-title">Chatti v2</h2>
               <p class="card-desc">Cria a escala de chat para a quantia atual de analistas presentes.</p>
@@ -251,7 +303,7 @@
                 <span class="card-launch">Out 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-chatti-v2" data-gem-title="Chatti v2" data-gem-ver="v2.0" data-gem-launch="Out 2026" data-gem-desc="Cria a escala de chat para a quantia atual de analistas presentes, equilibrando turnos, pausas e cobertura de atendimento de forma justa e rápida.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-chatti-v2" data-gem-title="Chatti v2" data-gem-launch="Out 2026" data-gem-desc="Cria a escala de chat para a quantia atual de analistas presentes, equilibrando turnos, pausas e cobertura de atendimento de forma justa e rápida.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -262,7 +314,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v1.4</span>
               </div>
               <h2 class="card-title">Wisepaper</h2>
               <p class="card-desc">Verifica processos ágeis, especialista em DoR e DoD.</p>
@@ -274,7 +325,7 @@
                 <span class="card-launch">Set 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-wisepaper" data-gem-title="Wisepaper" data-gem-ver="v1.4" data-gem-launch="Set 2026" data-gem-desc="Verifica processos ágeis, especialista em Definition of Ready (DoR) e Definition of Done (DoD), garantindo histórias claras, critérios de aceite completos e entregas consistentes.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-wisepaper" data-gem-title="Wisepaper" data-gem-launch="Set 2026" data-gem-desc="Verifica processos ágeis, especialista em Definition of Ready (DoR) e Definition of Done (DoD), garantindo histórias claras, critérios de aceite completos e entregas consistentes.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -285,7 +336,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v1.5</span>
               </div>
               <h2 class="card-title">Especialista Python</h2>
               <p class="card-desc">Especialista na linguagem de programação Python e biblioteca Pandas.</p>
@@ -297,7 +347,7 @@
                 <span class="card-launch">Ago 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-python" data-gem-title="Especialista Python" data-gem-ver="v1.5" data-gem-launch="Ago 2026" data-gem-desc="Especialista na linguagem de programação Python e biblioteca Pandas, focado em scripts limpos, tratamento de planilhas, análise de dados e automações de alta performance.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-python" data-gem-title="Especialista Python" data-gem-launch="Ago 2026" data-gem-desc="Especialista na linguagem de programação Python e biblioteca Pandas, focado em scripts limpos, tratamento de planilhas, análise de dados e automações de alta performance.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -308,7 +358,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v1.2</span>
               </div>
               <h2 class="card-title">Brainstone</h2>
               <p class="card-desc">Gerador criativo de ideias.</p>
@@ -320,7 +369,7 @@
                 <span class="card-launch">Jul 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-brainstone" data-gem-title="Brainstone" data-gem-ver="v1.2" data-gem-launch="Jul 2026" data-gem-desc="Gerador criativo de ideias para desbloquear projetos, criar nomes, explorar abordagens fora da caixa e estruturar conceitos inovadores.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-brainstone" data-gem-title="Brainstone" data-gem-launch="Jul 2026" data-gem-desc="Gerador criativo de ideias para desbloquear projetos, criar nomes, explorar abordagens fora da caixa e estruturar conceitos inovadores.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -331,7 +380,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v1.6</span>
               </div>
               <h2 class="card-title">Antibad</h2>
               <p class="card-desc">Tratador de retornos ao cliente, tornando a escrita leve, garantindo diminuição de retornos de NPS baixos.</p>
@@ -343,7 +391,7 @@
                 <span class="card-launch">Out 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-antibad" data-gem-title="Antibad" data-gem-ver="v1.6" data-gem-launch="Out 2026" data-gem-desc="Tratador de retornos ao cliente, tornando a escrita leve, empática e objetiva, garantindo diminuição de retornos de NPS baixos.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-antibad" data-gem-title="Antibad" data-gem-launch="Out 2026" data-gem-desc="Tratador de retornos ao cliente, tornando a escrita leve, empática e objetiva, garantindo diminuição de retornos de NPS baixos.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -354,7 +402,6 @@
             <div class="card-content">
               <div class="card-meta-top">
                 <span class="cat-text is-gem">Gem</span>
-                <span class="ver-text">v1.3</span>
               </div>
               <h2 class="card-title">Buddy da Lei</h2>
               <p class="card-desc">Auxilia na estruturação fiscal para abertura de issues de legislação (PSCONSEG).</p>
@@ -366,7 +413,7 @@
                 <span class="card-launch">Nov 2026</span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-open-gem="gem-buddy-da-lei" data-gem-title="Buddy da Lei" data-gem-ver="v1.3" data-gem-launch="Nov 2026" data-gem-desc="Auxilia na estruturação fiscal e embasamento técnico para abertura de issues de legislação (PSCONSEG) com clareza e precisão.">Conhecer</button>
+                <button type="button" class="btn btn-primary btn-sm card-primary-link" data-open-gem="gem-buddy-da-lei" data-gem-title="Buddy da Lei" data-gem-launch="Nov 2026" data-gem-desc="Auxilia na estruturação fiscal e embasamento técnico para abertura de issues de legislação (PSCONSEG) com clareza e precisão.">Conhecer</button>
               </div>
             </div>
           </article>
@@ -375,18 +422,16 @@
     </section>
   </main>
 
-  <!-- Item 6: Clean footer sem 'Portal Vinicius Domingues • http://...' -->
   <footer>
     <div class="container footer-inner">
       <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
       <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
         <span>vinicius.domingues@totvs.com.br</span>
-        <button type="button" class="btn btn-ghost btn-sm" data-open-suggest="Geral">Sugerir melhoria</button>
       </div>
     </div>
   </footer>
 
-  <!-- DRAWER MENU (Item 12: Sanduíche mostrando 'Sobre' e 'Ferramentas') -->
+  <!-- DRAWER MENU -->
   <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
     <div class="nav-drawer-inner">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -423,7 +468,7 @@
       </nav>
 
       <div style="margin-top:auto;">
-        <button type="button" class="btn btn-primary" style="width:100%;" data-open-suggest="Geral">
+        <button type="button" class="btn btn-primary" style="width:100%;" data-open-suggest="Site">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
           </svg>
@@ -467,21 +512,17 @@
         <h2 id="gem-modal-title">Gem</h2>
         <div style="display:flex;gap:0.8rem;align-items:center;margin-top:0.2rem;font-size:0.8rem;color:var(--muted);">
           <span class="cat-text is-gem">Gem</span>
-          <span id="gem-modal-ver" class="ver-text">v1.0</span>
           <span id="gem-modal-launch"></span>
         </div>
       </div>
-      <button type="button" id="close-gem-btn" class="modal-close-btn" aria-label="Fechar">
+      <button type="button" id="close-gem-btn" class="modal-close-btn" aria-label="Fechar" autofocus>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
     </div>
     <div class="portal-modal-body">
-      <p id="gem-modal-desc" style="margin:0 0 1rem;color:var(--muted);font-size:0.93rem;"></p>
-      <div style="margin-bottom:1.2rem;">
-        <button type="button" id="gem-modal-suggest" class="btn btn-outline btn-sm">Sugerir melhoria nesta Gem</button>
-      </div>
+      <p id="gem-modal-desc" style="margin:0 0 1.2rem;color:var(--muted);font-size:0.93rem;"></p>
       <div style="border-top:1px solid var(--border);padding-top:1rem;">
         <strong style="display:block;font-size:0.9rem;margin-bottom:0.75rem;">Comentários</strong>
         <form id="gem-comment-form" style="margin-bottom:1rem;">
@@ -501,7 +542,7 @@
     </div>
   </dialog>
 
-  <!-- MODAL SUGERIR MELHORIA (Item 22 -> vinicius-domingues.db) -->
+  <!-- MODAL SUGERIR MELHORIA -->
   <dialog id="suggest-modal" class="portal-modal" aria-labelledby="suggest-modal-title">
     <div class="portal-modal-head">
       <h2 id="suggest-modal-title">Sugerir melhoria</h2>
@@ -521,6 +562,7 @@
         <div class="field-group">
           <label for="suggest-tool">Ferramenta</label>
           <select id="suggest-tool" class="field-select">
+            <option value="Site" selected>Site</option>
             <option value="Geral">Geral</option>
             <option value="TOTVSHub">TOTVSHub</option>
             <option value="TOTVS ContentMaker">TOTVS ContentMaker</option>

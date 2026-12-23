@@ -7,13 +7,12 @@
   <title>TOTVSHub - Vinicius Domingues</title>
   <meta name="description" content="TOTVSHub — Central desktop completa para gerenciar AppServer, DBAccess, SQL Server (SSMS), API Swagger, SmartView, License, Logs e Downloads.">
   <link rel="stylesheet" href="/vinicius.domingues/assets/portal.css">
-  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"dark";}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("vd_theme");document.documentElement.dataset.theme=t||"vicecity";}catch(e){}</script>
 </head>
 <body data-tool-id="totvshub" data-tool-name="TOTVSHub">
   <header class="topbar">
     <div class="container topbar-grid">
       <div class="topbar-left">
-        <!-- Item 28: Arrow Left icon only (sem '<- Portal') -->
         <a class="back-arrow-btn" href="/vinicius.domingues" aria-label="Voltar ao início" title="Voltar">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="19" y1="12" x2="5" y2="12"/>
@@ -22,7 +21,6 @@
         </a>
         <a class="subpage-brand-title" href="/vinicius.domingues/totvshub">
           <span>TOTVSHub</span>
-          <span class="ver-text">v{{VERSION}}</span>
         </a>
       </div>
 
@@ -38,13 +36,6 @@
       </div>
 
       <div class="topbar-right">
-        <button type="button" class="btn btn-outline btn-sm" data-open-suggest="TOTVSHub">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
-          </svg>
-          <span>Sugerir melhoria</span>
-        </button>
-
         <button type="button" id="open-menu-btn" class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-drawer">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="6" x2="20" y2="6"/>
@@ -56,8 +47,41 @@
     </div>
   </header>
 
+  <div class="marquee-bar" aria-label="Soluções disponíveis">
+    <div class="marquee-viewport">
+      <div class="marquee-parallax" data-marquee-parallax>
+        <div class="marquee-track">
+          <div class="marquee-group">
+            <a class="marquee-item" href="/vinicius.domingues/totvshub"><span class="marquee-dot is-app"></span>TOTVSHub</a>
+            <a class="marquee-item" href="/vinicius.domingues/contentmaker"><span class="marquee-dot is-platform"></span>TOTVS ContentMaker</a>
+            <a class="marquee-item" href="/vinicius.domingues/scope"><span class="marquee-dot is-scope"></span>TOTVS Scope</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Chatti v2</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Wisepaper</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Especialista Python</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Brainstone</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Antibad</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas"><span class="marquee-dot is-gem"></span>Buddy da Lei</a>
+          </div>
+          <div class="marquee-group" aria-hidden="true">
+            <a class="marquee-item" href="/vinicius.domingues/totvshub" tabindex="-1"><span class="marquee-dot is-app"></span>TOTVSHub</a>
+            <a class="marquee-item" href="/vinicius.domingues/contentmaker" tabindex="-1"><span class="marquee-dot is-platform"></span>TOTVS ContentMaker</a>
+            <a class="marquee-item" href="/vinicius.domingues/scope" tabindex="-1"><span class="marquee-dot is-scope"></span>TOTVS Scope</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Chatti v2</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Wisepaper</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Especialista Python</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Brainstone</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Antibad</a>
+            <a class="marquee-item" href="/vinicius.domingues#ferramentas" tabindex="-1"><span class="marquee-dot is-gem"></span>Buddy da Lei</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="marquee-pause-btn" data-marquee-toggle aria-label="Pausar letreiro" title="Pausar letreiro">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    </button>
+  </div>
+
   <main>
-    <!-- SPLIT HERO: Left = Wide Title + Single Clean Download (sem Corp) | Right = Summarized Features (Item 14, 16, 17, 25, 26) -->
     <section class="hero-shell">
       <div class="hero-ambient" aria-hidden="true"></div>
       <div class="container">
@@ -69,25 +93,18 @@
             </p>
 
             <div class="tool-hero-actions">
-              <a class="btn btn-primary" href="/vinicius.domingues/totvshub/download/app">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <a class="btn btn-download" href="/vinicius.domingues/totvshub/download/app">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/>
                   <line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
                 <span>Baixar TOTVSHub.exe ({{APP_SIZE}})</span>
               </a>
-
-              <button type="button" class="btn btn-outline" data-open-suggest="TOTVSHub">
-                <span>Sugerir melhoria</span>
-              </button>
             </div>
 
             <div class="tool-hero-meta">
               <span>Windows 10 / 11 (x64)</span>
-              <span>Executável único protegido • Sem dependências</span>
-              <span>Atualização automática integrada</span>
-              <span>SHA-256: <code>{{APP_SHA_SHORT}}</code></span>
               <span><strong id="totvshub-downloads" data-countup="{{TOTVSHUB_DOWNLOADS}}">{{TOTVSHUB_DOWNLOADS}}</strong> downloads</span>
             </div>
 
@@ -105,38 +122,47 @@
             </div>
           </div>
 
-          <!-- Item 25: Resumo das funcionalidades ao lado direito do Hero -->
           <aside class="hero-summary-box reveal" aria-label="Resumo de funcionalidades">
-            <div class="hero-summary-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <div class="hero-summary-item" style="--item-accent:#00f5d4;">
+              <span class="hero-summary-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </span>
               <div>
                 <strong>Monitoramento, Erros/Avisos e Histórico</strong>
                 <span>CPU, RAM, alertas de erro em tempo real e linha do tempo de eventos das instâncias e do banco.</span>
               </div>
             </div>
-            <div class="hero-summary-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            <div class="hero-summary-item" style="--item-accent:#38bdf8;">
+              <span class="hero-summary-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </span>
               <div>
                 <strong>SQL Server (SSMS), Backups e Facilitadores</strong>
                 <span>Consultas rápidas, gestão visual de backups .bak, transações e locks e facilitadores do dicionário Protheus.</span>
               </div>
             </div>
-            <div class="hero-summary-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <div class="hero-summary-item" style="--item-accent:#ff2a85;">
+              <span class="hero-summary-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </span>
               <div>
                 <strong>TOTVSHub API Swagger e Ferramentas</strong>
                 <span>Testador REST integrado com carteira de APIs TOTVS e atalhos rápidos para Postman, Supportens, VS Code e portais.</span>
               </div>
             </div>
-            <div class="hero-summary-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <div class="hero-summary-item" style="--item-accent:#ff9e00;">
+              <span class="hero-summary-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              </span>
               <div>
                 <strong>AppServer, Editor .ini e Logs Multi-Tag</strong>
                 <span>Controle de múltiplos ambientes, parada forçada de serviços travados, editor visual e filtros inteligentes de logs.</span>
               </div>
             </div>
-            <div class="hero-summary-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <div class="hero-summary-item" style="--item-accent:#a855f7;">
+              <span class="hero-summary-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </span>
               <div>
                 <strong>Central de Downloads, Bundles e D-1</strong>
                 <span>Baixe Bundles Protheus, RPO D-1, AppServer, DBAccess e Expedição Contínua com acoplamento automatizado.</span>
@@ -147,7 +173,6 @@
       </div>
     </section>
 
-    <!-- ITEM 20: GUIA RAPIDO MAIS PRA CIMA (Logo abaixo do Hero, sem eyebrow kicker) -->
     <section id="instalacao" class="page-section">
       <div class="container">
         <h2 class="section-title-single reveal">Pronto para usar em 3 passos</h2>
@@ -171,16 +196,15 @@
       </div>
     </section>
 
-    <!-- ITEM 29: SIMULADOR INTERATIVO DA INTERFACE COM ABAS CLICAVEIS -->
     <section id="interface" class="page-section">
       <div class="container">
-        <h2 class="section-title-single reveal">Experimente a interface interativa</h2>
+        <h2 class="section-title-single reveal">Prévia do aplicativo</h2>
 
         <div id="totvshub-sim" class="sim-window reveal">
           <div class="sim-titlebar">
             <div class="sim-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-            <span>TOTVSHub — Simulador interativo (clique nas abas e botões)</span>
-            <span class="ver-text">v{{VERSION}}</span>
+            <span>TOTVSHub — Prévia interativa</span>
+            <span></span>
           </div>
 
           <div class="sim-shell">
@@ -194,7 +218,6 @@
             </div>
 
             <div class="sim-body">
-              <!-- TAB 1: MONITORAMENTO -->
               <div class="sim-panel active" data-sim-panel="mon">
                 <div class="sim-panel-head">
                   <h4>Monitoramento em tempo real</h4>
@@ -223,7 +246,6 @@
 [WARNING] 11:42:11 — Consulta em SD2010 levou 1.42s acima do limite monitorado</pre>
               </div>
 
-              <!-- TAB 2: APPSERVER -->
               <div class="sim-panel" data-sim-panel="app">
                 <div class="sim-panel-head">
                   <h4>Ambientes AppServer</h4>
@@ -249,7 +271,6 @@
                 </div>
               </div>
 
-              <!-- TAB 3: SQL / SSMS -->
               <div class="sim-panel" data-sim-panel="ssms">
                 <div class="sim-panel-head">
                   <h4>SQL Server (SSMS) — Facilitadores Protheus</h4>
@@ -277,7 +298,6 @@ ORDER BY X3_ORDEM;</pre>
                 </div>
               </div>
 
-              <!-- TAB 4: API SWAGGER -->
               <div class="sim-panel" data-sim-panel="api">
                 <div class="sim-panel-head">
                   <h4>TOTVSHub API Swagger</h4>
@@ -289,7 +309,6 @@ ORDER BY X3_ORDEM;</pre>
                 <pre id="sim-api-resp" class="sim-code">Clique em "Enviar Requisição" para testar o retorno JSON da API TOTVS.</pre>
               </div>
 
-              <!-- TAB 5: LOGS -->
               <div class="sim-panel" data-sim-panel="logs">
                 <div class="sim-panel-head">
                   <h4>Logs com seleção múltipla de tags</h4>
@@ -302,7 +321,6 @@ ORDER BY X3_ORDEM;</pre>
                 <pre id="sim-logs-output" class="sim-code"></pre>
               </div>
 
-              <!-- TAB 6: HISTORICO -->
               <div class="sim-panel" data-sim-panel="hist">
                 <div class="sim-panel-head">
                   <h4>Linha do tempo — Histórico de Eventos</h4>
@@ -318,7 +336,6 @@ ORDER BY X3_ORDEM;</pre>
       </div>
     </section>
 
-    <!-- ITEM 19 & 24: HISTORICO DE VERSOES TODO RETRAIDO (DESIGN E FUNCIONALIDADES) -->
     <section id="historico" class="page-section">
       <div class="container">
         <h2 class="section-title-single reveal">Histórico de Versões — O que teve de bom em cada release</h2>
@@ -405,7 +422,6 @@ ORDER BY X3_ORDEM;</pre>
       </div>
     </section>
 
-    <!-- ITEM 23: COMENTARIOS NA FERRAMENTA -->
     <section id="comentarios" class="page-section">
       <div class="container">
         <h2 class="section-title-single reveal">Comentários (<span id="comments-count">0</span>)</h2>
@@ -439,12 +455,10 @@ ORDER BY X3_ORDEM;</pre>
       <span class="brand-shimmer" style="font-size:0.9rem;">VINICIUS DOMINGUES</span>
       <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;">
         <span>vinicius.domingues@totvs.com.br</span>
-        <button type="button" class="btn btn-ghost btn-sm" data-open-suggest="TOTVSHub">Sugerir melhoria</button>
       </div>
     </div>
   </footer>
 
-  <!-- DRAWER, SOBRE & SUGERIR MELHORIA -->
   <dialog id="nav-drawer" class="nav-drawer" aria-label="Menu de navegação">
     <div class="nav-drawer-inner">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -461,9 +475,6 @@ ORDER BY X3_ORDEM;</pre>
         <a class="drawer-link" href="/vinicius.domingues/contentmaker" data-close-drawer><span>TOTVS ContentMaker</span><span class="cat-text is-platform">Plataforma</span></a>
         <a class="drawer-link" href="/vinicius.domingues/scope" data-close-drawer><span>TOTVS Scope</span><span class="cat-text is-scope">Plataforma</span></a>
       </nav>
-      <div style="margin-top:auto;">
-        <button type="button" class="btn btn-primary" style="width:100%;" data-open-suggest="TOTVSHub">Sugerir melhoria</button>
-      </div>
     </div>
   </dialog>
 
@@ -484,49 +495,6 @@ ORDER BY X3_ORDEM;</pre>
       </div>
       <p style="margin:0 0 0.8rem;font-size:0.92rem;color:var(--muted);">Criador de aplicativos, plataformas web e assistentes de IA voltados à produtividade técnica no ecossistema TOTVS.</p>
       <p style="margin:0;font-size:0.86rem;color:var(--muted);">Contato: <strong style="color:var(--text);">vinicius.domingues@totvs.com.br</strong></p>
-    </div>
-  </dialog>
-
-  <dialog id="suggest-modal" class="portal-modal" aria-labelledby="suggest-modal-title">
-    <div class="portal-modal-head">
-      <h2 id="suggest-modal-title">Sugerir melhoria</h2>
-      <button type="button" id="close-suggest-btn" class="modal-close-btn" aria-label="Fechar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div class="portal-modal-body">
-      <form id="suggest-form">
-        <div class="field-group">
-          <label for="suggest-name">Seu nome *</label>
-          <input id="suggest-name" class="field-input" type="text" required placeholder="Como podemos te chamar?" autofocus>
-        </div>
-        <div class="field-group">
-          <label for="suggest-tool">Ferramenta</label>
-          <select id="suggest-tool" class="field-select">
-            <option value="TOTVSHub" selected>TOTVSHub</option>
-            <option value="TOTVS ContentMaker">TOTVS ContentMaker</option>
-            <option value="TOTVS Scope">TOTVS Scope</option>
-            <option value="Geral">Geral</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label>Nota</label>
-          <input type="hidden" id="suggest-rating" value="5">
-          <div class="star-picker" role="radiogroup" aria-label="Nota de 1 a 5">
-            <button type="button" class="star-btn active" data-star="1" aria-label="1 estrela"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
-            <button type="button" class="star-btn active" data-star="2" aria-label="2 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
-            <button type="button" class="star-btn active" data-star="3" aria-label="3 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
-            <button type="button" class="star-btn active" data-star="4" aria-label="4 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
-            <button type="button" class="star-btn active" data-star="5" aria-label="5 estrelas"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21.1l1.2-6.9-5-4.9 7-1L12 2z"/></svg></button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label for="suggest-text">Sua sugestão *</label>
-          <textarea id="suggest-text" class="field-textarea" required placeholder="O que podemos melhorar no TOTVSHub?"></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Enviar sugestão</button>
-        <div id="suggest-feedback" class="form-feedback"></div>
-      </form>
     </div>
   </dialog>
 

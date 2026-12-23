@@ -32,7 +32,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS tool_stats (
     tool_id TEXT PRIMARY KEY,
     views INTEGER NOT NULL DEFAULT 0,
-    downloads INTEGER NOT NULL DEFAULT 0
+    downloads INTEGER NOT NULL DEFAULT 0,
+    accesses INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS file_downloads (
     file_key TEXT PRIMARY KEY,
@@ -45,6 +46,20 @@ db.exec(`
     file_key TEXT NOT NULL,
     ip TEXT,
     created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS access_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tool_id TEXT NOT NULL,
+    target_url TEXT,
+    ip TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS daily_views (
+    day_key TEXT NOT NULL,
+    visitor_key TEXT NOT NULL,
+    tool_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (day_key, visitor_key, tool_id)
   );
   CREATE TABLE IF NOT EXISTS suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,21 +94,34 @@ try {
   }
 } catch {}
 
+// Garante coluna accesses em bancos existentes
+try {
+  db.exec("ALTER TABLE tool_stats ADD COLUMN accesses INTEGER NOT NULL DEFAULT 0;");
+} catch {}
+
 // Garante registros iniciais
-db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('hub', 0, 0)").run();
-db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('totvshub', 0, 0)").run();
-db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('contentmaker', 0, 0)").run();
-db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads) VALUES ('scope', 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('hub', 0, 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('totvshub', 0, 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('contentmaker', 0, 0, 0)").run();
+db.prepare("INSERT OR IGNORE INTO tool_stats (tool_id, views, downloads, accesses) VALUES ('scope', 0, 0, 0)").run();
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub.exe', 'totvshub', 0)").run();
 db.prepare("INSERT OR IGNORE INTO file_downloads (file_key, tool_id, downloads) VALUES ('TOTVSHub_Corp.exe', 'totvshub', 0)").run();
 
 const stmtIncView = db.prepare(`
-  INSERT INTO tool_stats (tool_id, views, downloads) VALUES (?, 1, 0)
+  INSERT INTO tool_stats (tool_id, views, downloads, accesses) VALUES (?, 1, 0, 0)
   ON CONFLICT(tool_id) DO UPDATE SET views = views + 1
 `);
+const stmtInsertDailyView = db.prepare(`
+  INSERT OR IGNORE INTO daily_views (day_key, visitor_key, tool_id, created_at)
+  VALUES (?, ?, ?, ?)
+`);
 const stmtIncToolDl = db.prepare(`
-  INSERT INTO tool_stats (tool_id, views, downloads) VALUES (?, 0, 1)
+  INSERT INTO tool_stats (tool_id, views, downloads, accesses) VALUES (?, 0, 1, 0)
   ON CONFLICT(tool_id) DO UPDATE SET downloads = downloads + 1
+`);
+const stmtIncToolAccess = db.prepare(`
+  INSERT INTO tool_stats (tool_id, views, downloads, accesses) VALUES (?, 0, 0, 1)
+  ON CONFLICT(tool_id) DO UPDATE SET accesses = accesses + 1
 `);
 const stmtIncFileDl = db.prepare(`
   INSERT INTO file_downloads (file_key, tool_id, downloads) VALUES (?, ?, 1)
@@ -102,8 +130,59 @@ const stmtIncFileDl = db.prepare(`
 const stmtLogDl = db.prepare(`
   INSERT INTO download_events (tool_id, file_key, ip, created_at) VALUES (?, ?, ?, ?)
 `);
-const stmtGetAllToolStats = db.prepare("SELECT tool_id, views, downloads FROM tool_stats");
+const stmtLogAccess = db.prepare(`
+  INSERT INTO access_events (tool_id, target_url, ip, created_at) VALUES (?, ?, ?, ?)
+`);
+const stmtGetAllToolStats = db.prepare("SELECT tool_id, views, downloads, accesses FROM tool_stats");
 const stmtGetAllFileDl = db.prepare("SELECT file_key, tool_id, downloads FROM file_downloads");
+
+function getLocalDayKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseCookies(req) {
+  const map = {};
+  const raw = String(req.headers.cookie || "");
+  if (!raw) return map;
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+function getVisitorKey(req, explicitVisitorId) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  const ua = String(req.headers["user-agent"] || "").slice(0, 180);
+  const seed = explicitVisitorId ? `vid:${explicitVisitorId}` : `ipua:${ip}|${ua}`;
+  return crypto.createHash("sha256").update(seed).digest("hex").slice(0, 20);
+}
+
+function recordUniqueDailyView(req, toolId, explicitVisitorId) {
+  const dayKey = getLocalDayKey();
+  const safeTool = String(toolId || "hub").trim().toLowerCase().slice(0, 50) || "hub";
+  const cookieName = `vd_dv_${safeTool.replace(/[^a-z0-9_-]/g, "_")}`;
+  const cookies = parseCookies(req);
+  if (cookies[cookieName] === dayKey) {
+    return { counted: false, cookieHeader: null, dayKey };
+  }
+  const visitorKey = getVisitorKey(req, explicitVisitorId);
+  const info = stmtInsertDailyView.run(dayKey, visitorKey, safeTool, new Date().toISOString());
+  const counted = Boolean(info && info.changes > 0);
+  if (counted) {
+    stmtIncView.run(safeTool);
+    broadcastStats();
+  }
+  const cookieHeader = `${cookieName}=${encodeURIComponent(dayKey)}; Path=/; Max-Age=86400; SameSite=Lax`;
+  return { counted, cookieHeader, dayKey };
+}
 
 const stmtInsertSuggestion = db.prepare(`
   INSERT INTO suggestions (created_at, tool_id, author_name, rating, suggestion)
@@ -156,19 +235,23 @@ function buildStatsSnapshot() {
   const tools = {};
   let totalViews = 0;
   let totalDownloads = 0;
+  let totalAccesses = 0;
 
   for (const r of rows) {
+    const acc = Number(r.accesses || 0);
     tools[r.tool_id] = {
       views: r.views,
       downloads: r.downloads,
+      accesses: acc,
       online: online.byTool[r.tool_id] || 0
     };
     totalViews += r.views;
     totalDownloads += r.downloads;
+    totalAccesses += acc;
   }
 
   for (const [k, cnt] of Object.entries(online.byTool)) {
-    if (!tools[k]) tools[k] = { views: 0, downloads: 0, online: cnt };
+    if (!tools[k]) tools[k] = { views: 0, downloads: 0, accesses: 0, online: cnt };
   }
 
   const files = {};
@@ -185,6 +268,7 @@ function buildStatsSnapshot() {
     onlineTotal: online.total,
     totalViews,
     totalDownloads,
+    totalAccesses,
     tools,
     files,
     commentsCount,
@@ -361,6 +445,47 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, buildStatsSnapshot());
   }
 
+  // API: Registro de visualizacao unica por dia/pessoa
+  if (pathname === "/api/track/view" && req.method === "POST") {
+    try {
+      const body = await readJsonBody(req);
+      const toolId = String(body.tool_id || "hub").trim().toLowerCase().slice(0, 60) || "hub";
+      const visitorId = String(body.visitor_id || "").trim().slice(0, 64);
+      const result = recordUniqueDailyView(req, toolId, visitorId);
+      const headers = {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*"
+      };
+      if (result.cookieHeader) headers["Set-Cookie"] = result.cookieHeader;
+      res.writeHead(200, headers);
+      return res.end(JSON.stringify({ ok: true, counted: result.counted, day: result.dayKey, stats: buildStatsSnapshot() }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "Erro ao registrar view." });
+    }
+  }
+
+  // API: Registro de acessos a plataformas, apps e gems
+  if (pathname === "/api/track/access" && req.method === "POST") {
+    try {
+      const body = await readJsonBody(req);
+      const toolId = String(body.tool_id || "hub").trim().toLowerCase().slice(0, 60) || "hub";
+      const targetUrl = String(body.target_url || "").trim().slice(0, 300);
+      stmtIncToolAccess.run(toolId);
+      stmtLogAccess.run(toolId, targetUrl, String(req.socket.remoteAddress || ""), new Date().toISOString());
+      broadcastStats();
+      const snap = buildStatsSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        tool_id: toolId,
+        accesses: (snap.tools[toolId] && snap.tools[toolId].accesses) || 0,
+        totalAccesses: snap.totalAccesses
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "Erro ao registrar acesso." });
+    }
+  }
+
   // Manifesto de auto-update do TOTVSHub
   if (pathname === "/api/totvshub/version" || pathname === TOTVSHUB_PATH + "/version.json" || pathname === "/api/version") {
     const version = readAppVersion();
@@ -478,26 +603,34 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Hub principal: /viniciusdomingues
+  // Hub principal: /vinicius.domingues
   if (pathname === HUB_PATH || pathname === HUB_PATH + "/") {
     try {
+      let viewCookie = null;
       if (req.method === "GET") {
-        stmtIncView.run("hub");
-        broadcastStats();
+        const resView = recordUniqueDailyView(req, "hub", "");
+        viewCookie = resView.cookieHeader;
       }
       const version = readAppVersion();
       const snap = buildStatsSnapshot();
-      const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0 };
+      const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0, accesses: 0 };
+      const cm = snap.tools.contentmaker || { online: 0, views: 0, downloads: 0, accesses: 0 };
+      const sc = snap.tools.scope || { online: 0, views: 0, downloads: 0, accesses: 0 };
 
       const html = renderHtml(HUB_HTML_PATH, {
         VERSION: version,
         ONLINE_TOTAL: snap.onlineTotal,
         VIEWS_TOTAL: snap.totalViews,
+        ACCESSES_TOTAL: snap.totalAccesses,
         DOWNLOADS_TOTAL: snap.totalDownloads,
-        TOTVSHUB_DOWNLOADS: th.downloads
+        TOTVSHUB_DOWNLOADS: th.downloads,
+        CONTENTMAKER_ACCESSES: cm.accesses,
+        SCOPE_ACCESSES: sc.accesses
       });
 
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+      if (viewCookie) headers["Set-Cookie"] = viewCookie;
+      res.writeHead(200, headers);
       return res.end(html);
     } catch (err) {
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
@@ -505,17 +638,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Pagina TOTVSHub: /viniciusdomingues/totvshub (versao unica sem citar Corp — serve binario asInvoker sem UAC)
+  // Pagina TOTVSHub: /vinicius.domingues/totvshub
   if (pathname === TOTVSHUB_PATH || pathname === TOTVSHUB_PATH + "/") {
     try {
+      let viewCookie = null;
       if (req.method === "GET") {
-        stmtIncView.run("totvshub");
-        broadcastStats();
+        const resView = recordUniqueDailyView(req, "totvshub", "");
+        viewCookie = resView.cookieHeader;
       }
       const version = readAppVersion();
       const appMeta = getFileMeta(resolveBinary("app"));
       const snap = buildStatsSnapshot();
-      const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0 };
+      const th = snap.tools.totvshub || { online: 0, views: 0, downloads: 0, accesses: 0 };
 
       const html = renderHtml(TOTVSHUB_HTML_PATH, {
         VERSION: version,
@@ -523,10 +657,13 @@ const server = http.createServer(async (req, res) => {
         APP_SIZE: appMeta.size,
         APP_SHA: appMeta.sha256,
         APP_SHA_SHORT: appMeta.sha256.slice(0, 16) + "...",
-        TOTVSHUB_DOWNLOADS: th.downloads
+        TOTVSHUB_DOWNLOADS: th.downloads,
+        TOTVSHUB_ACCESSES: th.accesses
       });
 
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+      if (viewCookie) headers["Set-Cookie"] = viewCookie;
+      res.writeHead(200, headers);
       return res.end(html);
     } catch (err) {
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
@@ -534,18 +671,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Pagina ContentMaker: /viniciusdomingues/contentmaker
+  // Pagina ContentMaker: /vinicius.domingues/contentmaker
   if (pathname === CONTENTMAKER_PATH || pathname === CONTENTMAKER_PATH + "/") {
     try {
+      let viewCookie = null;
       if (req.method === "GET") {
-        stmtIncView.run("contentmaker");
-        broadcastStats();
+        const resView = recordUniqueDailyView(req, "contentmaker", "");
+        viewCookie = resView.cookieHeader;
       }
       const snap = buildStatsSnapshot();
+      const cm = snap.tools.contentmaker || { accesses: 0 };
       const html = renderHtml(CONTENTMAKER_HTML_PATH, {
-        ONLINE_TOTAL: snap.onlineTotal
+        ONLINE_TOTAL: snap.onlineTotal,
+        CONTENTMAKER_ACCESSES: cm.accesses
       });
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+      if (viewCookie) headers["Set-Cookie"] = viewCookie;
+      res.writeHead(200, headers);
       return res.end(html);
     } catch (err) {
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
@@ -553,18 +695,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Pagina Scope: /viniciusdomingues/scope
+  // Pagina Scope: /vinicius.domingues/scope
   if (pathname === SCOPE_PATH || pathname === SCOPE_PATH + "/") {
     try {
+      let viewCookie = null;
       if (req.method === "GET") {
-        stmtIncView.run("scope");
-        broadcastStats();
+        const resView = recordUniqueDailyView(req, "scope", "");
+        viewCookie = resView.cookieHeader;
       }
       const snap = buildStatsSnapshot();
+      const sc = snap.tools.scope || { accesses: 0 };
       const html = renderHtml(SCOPE_HTML_PATH, {
-        ONLINE_TOTAL: snap.onlineTotal
+        ONLINE_TOTAL: snap.onlineTotal,
+        SCOPE_ACCESSES: sc.accesses
       });
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+      if (viewCookie) headers["Set-Cookie"] = viewCookie;
+      res.writeHead(200, headers);
       return res.end(html);
     } catch (err) {
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });

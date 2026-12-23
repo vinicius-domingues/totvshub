@@ -19,7 +19,7 @@
       const saved = localStorage.getItem("vd_theme");
       if (saved && THEMES.some((t) => t.id === saved)) return saved;
     } catch {}
-    return "dark";
+    return "vicecity";
   }
 
   function applyTheme(themeId) {
@@ -509,30 +509,20 @@
       });
     });
 
-    // Gem modal with comments
+    // Gem modal with comments (sem redirecionar para Sugerir melhoria)
     const gemModal = document.getElementById("gem-modal");
     if (!gemModal) return;
     wireDialogBackdropClose(gemModal);
 
     const gemTitle = document.getElementById("gem-modal-title");
     const gemDesc = document.getElementById("gem-modal-desc");
-    const gemVer = document.getElementById("gem-modal-ver");
     const gemLaunch = document.getElementById("gem-modal-launch");
-    const gemSuggestBtn = document.getElementById("gem-modal-suggest");
     const gemCloseBtn = document.getElementById("close-gem-btn");
     const gemList = document.getElementById("gem-comments-list");
     const gemForm = document.getElementById("gem-comment-form");
     let currentGemId = "";
 
     if (gemCloseBtn) gemCloseBtn.addEventListener("click", () => gemModal.close());
-
-    if (gemSuggestBtn) {
-      gemSuggestBtn.addEventListener("click", () => {
-        const name = gemTitle.textContent || "Gem";
-        gemModal.close();
-        if (window.openSuggestModal) window.openSuggestModal(name);
-      });
-    }
 
     if (gemForm) {
       gemForm.addEventListener("submit", async (e) => {
@@ -568,18 +558,131 @@
     }
 
     document.querySelectorAll("[data-open-gem]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         currentGemId = btn.dataset.openGem;
-        gemTitle.textContent = btn.dataset.gemTitle || "";
-        gemDesc.textContent = btn.dataset.gemDesc || "";
-        gemVer.textContent = btn.dataset.gemVer || "v1.0";
-        gemLaunch.textContent = btn.dataset.gemLaunch || "";
+        if (gemTitle) gemTitle.textContent = btn.dataset.gemTitle || "";
+        if (gemDesc) gemDesc.textContent = btn.dataset.gemDesc || "";
+        if (gemLaunch) gemLaunch.textContent = btn.dataset.gemLaunch || "";
         const fbEl = gemForm ? gemForm.querySelector(".form-feedback") : null;
         if (fbEl) { fbEl.textContent = ""; fbEl.className = "form-feedback"; }
         gemModal.showModal();
         loadComments(currentGemId, gemList, null);
+        trackAccess(currentGemId, "");
       });
     });
+  }
+
+  // =========================================================================
+  // 7B. CONTABILIZACAO DE ACESSOS + FLAG DIARIA DE VISUALIZACAO UNICA
+  // =========================================================================
+  function getTodayKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function getOrCreateVisitorId() {
+    try {
+      let vid = localStorage.getItem("vd_visitor_id");
+      if (!vid) {
+        vid = "v_" + Math.random().toString(36).slice(2) + "_" + Date.now().toString(36);
+        localStorage.setItem("vd_visitor_id", vid);
+      }
+      return vid;
+    } catch {
+      return "";
+    }
+  }
+
+  function initDailyViewFlag(toolId) {
+    const key = (toolId || "hub").toLowerCase();
+    const today = getTodayKey();
+    const lsKey = "vd_daily_view_" + key;
+    const ssKey = "vd_session_view_" + key;
+
+    try {
+      const seenDay = localStorage.getItem(lsKey) || sessionStorage.getItem(ssKey);
+      if (seenDay === today) {
+        return; // Ja contabilizado hoje para esta pessoa
+      }
+      localStorage.setItem(lsKey, today);
+      sessionStorage.setItem(ssKey, today);
+    } catch {}
+
+    const visitorId = getOrCreateVisitorId();
+    fetch("/api/track/view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tool_id: key, visitor_id: visitorId }),
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function trackAccess(toolId, targetUrl) {
+    const payload = JSON.stringify({
+      tool_id: (toolId || "hub").toLowerCase(),
+      target_url: targetUrl || ""
+    });
+    try {
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payload], { type: "application/json" });
+        if (navigator.sendBeacon("/api/track/access", blob)) return;
+      }
+    } catch {}
+    fetch("/api/track/access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function initAccessTracking() {
+    document.querySelectorAll("[data-track-access]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const tool = el.dataset.trackAccess;
+        const href = el.getAttribute("href") || "";
+        trackAccess(tool, href);
+      });
+    });
+  }
+
+  // =========================================================================
+  // 7C. LETREIRO INFINITO COM PARALLAX + CONTROLE DE PAUSA (WCAG 2.2.2)
+  // =========================================================================
+  function initMarqueeParallax() {
+    const bar = document.querySelector(".marquee-bar");
+    const parallaxEl = document.querySelector("[data-marquee-parallax]");
+    const toggleBtn = document.querySelector("[data-marquee-toggle]");
+    if (!bar) return;
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        const paused = bar.classList.toggle("is-paused");
+        toggleBtn.setAttribute("aria-label", paused ? "Retomar letreiro" : "Pausar letreiro");
+        toggleBtn.setAttribute("title", paused ? "Retomar letreiro" : "Pausar letreiro");
+        toggleBtn.innerHTML = paused
+          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+          : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+      });
+    }
+
+    if (parallaxEl && !reducedMotion) {
+      let ticking = false;
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const shift = -(window.scrollY * 0.18) % 180;
+          parallaxEl.style.setProperty("--marquee-shift", shift.toFixed(1) + "px");
+          ticking = false;
+        });
+      }, { passive: true });
+    }
   }
 
   // =========================================================================
@@ -598,12 +701,25 @@
         const viewsEl = document.getElementById("stat-views-total");
         if (viewsEl) animateNumber(viewsEl, data.totalViews, 520);
 
+        const accEl = document.getElementById("stat-accesses-total");
+        if (accEl) animateNumber(accEl, data.totalAccesses, 520);
+
         const dlsEl = document.getElementById("stat-downloads-total");
         if (dlsEl) animateNumber(dlsEl, data.totalDownloads, 520);
 
         const thDlEl = document.getElementById("totvshub-downloads");
         if (thDlEl && data.tools && data.tools.totvshub) {
           animateNumber(thDlEl, data.tools.totvshub.downloads, 520);
+        }
+
+        const cmAccEl = document.getElementById("contentmaker-accesses");
+        if (cmAccEl && data.tools && data.tools.contentmaker) {
+          animateNumber(cmAccEl, data.tools.contentmaker.accesses, 520);
+        }
+
+        const scAccEl = document.getElementById("scope-accesses");
+        if (scAccEl && data.tools && data.tools.scope) {
+          animateNumber(scAccEl, data.tools.scope.accesses, 520);
         }
       } catch {}
     };
@@ -764,24 +880,19 @@
     if (!sim) return;
     initSimTabs("#contentmaker-sim");
 
-    const govBtn = sim.querySelector("#cm-send-gov");
-    const govStatus = sim.querySelector("#cm-gov-status");
-    if (govBtn && govStatus) {
-      govBtn.addEventListener("click", () => {
-        govStatus.textContent = "✓ Pacote How To + Thumbnail disparado à Governança com sucesso!";
-        govStatus.style.color = "#10b981";
+    const urlPill = sim.querySelector(".replica-url-pill");
+    const routes = {
+      home: "http://contentmaker.totvs.io/",
+      howto: "http://contentmaker.totvs.io/produzir/howto",
+      webinar: "http://contentmaker.totvs.io/produzir/webinar",
+      pub: "http://contentmaker.totvs.io/publicacoes",
+      conta: "http://contentmaker.totvs.io/minha-conta"
+    };
+    sim.querySelectorAll(".sim-tab[data-sim-tab]").forEach((t) => {
+      t.addEventListener("click", () => {
+        if (urlPill) urlPill.textContent = routes[t.dataset.simTab] || "http://contentmaker.totvs.io/";
       });
-    }
-
-    const checks = sim.querySelectorAll(".cm-check-item input[type='checkbox']");
-    const progressEl = sim.querySelector("#cm-check-progress");
-    function updateChecklist() {
-      if (!progressEl || !checks.length) return;
-      const done = Array.from(checks).filter((c) => c.checked).length;
-      progressEl.textContent = done + " de " + checks.length + " critérios validados";
-    }
-    checks.forEach((c) => c.addEventListener("change", updateChecklist));
-    updateChecklist();
+    });
   }
 
   function initScopeSimulator() {
@@ -789,19 +900,30 @@
     if (!sim) return;
     initSimTabs("#scope-sim");
 
-    const aiBtn = sim.querySelector("#scope-run-ai");
-    const aiOut = sim.querySelector("#scope-ai-out");
-    if (aiBtn && aiOut) {
-      aiBtn.addEventListener("click", () => {
-        aiOut.textContent = "Executando pipeline de 3 agentes especialistas (Pilha → Contexto → Causa Raiz)...";
-        setTimeout(() => {
-          aiOut.textContent =
-            "Agente 1 (Pilha): Exceção disparada em U_PE_M410STTS (linha 84) chamado por MATA410.\n" +
-            "Agente 2 (Contexto): Tabela SA1 não estava posicionada antes da leitura de A1_CGC.\n" +
-            "Agente 3 (Solução): Salvar área com GetArea()/RestArea() e validar DbSeek antes de acessar SA1->A1_CGC.";
-        }, 320);
+    const urlPill = sim.querySelector(".replica-url-pill");
+    const routes = {
+      home: "https://scope.totvs.io/home",
+      msrlock: "https://scope.totvs.io/msrlock",
+      exporta: "https://scope.totvs.io/exporta-dados",
+      err: "https://scope.totvs.io/error-log",
+      dbt: "https://scope.totvs.io/dbtracer",
+      console: "https://scope.totvs.io/console-log",
+      prof: "https://scope.totvs.io/logprofiler",
+      src: "https://scope.totvs.io/fontes"
+    };
+    sim.querySelectorAll(".sim-tab[data-sim-tab]").forEach((t) => {
+      t.addEventListener("click", () => {
+        if (urlPill) urlPill.textContent = routes[t.dataset.simTab] || "https://scope.totvs.io/home";
       });
-    }
+    });
+
+    sim.querySelectorAll("[data-scope-jump]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const target = card.dataset.scopeJump;
+        const tabBtn = sim.querySelector('.sim-tab[data-sim-tab="' + target + '"]');
+        if (tabBtn) tabBtn.click();
+      });
+    });
   }
 
   // =========================================================================
@@ -810,6 +932,9 @@
   document.addEventListener("DOMContentLoaded", () => {
     const pageTool = document.body.dataset.toolId || "hub";
     initThemeSwitcher();
+    initDailyViewFlag(pageTool);
+    initAccessTracking();
+    initMarqueeParallax();
     initCountUps();
     initScrollReveal();
     initDrawerAndAbout();
