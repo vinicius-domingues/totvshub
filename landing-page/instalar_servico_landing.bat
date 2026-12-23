@@ -40,9 +40,9 @@ echo [3/5] Configurando inicializacao automatica, diretorio e logs...
 "%NSSM%" set "%SVC_NAME%" AppRotateFiles 1
 "%NSSM%" set "%SVC_NAME%" AppRotateBytes 5242880
 
-echo [4/5] Liberando porta TCP 6000 no Firewall do Windows...
+echo [4/5] Liberando portas TCP 6000 e 6060 no Firewall do Windows...
 netsh advfirewall firewall delete rule name="TOTVSHub Landing Page 6000" >nul 2>&1
-netsh advfirewall firewall add rule name="TOTVSHub Landing Page 6000" dir=in action=allow protocol=TCP localport=6000 >nul
+netsh advfirewall firewall add rule name="TOTVSHub Landing Page 6000" dir=in action=allow protocol=TCP localport=6000,6060 >nul
 
 echo [5/5] Iniciando servico '%SVC_NAME%'...
 "%NSSM%" start "%SVC_NAME%"
@@ -50,5 +50,5 @@ timeout /t 2 /nobreak >nul
 sc query "%SVC_NAME%"
 
 echo.
-echo [OK] Landing page ativa em: http://10.171.83.139:6000/totvshub-vinicius-domingues
+echo [OK] Landing page ativa em: http://10.171.83.139:6060/totvshub-vinicius-domingues (e porta 6000)
 pause

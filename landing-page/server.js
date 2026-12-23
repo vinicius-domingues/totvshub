@@ -4,6 +4,7 @@ const path = require("path");
 const crypto = require("crypto");
 
 const PORT = parseInt(process.env.PORT || "6000", 10);
+const SAFE_BROWSER_PORT = parseInt(process.env.SAFE_PORT || "6060", 10);
 const BASE_PATH = "/totvshub-vinicius-domingues";
 const ROOT_DIR = path.resolve(__dirname, "..");
 const HTML_PATH = path.join(__dirname, "index.html");
@@ -142,6 +143,17 @@ const server = http.createServer((req, res) => {
   res.end("Pagina nao encontrada. Acesse " + BASE_PATH);
 });
 
+function createHandler(req, res) {
+  server.emit("request", req, res);
+}
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`[TOTVSHub Landing Page] Ativa em http://10.171.83.139:${PORT}${BASE_PATH}`);
+  console.log(`[TOTVSHub Landing Page] Porta ${PORT}: http://10.171.83.139:${PORT}${BASE_PATH}`);
 });
+
+if (SAFE_BROWSER_PORT && SAFE_BROWSER_PORT !== PORT) {
+  const safeServer = http.createServer(createHandler);
+  safeServer.listen(SAFE_BROWSER_PORT, "0.0.0.0", () => {
+    console.log(`[TOTVSHub Landing Page] Porta segura para navegadores ${SAFE_BROWSER_PORT}: http://10.171.83.139:${SAFE_BROWSER_PORT}${BASE_PATH}`);
+  });
+}
