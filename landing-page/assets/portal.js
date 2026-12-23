@@ -245,39 +245,53 @@
     activeCountFrames.set(el, requestAnimationFrame(step));
   }
 
+  function parseSafeInt(raw) {
+    const str = String(raw || "").trim();
+    if (!str || str.indexOf("{{") >= 0) return 0;
+    const n = parseInt(str.replace(/[^\d-]/g, ""), 10);
+    return Number.isFinite(n) ? Math.max(0, n) : 0;
+  }
+
   function initCountUps() {
     document.querySelectorAll("[data-countup]").forEach((el) => {
-      const target = parseInt(el.dataset.countup || el.textContent, 10) || 0;
+      const target = parseSafeInt(el.dataset.countup);
       el.textContent = "0";
-      animateNumber(el, target, 1200, true);
+      animateNumber(el, target, 1100, true);
     });
   }
 
   // =========================================================================
-  // 2. ITEM 5: SCROLL REVEAL ANIMATIONS
+  // 2. SCROLL REVEAL (Somente elementos abaixo da dobra — zero flick no F5)
   // =========================================================================
   function initScrollReveal() {
     const els = document.querySelectorAll(".reveal");
-    if (!els.length) return;
-    if (reducedMotion || typeof IntersectionObserver === "undefined") {
-      els.forEach((el) => el.classList.add("is-visible"));
-      return;
-    }
+    if (!els.length || typeof IntersectionObserver === "undefined") return;
+
+    const vh = window.innerHeight || 900;
+    const belowFold = [];
+    els.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > vh + 24) {
+        el.classList.add("reveal-pending");
+        belowFold.push(el);
+      }
+    });
+
+    if (!belowFold.length) return;
+
     const obs = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
+            entry.target.classList.remove("reveal-pending");
+            entry.target.classList.add("reveal-animate");
             obs.unobserve(entry.target);
           }
         }
       },
-      { threshold: 0.08 }
+      { threshold: 0.06 }
     );
-    els.forEach((el, idx) => {
-      el.style.transitionDelay = Math.min(idx * 45, 220) + "ms";
-      obs.observe(el);
-    });
+    belowFold.forEach((el) => obs.observe(el));
   }
 
   // =========================================================================
@@ -959,14 +973,17 @@
     const toggleBtn = document.querySelector("[data-marquee-toggle]");
     if (!bar) return;
 
-    // Garante preenchimento continuo mesmo em monitores ultrawide (4 grupos = 2 pares perfeitos para -50% -> 0%)
-    if (track && track.children.length === 2) {
-      const g1 = track.children[0].cloneNode(true);
-      const g2 = track.children[1].cloneNode(true);
-      g1.setAttribute("aria-hidden", "true");
-      g1.querySelectorAll("a").forEach((a) => a.setAttribute("tabindex", "-1"));
-      track.appendChild(g1);
-      track.appendChild(g2);
+    // Clona antes de iniciar a animacao para evitar salto/flick no carregamento
+    if (track) {
+      if (track.children.length === 2) {
+        const g1 = track.children[0].cloneNode(true);
+        const g2 = track.children[1].cloneNode(true);
+        g1.setAttribute("aria-hidden", "true");
+        g1.querySelectorAll("a").forEach((a) => a.setAttribute("tabindex", "-1"));
+        track.appendChild(g1);
+        track.appendChild(g2);
+      }
+      track.classList.add("is-running");
     }
 
     if (toggleBtn) {

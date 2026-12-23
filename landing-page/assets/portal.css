@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+/* Fonts loaded via <link> in HTML <head> for instant first paint without FOUT flicker */
 
 :root {
   color-scheme: dark light;
@@ -969,7 +969,10 @@ body {
   align-items: center;
   width: max-content;
   will-change: transform;
-  animation: infiniteMarqueeRight 26s linear infinite;
+}
+
+.marquee-track.is-running {
+  animation: infiniteMarqueeRight 34s linear infinite;
 }
 
 .marquee-bar:hover .marquee-track,
@@ -1219,15 +1222,15 @@ main { flex: 1; position: relative; }
   transform: none;
 }
 
-.js-ready .reveal {
+.reveal.reveal-pending {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(18px);
 }
 
-.js-ready .reveal.is-visible {
+.reveal.reveal-animate {
   opacity: 1;
   transform: translateY(0);
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .home-hero-title {
