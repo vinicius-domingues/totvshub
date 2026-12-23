@@ -34,7 +34,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme]) {
     --bg: var(--bg-light);
     --surface: var(--surface-light);
     --surface-alt: var(--surface-alt-light);
@@ -45,16 +45,303 @@
   }
 }
 
-@supports (color: light-dark(white, black)) {
-  :root {
-    --bg: light-dark(var(--bg-light), var(--bg-dark));
-    --surface: light-dark(var(--surface-light), var(--surface-dark));
-    --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
-    --border: light-dark(var(--border-light), var(--border-dark));
-    --text: light-dark(var(--text-light), var(--text-dark));
-    --muted: light-dark(var(--muted-light), var(--muted-dark));
-    --accent: light-dark(var(--accent-light), var(--accent-dark));
-  }
+/* =========================================================================
+   5 THEMES: dark, light (Claro Classico), starwars, vicecity, mario
+   ========================================================================= */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #070b14;
+  --surface: #0f172a;
+  --surface-alt: #162033;
+  --border: rgba(148, 163, 184, 0.16);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --primary: #0284c7;
+  --primary-hover: #0ea5e9;
+  --primary-fg: #ffffff;
+  --emerald: #10b981;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-alt: #edf2f7;
+  --border: rgba(15, 23, 42, 0.12);
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0284c7;
+  --primary: #0284c7;
+  --primary-hover: #0369a1;
+  --primary-fg: #ffffff;
+  --emerald: #059669;
+}
+
+:root[data-theme="starwars"] {
+  color-scheme: dark;
+  --bg: #020308;
+  --surface: #0b0e19;
+  --surface-alt: #131829;
+  --border: rgba(255, 232, 31, 0.22);
+  --text: #f8fafc;
+  --muted: #a1a8bd;
+  --accent: #ffe81f;
+  --primary: #ffe81f;
+  --primary-hover: #fff05a;
+  --primary-fg: #05070e;
+  --emerald: #22d3ee;
+  --cyan: #38bdf8;
+  --orange: #ef4444;
+  --violet: #c084fc;
+}
+
+:root[data-theme="vicecity"] {
+  color-scheme: dark;
+  --bg: #120624;
+  --surface: #1c0b36;
+  --surface-alt: #28114d;
+  --border: rgba(255, 42, 133, 0.28);
+  --text: #fdf4ff;
+  --muted: #d8b4fe;
+  --accent: #00f5d4;
+  --primary: #ff2a85;
+  --primary-hover: #ff4da0;
+  --primary-fg: #ffffff;
+  --emerald: #00f5d4;
+  --cyan: #00f5d4;
+  --orange: #ff9e00;
+  --violet: #ff2a85;
+}
+
+:root[data-theme="mario"] {
+  color-scheme: light;
+  --bg: #dff1ff;
+  --surface: #ffffff;
+  --surface-alt: #fef9c3;
+  --border: rgba(30, 58, 138, 0.18);
+  --text: #1e293b;
+  --muted: #475569;
+  --accent: #e52521;
+  --primary: #e52521;
+  --primary-hover: #c81e1a;
+  --primary-fg: #ffffff;
+  --emerald: #16a34a;
+  --cyan: #0284c7;
+  --orange: #ea580c;
+  --violet: #7c3aed;
+}
+
+/* Theme-specific atmospheric touches */
+:root[data-theme="starwars"] body {
+  background-image:
+    radial-gradient(1.5px 1.5px at 14% 22%, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(1.2px 1.2px at 42% 12%, rgba(255, 232, 31, 0.65), transparent),
+    radial-gradient(1.5px 1.5px at 78% 18%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 63% 44%, rgba(56, 189, 248, 0.65), transparent),
+    radial-gradient(1.4px 1.4px at 26% 68%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1.2px 1.2px at 88% 72%, rgba(255, 232, 31, 0.55), transparent);
+  background-size: 520px 520px;
+}
+
+:root[data-theme="starwars"] .hero-ambient {
+  background:
+    radial-gradient(45% 60% at 20% 20%, rgba(255, 232, 31, 0.16), transparent 70%),
+    radial-gradient(45% 60% at 82% 20%, rgba(56, 189, 248, 0.16), transparent 70%),
+    radial-gradient(40% 50% at 50% 60%, rgba(239, 68, 68, 0.12), transparent 72%);
+}
+
+:root[data-theme="starwars"] .brand-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #ffe81f 0%, #ffe81f 10%, #ffffff 14%,
+    #38bdf8 20%, #38bdf8 34%, #ffffff 38%,
+    #ef4444 44%, #ef4444 58%, #ffffff 62%,
+    #22c55e 68%, #22c55e 82%, #ffffff 86%,
+    #ffe81f 100%
+  );
+}
+
+:root[data-theme="vicecity"] body {
+  background-image:
+    linear-gradient(180deg, rgba(255, 42, 133, 0.08) 0%, transparent 45%),
+    repeating-linear-gradient(90deg, rgba(0, 245, 212, 0.03) 0 1px, transparent 1px 64px);
+}
+
+:root[data-theme="vicecity"] .hero-ambient {
+  background:
+    radial-gradient(50% 65% at 18% 20%, rgba(255, 42, 133, 0.28), transparent 70%),
+    radial-gradient(50% 65% at 82% 18%, rgba(0, 245, 212, 0.24), transparent 70%),
+    radial-gradient(45% 55% at 50% 65%, rgba(255, 158, 0, 0.18), transparent 72%);
+}
+
+:root[data-theme="vicecity"] .brand-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #ff2a85 0%, #ff2a85 10%, #ffffff 14%,
+    #00f5d4 20%, #00f5d4 34%, #ffffff 38%,
+    #ff9e00 44%, #ff9e00 58%, #ffffff 62%,
+    #c084fc 68%, #c084fc 82%, #ffffff 86%,
+    #ff2a85 100%
+  );
+}
+
+:root[data-theme="vicecity"] .portal-card:hover {
+  box-shadow: 0 22px 44px -14px rgba(255, 42, 133, 0.45), 0 0 0 1px rgba(0, 245, 212, 0.45);
+}
+
+:root[data-theme="mario"] body {
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(255, 255, 255, 0.85) 0 34px, transparent 36px),
+    radial-gradient(circle at 16% 14%, rgba(255, 255, 255, 0.85) 0 46px, transparent 48px),
+    radial-gradient(circle at 21% 15%, rgba(255, 255, 255, 0.8) 0 30px, transparent 32px),
+    radial-gradient(circle at 82% 10%, rgba(255, 255, 255, 0.8) 0 38px, transparent 40px),
+    radial-gradient(circle at 87% 11%, rgba(255, 255, 255, 0.82) 0 48px, transparent 50px);
+  background-repeat: no-repeat;
+}
+
+:root[data-theme="mario"] .hero-ambient {
+  background:
+    radial-gradient(45% 60% at 22% 20%, rgba(229, 37, 33, 0.14), transparent 70%),
+    radial-gradient(45% 60% at 78% 18%, rgba(250, 204, 21, 0.25), transparent 70%),
+    radial-gradient(40% 50% at 50% 70%, rgba(22, 163, 74, 0.14), transparent 72%);
+}
+
+:root[data-theme="mario"] .brand-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #e52521 0%, #e52521 12%, #ffffff 16%,
+    #eab308 22%, #eab308 36%, #ffffff 40%,
+    #16a34a 46%, #16a34a 60%, #ffffff 64%,
+    #2563eb 70%, #2563eb 84%, #ffffff 88%,
+    #e52521 100%
+  );
+}
+
+:root[data-theme="mario"] .step-card,
+:root[data-theme="mario"] .changelog-accordion details,
+:root[data-theme="mario"] .comment-form-box,
+:root[data-theme="mario"] .comments-list-box {
+  border-width: 2px;
+  box-shadow: 0 4px 0 rgba(30, 58, 138, 0.12);
+}
+
+:root[data-theme="light"] .hero-ambient {
+  background:
+    radial-gradient(45% 60% at 20% 25%, rgba(2, 132, 199, 0.1), transparent 70%),
+    radial-gradient(45% 60% at 80% 15%, rgba(16, 185, 129, 0.08), transparent 70%);
+}
+
+/* Theme switcher popover dropdown */
+.theme-switcher-wrap {
+  position: relative;
+}
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 38px;
+  padding: 0 0.72rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.theme-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.theme-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.theme-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 215px;
+  padding: 0.45rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.48);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  animation: simFadeIn 0.16s ease;
+}
+
+.theme-menu[hidden] { display: none; }
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.56rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.theme-option:hover {
+  background: var(--surface-alt);
+}
+
+.theme-option.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.theme-opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.theme-opt-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.theme-opt-swatches i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+@media (max-width: 640px) {
+  .theme-toggle-label { display: none; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -292,13 +579,13 @@ body {
 
 .btn-primary {
   background: var(--primary);
-  color: #ffffff;
-  box-shadow: 0 8px 24px -8px rgba(2, 132, 199, 0.55);
+  color: var(--primary-fg, #ffffff);
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  box-shadow: 0 12px 28px -8px rgba(14, 165, 233, 0.65);
+  box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--primary) 68%, transparent);
 }
 
 .btn-outline {

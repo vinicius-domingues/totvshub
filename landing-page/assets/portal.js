@@ -4,6 +4,125 @@
   document.documentElement.classList.add("js-ready");
 
   // =========================================================================
+  // 0. THEME SWITCHER: Escuro, Claro Clássico, Star Wars, Vice City, Mario
+  // =========================================================================
+  const THEMES = [
+    { id: "dark", label: "Escuro", colors: ["#070b14", "#38bdf8"] },
+    { id: "light", label: "Claro Clássico", colors: ["#f4f7fb", "#0284c7"] },
+    { id: "starwars", label: "Star Wars", colors: ["#020308", "#ffe81f"] },
+    { id: "vicecity", label: "Vice City", colors: ["#ff2a85", "#00f5d4"] },
+    { id: "mario", label: "Mario", colors: ["#e52521", "#facc15"] }
+  ];
+
+  function getSavedTheme() {
+    try {
+      const saved = localStorage.getItem("vd_theme");
+      if (saved && THEMES.some((t) => t.id === saved)) return saved;
+    } catch {}
+    return "dark";
+  }
+
+  function applyTheme(themeId) {
+    const valid = THEMES.find((t) => t.id === themeId) || THEMES[0];
+    document.documentElement.dataset.theme = valid.id;
+    try { localStorage.setItem("vd_theme", valid.id); } catch {}
+
+    document.querySelectorAll(".theme-option[data-theme-id]").forEach((btn) => {
+      const isAct = btn.dataset.themeId === valid.id;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-checked", isAct ? "true" : "false");
+    });
+
+    const lbl = document.getElementById("theme-toggle-label");
+    if (lbl) lbl.textContent = valid.label;
+    const dot = document.getElementById("theme-toggle-dot");
+    if (dot) dot.style.background = valid.colors[1];
+  }
+
+  function initThemeSwitcher() {
+    const current = getSavedTheme();
+    applyTheme(current);
+
+    const topbarRight = document.querySelector(".topbar-right");
+    const menuBtn = document.getElementById("open-menu-btn");
+    if (!topbarRight) return;
+
+    const wrap = document.createElement("div");
+    wrap.className = "theme-switcher-wrap";
+
+    const currentObj = THEMES.find((t) => t.id === current) || THEMES[0];
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "theme-toggle-btn";
+    btn.setAttribute("aria-label", "Alterar tema");
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>' +
+      '<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/>' +
+      "</svg>" +
+      '<span id="theme-toggle-dot" class="theme-swatch-dot" style="background:' + currentObj.colors[1] + ';"></span>' +
+      '<span id="theme-toggle-label" class="theme-toggle-label">' + currentObj.label + "</span>";
+
+    const menu = document.createElement("div");
+    menu.className = "theme-menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+
+    for (const t of THEMES) {
+      const opt = document.createElement("button");
+      opt.type = "button";
+      opt.className = "theme-option" + (t.id === current ? " active" : "");
+      opt.dataset.themeId = t.id;
+      opt.setAttribute("role", "menuitemradio");
+      opt.setAttribute("aria-checked", t.id === current ? "true" : "false");
+      opt.innerHTML =
+        '<span class="theme-opt-left">' +
+        '<span class="theme-opt-swatches"><i style="background:' + t.colors[0] + ';border:1px solid rgba(148,163,184,0.45);"></i><i style="background:' + t.colors[1] + ';"></i></span>' +
+        "<span>" + t.label + "</span>" +
+        "</span>" +
+        '<span style="font-size:0.75rem;opacity:0.75;">' + (t.id === "starwars" ? "★" : t.id === "vicecity" ? "◆" : t.id === "mario" ? "●" : "") + "</span>";
+
+      opt.addEventListener("click", () => {
+        applyTheme(t.id);
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      });
+      menu.appendChild(opt);
+    }
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = menu.hidden;
+      menu.hidden = !willOpen;
+      btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!menu.hidden && !wrap.contains(e.target)) {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        btn.focus();
+      }
+    });
+
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+
+    if (menuBtn) topbarRight.insertBefore(wrap, menuBtn);
+    else topbarRight.appendChild(wrap);
+  }
+
+  // =========================================================================
   // 1. ITEM 33: ANIMATED COUNT-UP NUMBERS
   // =========================================================================
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -690,6 +809,7 @@
   // =========================================================================
   document.addEventListener("DOMContentLoaded", () => {
     const pageTool = document.body.dataset.toolId || "hub";
+    initThemeSwitcher();
     initCountUps();
     initScrollReveal();
     initDrawerAndAbout();
