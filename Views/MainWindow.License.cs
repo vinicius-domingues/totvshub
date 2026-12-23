@@ -615,19 +615,19 @@ namespace TOTVSHub
             infoStack.Children.Add(lblFolder);
 
             WrapPanel pills = new WrapPanel { Orientation = Orientation.Horizontal };
-            pills.Children.Add(CreateMetaPill("Host", _licenseDetectedHost));
-            pills.Children.Add(CreateMetaPill("Porta", _licenseDetectedPort.ToString()));
+            pills.Children.Add(CreateMetaPill("Host", _licenseDetectedHost, false));
+            pills.Children.Add(CreateMetaPill("Porta", _licenseDetectedPort.ToString(), false));
             if (_licensePortOpen && _licenseLatencyMs >= 0)
-                pills.Children.Add(CreateMetaPill("Latência", _licenseLatencyMs + "ms"));
+                pills.Children.Add(CreateMetaPill("Latência", _licenseLatencyMs + "ms", false));
             if (!string.IsNullOrEmpty(_licenseServiceName))
-                pills.Children.Add(CreateMetaPill("Serviço", _licenseServiceName));
+                pills.Children.Add(CreateMetaPill("Serviço", _licenseServiceName, false));
             if (!string.IsNullOrEmpty(_licenseBinaryVersion))
-                pills.Children.Add(CreateMetaPill("Binário", _licenseBinaryVersion));
+                pills.Children.Add(CreateMetaPill("Binário", _licenseBinaryVersion, false));
             if (_licensePid > 0)
             {
-                pills.Children.Add(CreateMetaPill("PID", _licensePid.ToString()));
-                pills.Children.Add(CreateMetaPill("CPU", string.Format("{0:0.0}%", _licenseCpu)));
-                pills.Children.Add(CreateMetaPill("RAM", string.Format("{0} MB", _licenseRamMb)));
+                pills.Children.Add(CreateMetaPill("PID", _licensePid.ToString(), false));
+                pills.Children.Add(CreateMetaPill("CPU", string.Format("{0:0.0}%", _licenseCpu), false));
+                pills.Children.Add(CreateMetaPill("RAM", string.Format("{0} MB", _licenseRamMb), false));
             }
             infoStack.Children.Add(pills);
 
@@ -1034,9 +1034,16 @@ namespace TOTVSHub
                     topRow.Children.Add(btnFixKey);
                 }
 
+                string nomeIniClean = (capAmb.NomeIni ?? "").Trim();
+                string pastaBaseClean = (capAmb.PastaBase ?? "").Trim();
+                string envHeaderText = (!string.IsNullOrEmpty(pastaBaseClean) &&
+                    !string.Equals(nomeIniClean, pastaBaseClean, StringComparison.OrdinalIgnoreCase))
+                    ? string.Format("{0}  ({1})", nomeIniClean, pastaBaseClean)
+                    : (!string.IsNullOrEmpty(nomeIniClean) ? nomeIniClean : pastaBaseClean);
+
                 topRow.Children.Add(new TextBlock
                 {
-                    Text = string.Format("{0}  ({1})", capAmb.NomeIni, capAmb.PastaBase),
+                    Text = envHeaderText,
                     Foreground = UiTheme.TextPrimary,
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,

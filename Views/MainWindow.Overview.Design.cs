@@ -73,7 +73,6 @@ namespace TOTVSHub
                 AtualizarListaOverview();
                 CarregarLogOverviewAsync(true);
                 AtualizarSetorErrosAvisosOverviewAsync();
-                RenderizarHistoricoMonitoramento();
             };
             headerRight.Children.Add(btnReload);
 
@@ -84,15 +83,8 @@ namespace TOTVSHub
             Grid.SetRow(headerBorder, 1);
             rootGrid.Children.Add(headerBorder);
 
-            ScrollViewer outerScroll = new ScrollViewer();
-            outerScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            outerScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-
-            StackPanel outerStack = new StackPanel();
-            outerStack.Margin = new Thickness(20, 14, 20, 18);
-
             Grid bodyGrid = new Grid();
-            bodyGrid.Height = 450;
+            bodyGrid.Margin = new Thickness(20, 14, 20, 16);
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
@@ -116,21 +108,8 @@ namespace TOTVSHub
             Grid.SetColumn(rightLogPanel, 4);
             bodyGrid.Children.Add(rightLogPanel);
 
-            outerStack.Children.Add(bodyGrid);
-
-            // Item 14: Setor de Erros e Avisos (ERROR / WARNING)
-            Border errorsWarningsPanel = CriarPainelErrosAvisosOverview();
-            errorsWarningsPanel.Margin = new Thickness(0, 14, 0, 0);
-            outerStack.Children.Add(errorsWarningsPanel);
-
-            // Item 23: Historico de eventos abaixo de Monitoramento
-            Border historyPanel = CriarPainelHistoricoMonitoramento();
-            historyPanel.Margin = new Thickness(0, 14, 0, 0);
-            outerStack.Children.Add(historyPanel);
-
-            outerScroll.Content = outerStack;
-            Grid.SetRow(outerScroll, 2);
-            rootGrid.Children.Add(outerScroll);
+            Grid.SetRow(bodyGrid, 2);
+            rootGrid.Children.Add(bodyGrid);
 
             _pageHost.Content = rootGrid;
             RegistrarAbaEmCache(HubActiveTab.HomeOverview, rootGrid);
@@ -138,7 +117,6 @@ namespace TOTVSHub
             AtualizarListaOverview();
             CarregarLogOverviewAsync(true);
             AtualizarSetorErrosAvisosOverviewAsync();
-            RenderizarHistoricoMonitoramento();
             IniciarOverviewTimer();
         }
 
@@ -417,6 +395,22 @@ namespace TOTVSHub
             actions.HorizontalAlignment = HorizontalAlignment.Right;
             DockPanel.SetDock(actions, Dock.Right);
 
+            // Botao com icone vermelho de tag: alterna o 3o terco entre Logs ao vivo e Tags (Erros e Avisos)
+            Button btnToggleTagsView = UiTheme.CreateActionButton(
+                UiTheme.CreateTagIcon(_overviewShowingTagsPane ? Brushes.White : UiTheme.AccentRed, 13),
+                _overviewShowingTagsPane ? "#DC2626" : UiTheme.NeutralBtnHex,
+                "#DC2626");
+            btnToggleTagsView.Width = 30;
+            btnToggleTagsView.Height = 26;
+            btnToggleTagsView.Padding = new Thickness(0);
+            btnToggleTagsView.Margin = new Thickness(0, 0, 4, 0);
+            btnToggleTagsView.BorderBrush = UiTheme.AccentRed;
+            btnToggleTagsView.BorderThickness = new Thickness(1);
+            btnToggleTagsView.ToolTip = _overviewShowingTagsPane
+                ? "Mostrando Erros e Avisos (Tags) — clique para voltar aos Logs"
+                : "Alternar para Erros e Avisos (Tags ERROR / WARNING)";
+            actions.Children.Add(btnToggleTagsView);
+
             _overviewAutoScrollBtn = UiTheme.CreateActionButton(
                 UiTheme.CreateScrollIcon(Brushes.White, 13),
                 _overviewAutoScroll ? "#0284C7" : UiTheme.NeutralBtnHex,
@@ -480,6 +474,12 @@ namespace TOTVSHub
             Grid.SetRow(topDock, 0);
             g.Children.Add(topDock);
 
+            // Camada 1 (frente): Logs ao vivo (busca + abas + console)
+            Grid logsLayer = new Grid();
+            logsLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            logsLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            logsLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
             Border searchBorder = new Border();
             searchBorder.Background = UiTheme.BgInput;
             searchBorder.BorderBrush = UiTheme.BorderSubtle;
@@ -522,14 +522,14 @@ namespace TOTVSHub
             searchDock.Children.Add(searchInner);
             searchBorder.Child = searchDock;
 
-            Grid.SetRow(searchBorder, 1);
-            g.Children.Add(searchBorder);
+            Grid.SetRow(searchBorder, 0);
+            logsLayer.Children.Add(searchBorder);
 
             _overviewLogTabsHost = new Border();
             _overviewLogTabsHost.Margin = new Thickness(0, 0, 0, 0);
             _overviewLogTabsHost.Visibility = Visibility.Collapsed;
-            Grid.SetRow(_overviewLogTabsHost, 2);
-            g.Children.Add(_overviewLogTabsHost);
+            Grid.SetRow(_overviewLogTabsHost, 1);
+            logsLayer.Children.Add(_overviewLogTabsHost);
 
             Border consoleBorder = new Border();
             consoleBorder.Background = UiTheme.BrushFromHex("#0B0F19");
@@ -552,8 +552,39 @@ namespace TOTVSHub
             _overviewLogConsole.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
 
             consoleBorder.Child = _overviewLogConsole;
-            Grid.SetRow(consoleBorder, 3);
-            g.Children.Add(consoleBorder);
+            Grid.SetRow(consoleBorder, 2);
+            logsLayer.Children.Add(consoleBorder);
+
+            // Camada 2 (atras do 3o terco de logs): Erros e Avisos (Tags)
+            Border tagsLayer = CriarPainelErrosAvisosOverview(true);
+
+            Grid swapHost = new Grid();
+            swapHost.Children.Add(tagsLayer);
+            swapHost.Children.Add(logsLayer);
+
+            Action syncLogsTagsLayers = delegate
+            {
+                logsLayer.Visibility = _overviewShowingTagsPane ? Visibility.Collapsed : Visibility.Visible;
+                tagsLayer.Visibility = _overviewShowingTagsPane ? Visibility.Visible : Visibility.Collapsed;
+                btnToggleTagsView.Background = UiTheme.BrushFromHex(_overviewShowingTagsPane ? "#DC2626" : UiTheme.NeutralBtnHex);
+                btnToggleTagsView.Content = UiTheme.CreateTagIcon(_overviewShowingTagsPane ? Brushes.White : UiTheme.AccentRed, 13);
+                btnToggleTagsView.ToolTip = _overviewShowingTagsPane
+                    ? "Mostrando Erros e Avisos (Tags) — clique para voltar aos Logs"
+                    : "Alternar para Erros e Avisos (Tags ERROR / WARNING)";
+            };
+            syncLogsTagsLayers();
+
+            btnToggleTagsView.Click += delegate
+            {
+                _overviewShowingTagsPane = !_overviewShowingTagsPane;
+                syncLogsTagsLayers();
+                if (_overviewShowingTagsPane)
+                    AtualizarSetorErrosAvisosOverviewAsync();
+            };
+
+            Grid.SetRow(swapHost, 1);
+            Grid.SetRowSpan(swapHost, 3);
+            g.Children.Add(swapHost);
 
             panel.Child = g;
             return panel;

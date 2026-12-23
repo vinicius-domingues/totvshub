@@ -45,6 +45,7 @@ namespace TOTVSHub
         private DateTime _activeLogLastCpuSample = DateTime.MinValue;
         private string _cachedFullLogContent = "";
         private string _logQuickChipFilter = "";
+        private HashSet<string> _logActiveTagFilters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private Border _logErrorCountBadge;
         private TextBlock _logErrorCountBadgeText;
         private Border _logLargeSizeBadge;
@@ -643,10 +644,10 @@ namespace TOTVSHub
         private void FiltrarLinhasLogVisiveis(string query)
         {
             if (_logsConsoleTextBox == null) return;
-            string chip = (_logQuickChipFilter ?? "").Trim();
+            bool hasTagFilters = _logActiveTagFilters != null && _logActiveTagFilters.Count > 0;
             string q = (query ?? "").Trim();
 
-            if (string.IsNullOrEmpty(chip) && string.IsNullOrEmpty(q))
+            if (!hasTagFilters && string.IsNullOrEmpty(q))
             {
                 _logsConsoleTextBox.Text = _cachedFullLogContent;
                 if (_activeLogAutoScroll) _logsConsoleTextBox.ScrollToEnd();
@@ -658,8 +659,20 @@ namespace TOTVSHub
 
             foreach (string line in lines)
             {
-                if (!string.IsNullOrEmpty(chip) && line.IndexOf(chip, StringComparison.OrdinalIgnoreCase) < 0)
-                    continue;
+                if (hasTagFilters)
+                {
+                    bool matchedAnyTag = false;
+                    foreach (string tag in _logActiveTagFilters)
+                    {
+                        if (!string.IsNullOrWhiteSpace(tag) && line.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            matchedAnyTag = true;
+                            break;
+                        }
+                    }
+                    if (!matchedAnyTag)
+                        continue;
+                }
 
                 if (!string.IsNullOrEmpty(q) && line.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;

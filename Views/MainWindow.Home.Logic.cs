@@ -2189,10 +2189,10 @@ namespace TOTVSHub
 
             bool confirm = StyledDialog.AskYesNo(
                 this,
-                "Matar Todos Serviços / Portas (Cascata)",
-                string.Format("Deseja varrer e encerrar em cascata todos os processos ligados a '{0}'?", amb.NomeIni),
+                "Forçar parada de serviços",
+                string.Format("Deseja forçar a parada de todos os serviços e processos ligados a '{0}'?", amb.NomeIni),
                 string.Format("• Portas do appserver.ini que serão varridas: {0}\n• Pasta do executável: {1}\n• Ação: Para serviço Windows vinculado (se houver), identifica todos os processos usando essas portas ou essa pasta e encerra toda a árvore de processos (pai/filhos) em cascata.", portsLabel, amb.AppDir),
-                "Matar em cascata",
+                "Forçar parada",
                 "Cancelar");
 
             if (!confirm) return;
@@ -2392,13 +2392,13 @@ namespace TOTVSHub
                     AtualizarVisualCard(amb);
                     DispararAtualizacaoProcessosAsync();
 
-                    RegistrarUsoFuncionalidade("matou processos em cascata: " + amb.NomeIni);
+                    RegistrarUsoFuncionalidade("forçou parada de serviços: " + amb.NomeIni);
                     RegistrarEventoHistoricoMonitoramento("Serviço", amb.NomeIni,
-                        string.Format("Kill em cascata executado nas portas [{0}]: {1} processo(s)/serviço(s) encerrado(s).", portsLabel, killedLog.Count));
+                        string.Format("Forçar parada de serviços executado nas portas [{0}]: {1} processo(s)/serviço(s) encerrado(s).", portsLabel, killedLog.Count));
 
                     if (!string.IsNullOrEmpty(errMsg))
                     {
-                        StyledDialog.Info(this, "Kill em Cascata", "Operação concluída com aviso.", errMsg);
+                        StyledDialog.Info(this, "Forçar parada de serviços", "Operação concluída com aviso.", errMsg);
                     }
                     else if (killedLog.Count == 0)
                     {
@@ -2409,10 +2409,10 @@ namespace TOTVSHub
                     }
                     else
                     {
-                        NotificarWindows("Kill em Cascata Concluído",
+                        NotificarWindows("Parada Forçada Concluída",
                             string.Format("{0}: {1} processo(s) encerrado(s).", amb.NomeIni, killedLog.Count));
                         StyledDialog.Info(this,
-                            "Processos Encerrados em Cascata",
+                            "Forçar parada de serviços concluído",
                             string.Format("{0} processo(s)/serviço(s) vinculados a '{1}' foram encerrados.", killedLog.Count, amb.NomeIni),
                             "Portas varridas: " + portsLabel + "\n\nEncerrados:\n• " + string.Join("\n• ", killedLog.Take(20).ToArray()));
                     }

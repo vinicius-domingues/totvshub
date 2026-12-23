@@ -644,7 +644,7 @@ namespace TOTVSHub
                     AtualizarResumoEVisualCards();
                 }
 
-        private Border CreateMetaPill(string label, string value)
+        private Border CreateMetaPill(string label, string value, bool allowCopy = true)
                 {
                     Border pill = new Border();
                     pill.Background = UiTheme.TagBg;
@@ -653,20 +653,24 @@ namespace TOTVSHub
                     pill.CornerRadius = new CornerRadius(5);
                     pill.Padding = new Thickness(6, 2, 6, 2);
                     pill.Margin = new Thickness(0, 0, 5, 4);
-                    pill.Cursor = Cursors.Hand;
+                    pill.Cursor = allowCopy ? Cursors.Hand : Cursors.Arrow;
                     pill.HorizontalAlignment = HorizontalAlignment.Left;
-                    pill.ToolTip = string.Format("Clique para copiar {0}: {1}", label, value);
+                    if (allowCopy)
+                        pill.ToolTip = string.Format("Clique para copiar {0}: {1}", label, value);
 
                     DockPanel dp = new DockPanel();
                     dp.LastChildFill = true;
 
-                    FrameworkElement copyIcon = UiTheme.CreateCopyIcon(UiTheme.TextMuted, 9) as FrameworkElement;
-                    if (copyIcon != null)
+                    if (allowCopy)
                     {
-                        copyIcon.VerticalAlignment = VerticalAlignment.Center;
-                        copyIcon.Margin = new Thickness(5, 0, 0, 0);
-                        DockPanel.SetDock(copyIcon, Dock.Right);
-                        dp.Children.Add(copyIcon);
+                        FrameworkElement copyIcon = UiTheme.CreateCopyIcon(UiTheme.TextMuted, 9) as FrameworkElement;
+                        if (copyIcon != null)
+                        {
+                            copyIcon.VerticalAlignment = VerticalAlignment.Center;
+                            copyIcon.Margin = new Thickness(5, 0, 0, 0);
+                            DockPanel.SetDock(copyIcon, Dock.Right);
+                            dp.Children.Add(copyIcon);
+                        }
                     }
 
                     StackPanel textSp = new StackPanel();
@@ -690,6 +694,9 @@ namespace TOTVSHub
                     dp.Children.Add(textSp);
 
                     pill.Child = dp;
+
+                    if (!allowCopy)
+                        return pill;
 
                     pill.MouseEnter += delegate
                     {
@@ -1399,7 +1406,7 @@ namespace TOTVSHub
 
                     menuDots.Items.Add(new Separator { Background = UiTheme.BorderSubtle, Margin = new Thickness(4, 2, 4, 2) });
 
-                    menuDots.Items.Add(CriarMenuItemCardComNew("card_kill_cascade", "Matar todos serviços / portas (Cascata)", UiTheme.CreateStopXIcon(UiTheme.AccentRed, 14), delegate
+                    menuDots.Items.Add(CriarMenuItemCardComNew("card_kill_cascade", "Forçar parada de serviços", UiTheme.CreateStopXIcon(UiTheme.AccentRed, 14), delegate
                     {
                         MatarTodosServicosEmCascata(amb);
                     }));
@@ -2188,6 +2195,7 @@ namespace TOTVSHub
                     List<Border> versionCards = new List<Border>();
                     bool isDownloading = false;
                     bool cancelRequested = false;
+                    System.Net.HttpWebRequest activeD1Req = null;
                     string downloadedFilePath = null;
                     Button btnVoltar = null;
 
@@ -2314,6 +2322,7 @@ namespace TOTVSHub
 
                                 string rpoUrl = urlBase.TrimEnd('/') + "/tttm120.rpo";
                                 System.Net.HttpWebRequest req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(rpoUrl);
+                                activeD1Req = req;
                                 req.UserAgent = "Mozilla/5.0";
                                 req.Timeout = 30000;
                                 req.ReadWriteTimeout = 30000;
@@ -2525,16 +2534,18 @@ namespace TOTVSHub
                             }
                             catch (Exception ex)
                             {
+                                activeD1Req = null;
                                 if (!string.IsNullOrEmpty(rpoTmp) && File.Exists(rpoTmp))
                                 {
                                     try { File.Delete(rpoTmp); } catch { }
                                 }
+                                bool wasCancelled = cancelRequested;
                                 Dispatcher.BeginInvoke(new Action(delegate
                                 {
                                     isDownloading = false;
                                     pb.Visibility = Visibility.Collapsed;
-                                    txtStatus.Text = "Falha no download: " + ex.Message;
-                                    txtStatus.Foreground = UiTheme.AccentRed;
+                                    txtStatus.Text = wasCancelled ? "Download cancelado." : ("Falha no download: " + ex.Message);
+                                    txtStatus.Foreground = wasCancelled ? UiTheme.AccentAmber : UiTheme.AccentRed;
                                     foreach (Border b in versionCards) b.IsEnabled = true;
                                     chkAcoplarD1.IsEnabled = true;
                                     if (cmbD1TargetEnv != null) cmbD1TargetEnv.IsEnabled = true;
@@ -2624,7 +2635,14 @@ namespace TOTVSHub
                     DockPanel.SetDock(btnVoltar, Dock.Right);
                     btnVoltar.Click += delegate
                     {
-                        cancelRequested = true;
+                        if (isDownloading)
+                        {
+                            cancelRequested = true;
+                            try { if (activeD1Req != null) activeD1Req.Abort(); } catch { }
+                            txtStatus.Text = "Cancelando download...";
+                            txtStatus.Foreground = UiTheme.AccentAmber;
+                            return;
+                        }
                         dlg.Close();
                     };
                     bRow.Children.Add(btnVoltar);

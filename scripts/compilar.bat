@@ -31,8 +31,12 @@ set "SOURCES=Program.cs Models\Models.cs Models\DbAccessModels.cs Native\NativeW
 
 set "REFS=/reference:System.dll /reference:System.Core.dll /reference:System.Data.dll /reference:System.Xml.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Management.dll /reference:System.Security.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:"%WPF%\PresentationCore.dll" /reference:"%WPF%\PresentationFramework.dll" /reference:"%WPF%\WindowsBase.dll""
 
+set "RES_ARGS="
+if exist "assets\postman_logo.png" set "RES_ARGS=!RES_ARGS! /resource:assets\postman_logo.png,postman_logo.png"
+if exist "assets\supportens_logo.png" set "RES_ARGS=!RES_ARGS! /resource:assets\supportens_logo.png,supportens_logo.png"
+
 echo [1/3] Compilando TOTVSHub.exe (Padrao, otimizado sem debug)...
-"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /out:TOTVSHub.exe %ICO_ARG% %MANIFEST_ARG% %REFS% %SOURCES%
+"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /out:TOTVSHub.exe %ICO_ARG% %MANIFEST_ARG% !RES_ARGS! %REFS% %SOURCES%
 set "CSC_ERR=!errorlevel!"
 
 if !CSC_ERR!==0 (
@@ -49,7 +53,7 @@ if exist "assets\app_corp.manifest" set "MANIFEST_CORP_ARG=/win32manifest:assets
 
 echo.
 echo [2/3] Compilando TOTVSHub_Corp.exe (Corp, otimizado sem debug)...
-"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /define:CORP /out:TOTVSHub_Corp.exe %ICO_ARG% %MANIFEST_CORP_ARG% %REFS% %SOURCES%
+"%FW%\csc.exe" /nologo /optimize+ /debug- /target:winexe /define:CORP /out:TOTVSHub_Corp.exe %ICO_ARG% %MANIFEST_CORP_ARG% !RES_ARGS! %REFS% %SOURCES%
 set "CSC_CORP_ERR=!errorlevel!"
 
 if !CSC_CORP_ERR! neq 0 (

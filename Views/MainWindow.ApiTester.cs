@@ -222,6 +222,98 @@ namespace TOTVSHub
             return url + sep + string.Join("&", pairs.ToArray());
         }
 
+        private class TotvsApiCatalogItem
+        {
+            public string Sector;
+            public string Name;
+            public string Method;
+            public string EndpointPath;
+            public string Description;
+            public string SampleBody;
+            public string ExternalUrl;
+
+            public TotvsApiCatalogItem(string sector, string name, string method, string endpointPath, string description, string sampleBody = "", string externalUrl = "")
+            {
+                Sector = sector ?? "";
+                Name = name ?? "";
+                Method = method ?? "GET";
+                EndpointPath = endpointPath ?? "";
+                Description = description ?? "";
+                SampleBody = sampleBody ?? "";
+                ExternalUrl = externalUrl ?? "";
+            }
+        }
+
+        private static List<TotvsApiCatalogItem> ObterCarteiraApisTotvs()
+        {
+            return new List<TotvsApiCatalogItem>
+            {
+                // Autenticacao & OAuth2
+                new TotvsApiCatalogItem("Autenticação & OAuth2", "Gerar Token OAuth2", "POST", "/api/oauth2/v1/token?grant_type=password&username=admin&password=", "Autenticação Bearer OAuth2 nativa do Protheus REST."),
+                new TotvsApiCatalogItem("Autenticação & OAuth2", "Renovar Token (Refresh)", "POST", "/api/oauth2/v1/token?grant_type=refresh_token&refresh_token=", "Atualiza o token OAuth2 expirado utilizando refresh_token."),
+                new TotvsApiCatalogItem("Autenticação & OAuth2", "Health / Raiz REST", "GET", "/", "Lista endpoints REST publicados e valida conectividade do AppServer."),
+
+                // Cadastros & CRM
+                new TotvsApiCatalogItem("Cadastros & CRM", "Listar Clientes (SA1)", "GET", "/api/crm/v1/customerVendor?type=1&page=1&pageSize=20", "Consulta paginada de clientes (API TOTVS CRM / CustomerVendor)."),
+                new TotvsApiCatalogItem("Cadastros & CRM", "Incluir Cliente (SA1)", "POST", "/api/crm/v1/customerVendor", "Criação de novo cliente no Protheus.", "{\r\n  \"code\": \"000001\",\r\n  \"storeId\": \"01\",\r\n  \"name\": \"CLIENTE TESTE TOTVS\",\r\n  \"shortName\": \"CLIENTE TESTE\",\r\n  \"type\": \"1\",\r\n  \"entityType\": \"J\"\r\n}"),
+                new TotvsApiCatalogItem("Cadastros & CRM", "Listar Fornecedores (SA2)", "GET", "/api/crm/v1/customerVendor?type=2&page=1&pageSize=20", "Consulta paginada de fornecedores cadastrados."),
+                new TotvsApiCatalogItem("Cadastros & CRM", "Vendedores (SA3)", "GET", "/api/crm/v1/sellers?page=1&pageSize=20", "Lista cadastro de vendedores do CRM/Faturamento."),
+
+                // Financeiro
+                new TotvsApiCatalogItem("Financeiro", "Contas a Receber (SE1)", "GET", "/api/fin/v1/accountsReceivable?page=1&pageSize=20", "Consulta títulos a receber no módulo Financeiro."),
+                new TotvsApiCatalogItem("Financeiro", "Contas a Pagar (SE2)", "GET", "/api/fin/v1/accountsPayable?page=1&pageSize=20", "Consulta títulos a pagar no módulo Financeiro."),
+                new TotvsApiCatalogItem("Financeiro", "Naturezas Financeiras (SED)", "GET", "/api/fin/v1/financialNatures?page=1&pageSize=20", "Lista naturezas financeiras configuradas."),
+                new TotvsApiCatalogItem("Financeiro", "Bancos (SA6)", "GET", "/api/fin/v1/banks?page=1&pageSize=20", "Consulta contas bancárias e agências."),
+
+                // Faturamento & Pedidos
+                new TotvsApiCatalogItem("Faturamento & Pedidos", "Pedidos de Venda (SC5/SC6)", "GET", "/api/fat/v1/salesOrder?page=1&pageSize=20", "Lista pedidos de venda do módulo Faturamento."),
+                new TotvsApiCatalogItem("Faturamento & Pedidos", "Incluir Pedido de Venda", "POST", "/api/fat/v1/salesOrder", "Criação de pedido de venda via REST.", "{\r\n  \"customerCode\": \"000001\",\r\n  \"customerStore\": \"01\",\r\n  \"paymentCondition\": \"001\",\r\n  \"items\": [\r\n    {\r\n      \"product\": \"PROD001\",\r\n      \"quantity\": 1,\r\n      \"unitPrice\": 100.00\r\n    }\r\n  ]\r\n}"),
+                new TotvsApiCatalogItem("Faturamento & Pedidos", "Notas Fiscais de Saída (SF2)", "GET", "/api/fat/v1/invoices?page=1&pageSize=20", "Consulta documentos fiscais de saída."),
+
+                // Compras & Estoque
+                new TotvsApiCatalogItem("Compras & Estoque", "Produtos (SB1)", "GET", "/api/retail/v1/retailItem?page=1&pageSize=20", "Consulta catálogo de produtos (SB1)."),
+                new TotvsApiCatalogItem("Compras & Estoque", "Saldo em Estoque (SB2)", "GET", "/api/est/v1/stockBalance?page=1&pageSize=20", "Consulta saldos físicos e financeiros por armazém."),
+                new TotvsApiCatalogItem("Compras & Estoque", "Pedidos de Compra (SC7)", "GET", "/api/com/v1/purchaseOrder?page=1&pageSize=20", "Lista pedidos de compra abertos e atendidos."),
+                new TotvsApiCatalogItem("Compras & Estoque", "Solicitações de Compra (SC1)", "GET", "/api/com/v1/purchaseRequest?page=1&pageSize=20", "Consulta solicitações de compra."),
+
+                // RH & GPE
+                new TotvsApiCatalogItem("RH & GPE", "Funcionários (SRA)", "GET", "/api/rh/v1/employees?page=1&pageSize=20", "Consulta colaboradores ativos no Gestão de Pessoal."),
+                new TotvsApiCatalogItem("RH & GPE", "Departamentos (SQB)", "GET", "/api/rh/v1/departments?page=1&pageSize=20", "Lista estrutura de departamentos."),
+                new TotvsApiCatalogItem("RH & GPE", "Cargos e Funções (SRJ)", "GET", "/api/rh/v1/positions?page=1&pageSize=20", "Consulta cargos e funções cadastradas."),
+
+                // Fiscal & Framework
+                new TotvsApiCatalogItem("Fiscal & Framework", "Empresas e Filiais (SM0)", "GET", "/api/framework/environment/v1/branches?page=1&pageSize=50", "Retorna grupo de empresas e filiais ativas do ambiente."),
+                new TotvsApiCatalogItem("Fiscal & Framework", "Usuários do Sistema", "GET", "/api/framework/v1/users?page=1&pageSize=20", "Consulta usuários cadastrados no configurador."),
+                new TotvsApiCatalogItem("Fiscal & Framework", "Dicionário / Campos (SX3)", "GET", "/api/framework/v1/genericList?alias=SA1&page=1&pageSize=10", "Consulta genérica de registros via Framework REST."),
+
+                // Portal Oficial api.totvs.com.br (referencias diretas)
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "Biblioteca de APIs TOTVS", "DOC", "", "Consulte a lista oficial de APIs (28+ referências) para integrar soluções, plataformas e apps.", "", "https://api.totvs.com.br/apireference"),
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "Get Started (REST)", "DOC", "", "Passo a passo para iniciantes no desenvolvimento e integração através de APIs REST TOTVS.", "", "https://api.totvs.com.br/"),
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "Guia de Implementação", "DOC", "", "Padrões e boas práticas utilizados em todas as APIs oficiais TOTVS.", "", "https://api.totvs.com.br/"),
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "UX para API", "DOC", "", "Boas práticas de design e experiência de consumo de APIs TOTVS.", "", "https://api.totvs.com.br/"),
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "Curso Design de APIs", "DOC", "", "Curso oferecido pela Universidade TOTVS exclusivo para TOTVERS.", "", "https://api.totvs.com.br/"),
+                new TotvsApiCatalogItem("Portal api.totvs.com.br", "Sugira uma API", "DOC", "", "Sugira para a TOTVS qual nova API poderia simplificar o seu negócio.", "", "https://api.totvs.com.br/")
+            };
+        }
+
+        private string ObterBaseUrlRestAtiva(string currentUrl)
+        {
+            string u = (currentUrl ?? "").Trim();
+            int restIdx = u.IndexOf("/rest", StringComparison.OrdinalIgnoreCase);
+            if (restIdx > 0)
+                return u.Substring(0, restIdx + 5).TrimEnd('/');
+
+            if (_ambientes != null)
+            {
+                AmbienteInfo activeRest = _ambientes.FirstOrDefault(a => a != null && a.State == EnvRunState.Active && !string.IsNullOrWhiteSpace(a.RestPort));
+                if (activeRest == null)
+                    activeRest = _ambientes.FirstOrDefault(a => a != null && !string.IsNullOrWhiteSpace(a.RestPort));
+                if (activeRest != null)
+                    return string.Format("http://localhost:{0}/rest", activeRest.RestPort.Trim());
+            }
+            return "http://localhost:8080/rest";
+        }
+
         private void ShowApiTesterView()
         {
             PararTimerTransacoesSsms();
@@ -287,14 +379,14 @@ namespace TOTVSHub
             StackPanel headTitles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             headTitles.Children.Add(new TextBlock
             {
-                Text = "Testador de API Integrado",
+                Text = "TOTVSHub API Swagger",
                 Foreground = UiTheme.TextPrimary,
                 FontSize = 16,
                 FontWeight = FontWeights.Bold
             });
             headTitles.Children.Add(new TextBlock
             {
-                Text = "Cliente HTTP completo (estilo Postman / Swagger) — Método, URL, Parâmetros, Headers, Auth, Conteúdo e Retorno",
+                Text = "Testador de API integrado — Carteira de APIs TOTVS (api.totvs.com.br), Método, URL, Parâmetros, Headers, Auth, Conteúdo e Retorno",
                 Foreground = UiTheme.TextMuted,
                 FontSize = 11
             });
@@ -305,14 +397,14 @@ namespace TOTVSHub
             Grid.SetRow(headerBorder, 1);
             rootGrid.Children.Add(headerBorder);
 
-            // Main Body: Left History (240px) + Right Workspace (*)
+            // Main Body: Left Wallet + History (290px) + Right Workspace (*)
             Grid bodyGrid = new Grid();
             bodyGrid.Margin = new Thickness(16, 12, 16, 14);
-            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(290) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
             bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Left History Card
+            // Left Card: Carteira de APIs TOTVS | Historico
             Border histCard = new Border
             {
                 Background = UiTheme.BgCard,
@@ -322,10 +414,51 @@ namespace TOTVSHub
                 Padding = new Thickness(12, 10, 12, 10)
             };
             Grid histGrid = new Grid();
-            histGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            histGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            histGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Switcher tabs
+            histGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Sector filter / Clear
+            histGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // List
 
-            DockPanel histHead = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            Grid leftTabSwitch = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            leftTabSwitch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            leftTabSwitch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            leftTabSwitch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Button btnTabWallet = UiTheme.CreateActionButton("Carteira APIs", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnTabWallet.Height = 28;
+            btnTabWallet.FontSize = 11;
+            btnTabWallet.Padding = new Thickness(6, 0, 6, 0);
+            Grid.SetColumn(btnTabWallet, 0);
+            leftTabSwitch.Children.Add(btnTabWallet);
+
+            Button btnTabHist = UiTheme.CreateActionButton("Histórico", UiTheme.NeutralBtnHex, UiTheme.NeutralBtnHoverHex);
+            btnTabHist.Height = 28;
+            btnTabHist.FontSize = 11;
+            btnTabHist.Padding = new Thickness(6, 0, 6, 0);
+            Grid.SetColumn(btnTabHist, 2);
+            leftTabSwitch.Children.Add(btnTabHist);
+
+            Grid.SetRow(leftTabSwitch, 0);
+            histGrid.Children.Add(leftTabSwitch);
+
+            // Subheader para Carteira (Seletor de Setor + link api.totvs.com.br)
+            StackPanel walletSubHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            List<TotvsApiCatalogItem> catalogItems = ObterCarteiraApisTotvs();
+            ComboBox cmbWalletSector = new ComboBox { Height = 28, FontSize = 11.5, VerticalContentAlignment = VerticalAlignment.Center };
+            cmbWalletSector.Items.Add("Todos os setores");
+            foreach (string secName in catalogItems.Select(x => x.Sector).Distinct())
+                cmbWalletSector.Items.Add(secName);
+            cmbWalletSector.SelectedIndex = 0;
+            walletSubHeader.Children.Add(cmbWalletSector);
+
+            Button btnOpenApiPortal = UiTheme.CreateActionButton("↗ Abrir portal api.totvs.com.br", UiTheme.NeutralBtnHex, UiTheme.PrimaryBlueHex);
+            btnOpenApiPortal.Height = 24;
+            btnOpenApiPortal.FontSize = 10.5;
+            btnOpenApiPortal.Margin = new Thickness(0, 6, 0, 0);
+            btnOpenApiPortal.Click += delegate { AbrirNavegadorPadraoDoSistema("https://api.totvs.com.br/"); };
+            walletSubHeader.Children.Add(btnOpenApiPortal);
+
+            // Subheader para Historico (Limpar)
+            DockPanel histHead = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
             Button btnClearHist = UiTheme.CreateActionButton("Limpar", UiTheme.NeutralBtnHex, "#DC2626");
             btnClearHist.Height = 22;
             btnClearHist.FontSize = 10;
@@ -334,21 +467,52 @@ namespace TOTVSHub
             histHead.Children.Add(btnClearHist);
             histHead.Children.Add(new TextBlock
             {
-                Text = "HISTÓRICO",
+                Text = "REQUISIÇÕES RECENTES",
                 Foreground = UiTheme.TextMuted,
-                FontSize = 11,
+                FontSize = 10.5,
                 FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center
             });
-            Grid.SetRow(histHead, 0);
-            histGrid.Children.Add(histHead);
 
-            ScrollViewer histScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            Grid leftSubHost = new Grid();
+            leftSubHost.Children.Add(walletSubHeader);
+            leftSubHost.Children.Add(histHead);
+            Grid.SetRow(leftSubHost, 1);
+            histGrid.Children.Add(leftSubHost);
+
+            ScrollViewer walletScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            StackPanel walletListPanel = new StackPanel();
+            walletScroll.Content = walletListPanel;
+
+            ScrollViewer histScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
             StackPanel histListPanel = new StackPanel();
             histScroll.Content = histListPanel;
-            Grid.SetRow(histScroll, 1);
-            histGrid.Children.Add(histScroll);
+
+            Grid leftListHost = new Grid();
+            leftListHost.Children.Add(walletScroll);
+            leftListHost.Children.Add(histScroll);
+            Grid.SetRow(leftListHost, 2);
+            histGrid.Children.Add(leftListHost);
             histCard.Child = histGrid;
+
+            btnTabWallet.Click += delegate
+            {
+                btnTabWallet.Background = UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex);
+                btnTabHist.Background = UiTheme.BrushFromHex(UiTheme.NeutralBtnHex);
+                walletSubHeader.Visibility = Visibility.Visible;
+                walletScroll.Visibility = Visibility.Visible;
+                histHead.Visibility = Visibility.Collapsed;
+                histScroll.Visibility = Visibility.Collapsed;
+            };
+            btnTabHist.Click += delegate
+            {
+                btnTabHist.Background = UiTheme.BrushFromHex(UiTheme.PrimaryBlueHex);
+                btnTabWallet.Background = UiTheme.BrushFromHex(UiTheme.NeutralBtnHex);
+                walletSubHeader.Visibility = Visibility.Collapsed;
+                walletScroll.Visibility = Visibility.Collapsed;
+                histHead.Visibility = Visibility.Visible;
+                histScroll.Visibility = Visibility.Visible;
+            };
 
             Grid.SetColumn(histCard, 0);
             bodyGrid.Children.Add(histCard);
@@ -863,6 +1027,130 @@ namespace TOTVSHub
             Grid.SetRow(bodyGrid, 2);
             rootGrid.Children.Add(bodyGrid);
 
+            // Renderizar carteira de APIs TOTVS por setor
+            Action renderWallet = delegate
+            {
+                walletListPanel.Children.Clear();
+                string selectedSector = Convert.ToString(cmbWalletSector.SelectedItem) ?? "Todos os setores";
+                var filtered = catalogItems.Where(c =>
+                    selectedSector == "Todos os setores" ||
+                    string.Equals(c.Sector, selectedSector, StringComparison.OrdinalIgnoreCase));
+
+                string lastSector = null;
+                foreach (TotvsApiCatalogItem api in filtered)
+                {
+                    TotvsApiCatalogItem cap = api;
+                    if (!string.Equals(lastSector, cap.Sector, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lastSector = cap.Sector;
+                        walletListPanel.Children.Add(new TextBlock
+                        {
+                            Text = cap.Sector.ToUpperInvariant(),
+                            Foreground = UiTheme.AccentLightBlue,
+                            FontSize = 9.5,
+                            FontWeight = FontWeights.Bold,
+                            Margin = new Thickness(2, 6, 2, 4)
+                        });
+                    }
+
+                    bool isDocLink = string.Equals(cap.Method, "DOC", StringComparison.OrdinalIgnoreCase);
+                    Border wItem = new Border
+                    {
+                        Background = UiTheme.BgInput,
+                        BorderBrush = UiTheme.BorderSubtle,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(8, 6, 8, 6),
+                        Margin = new Thickness(0, 0, 0, 5),
+                        Cursor = Cursors.Hand,
+                        ToolTip = isDocLink ? ("Abrir no navegador: " + cap.ExternalUrl) : ("Clique para carregar " + cap.Method + " " + cap.EndpointPath)
+                    };
+                    wItem.MouseEnter += delegate { wItem.BorderBrush = UiTheme.AccentLightBlue; };
+                    wItem.MouseLeave += delegate { wItem.BorderBrush = UiTheme.BorderSubtle; };
+
+                    StackPanel wSp = new StackPanel();
+                    DockPanel wTop = new DockPanel();
+                    Border mBadge = new Border
+                    {
+                        Background = UiTheme.TagBg,
+                        BorderBrush = UiTheme.BrushFromHex(isDocLink ? "#6366F1" : ObterCorMetodoHttp(cap.Method)),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(5, 1, 5, 1),
+                        Margin = new Thickness(0, 0, 6, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    mBadge.Child = new TextBlock
+                    {
+                        Text = cap.Method,
+                        Foreground = UiTheme.BrushFromHex(isDocLink ? "#818CF8" : ObterCorMetodoHttp(cap.Method)),
+                        FontSize = 9.5,
+                        FontWeight = FontWeights.Bold
+                    };
+                    DockPanel.SetDock(mBadge, Dock.Left);
+                    wTop.Children.Add(mBadge);
+
+                    wTop.Children.Add(new TextBlock
+                    {
+                        Text = cap.Name,
+                        Foreground = UiTheme.TextPrimary,
+                        FontSize = 11,
+                        FontWeight = FontWeights.SemiBold,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                    wSp.Children.Add(wTop);
+
+                    if (!string.IsNullOrEmpty(cap.EndpointPath))
+                    {
+                        wSp.Children.Add(new TextBlock
+                        {
+                            Text = cap.EndpointPath,
+                            Foreground = UiTheme.AccentLightBlue,
+                            FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+                            FontSize = 9.5,
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            Margin = new Thickness(0, 3, 0, 0)
+                        });
+                    }
+
+                    wSp.Children.Add(new TextBlock
+                    {
+                        Text = cap.Description,
+                        Foreground = UiTheme.TextMuted,
+                        FontSize = 10,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 2, 0, 0)
+                    });
+
+                    wItem.Child = wSp;
+                    wItem.MouseLeftButtonUp += delegate
+                    {
+                        if (isDocLink && !string.IsNullOrEmpty(cap.ExternalUrl))
+                        {
+                            AbrirNavegadorPadraoDoSistema(cap.ExternalUrl);
+                            return;
+                        }
+                        string baseRest = ObterBaseUrlRestAtiva(txtUrl.Text);
+                        _apiMethod = cap.Method;
+                        cmbMethod.SelectedItem = cap.Method;
+                        _apiUrl = baseRest + cap.EndpointPath;
+                        txtUrl.Text = _apiUrl;
+                        if (!string.IsNullOrEmpty(cap.SampleBody))
+                        {
+                            _apiBodyType = "JSON";
+                            cmbBodyType.SelectedItem = "JSON";
+                            _apiBodyText = cap.SampleBody;
+                            txtBody.Text = cap.SampleBody;
+                            selectReqTab(3);
+                        }
+                    };
+                    walletListPanel.Children.Add(wItem);
+                }
+            };
+            cmbWalletSector.SelectionChanged += delegate { renderWallet(); };
+            renderWallet();
+
             // Renderizar historico lateral
             Action renderHistory = null;
             renderHistory = delegate
@@ -1252,8 +1540,40 @@ namespace TOTVSHub
             };
         }
 
+        private static UIElement CriarImagemRecursoEmbutido(string resourceName, double size)
+        {
+            try
+            {
+                using (Stream st = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
+                {
+                    if (st != null)
+                    {
+                        System.Windows.Media.Imaging.BitmapImage bmp = new System.Windows.Media.Imaging.BitmapImage();
+                        bmp.BeginInit();
+                        bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bmp.StreamSource = st;
+                        bmp.EndInit();
+                        if (bmp.CanFreeze) bmp.Freeze();
+
+                        Image img = new Image();
+                        img.Source = bmp;
+                        img.Width = size;
+                        img.Height = size;
+                        img.Stretch = Stretch.Uniform;
+                        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                        return img;
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
         private static UIElement CriarIconeOficialPostman(double size)
         {
+            UIElement embedded = CriarImagemRecursoEmbutido("postman_logo.png", size);
+            if (embedded != null) return embedded;
+
             Viewbox vb = new Viewbox { Width = size, Height = size };
             Canvas cv = new Canvas { Width = 32, Height = 32 };
             Ellipse bg = new Ellipse { Width = 30, Height = 30, Fill = UiTheme.BrushFromHex("#FF6C37") };
@@ -1274,6 +1594,9 @@ namespace TOTVSHub
 
         private static UIElement CriarIconeSupportens(double size)
         {
+            UIElement embedded = CriarImagemRecursoEmbutido("supportens_logo.png", size);
+            if (embedded != null) return embedded;
+
             Viewbox vb = new Viewbox { Width = size, Height = size };
             Canvas cv = new Canvas { Width = 32, Height = 32 };
             Border ring = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(9), Background = UiTheme.BrushFromHex("#4F46E5") };

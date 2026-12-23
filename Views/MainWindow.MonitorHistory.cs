@@ -53,12 +53,14 @@ namespace TOTVSHub
         private Dictionary<string, DateTime> _logTagEventCooldown = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, bool> _prevRunningStatesForHistory = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
-        // Setor Erros e Avisos em Monitoramento (Item 14)
+        // Setor Erros e Avisos em Monitoramento (Item 14 / atras do 3o terco de logs)
+        private bool _overviewShowingTagsPane = false;
         private StackPanel _overviewAlertsListPanel;
         private TextBlock _overviewAlertsCountText;
         private string _overviewAlertsSeverityFilter = "Todos"; // "Todos", "ERROR", "WARNING"
         private bool _overviewAlertsScanning = false;
         private List<OverviewLogAlertItem> _overviewAlertsCache = new List<OverviewLogAlertItem>();
+        private string _overviewHistorySearchText = "";
 
         private string ObterCaminhoHiddenCardButtons()
         {
@@ -260,7 +262,7 @@ namespace TOTVSHub
             {
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate
                 {
-                    if (_currentTab == HubActiveTab.HomeOverview)
+                    if (_currentTab == HubActiveTab.Historico)
                         RenderizarHistoricoMonitoramento();
                 }));
             }
@@ -321,14 +323,14 @@ namespace TOTVSHub
         // =====================================================================
         // ITEM 14: SETOR DE ERROS E AVISOS (ERROR / WARNING / TAGS) SEM FLUFF
         // =====================================================================
-        private Border CriarPainelErrosAvisosOverview()
+        private Border CriarPainelErrosAvisosOverview(bool embeddedInLogsPane = false)
         {
             Border panel = new Border();
-            panel.Background = UiTheme.BgCard;
+            panel.Background = embeddedInLogsPane ? UiTheme.BrushFromHex("#0B0F19") : UiTheme.BgCard;
             panel.BorderBrush = UiTheme.BorderSubtle;
             panel.BorderThickness = new Thickness(1);
-            panel.CornerRadius = new CornerRadius(10);
-            panel.Padding = new Thickness(14, 12, 14, 12);
+            panel.CornerRadius = new CornerRadius(embeddedInLogsPane ? 6 : 10);
+            panel.Padding = new Thickness(12, 10, 12, 10);
 
             Grid g = new Grid();
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -401,9 +403,9 @@ namespace TOTVSHub
             ScrollViewer sc = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = 220
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
+            if (!embeddedInLogsPane) sc.MaxHeight = 220;
             _overviewAlertsListPanel = new StackPanel();
             sc.Content = _overviewAlertsListPanel;
             Grid.SetRow(sc, 1);
@@ -607,9 +609,112 @@ namespace TOTVSHub
         }
 
         // =====================================================================
-        // ITEM 23: HISTORICO ABAIXO DE MONITORAMENTO
+        // TELA DEDICADA DE HISTORICO (ABA/MENU ABAIXO DE MONITORAMENTO)
         // =====================================================================
-        private Border CriarPainelHistoricoMonitoramento()
+        public void ShowHistoricoMonitoramentoView()
+        {
+            _isInDashboardView = false;
+            _currentTab = HubActiveTab.Historico;
+            PararOverviewTimer();
+
+            Grid rootGrid = new Grid();
+            rootGrid.Background = UiTheme.BgWindow;
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // TopBar
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Body
+
+            StackPanel titleLeft = CreateBrandHeaderWithTabs(HubActiveTab.Historico);
+            Border topBar = BuildTopWindowBar(titleLeft, null);
+            Grid.SetRow(topBar, 0);
+            rootGrid.Children.Add(topBar);
+
+            Border headerBorder = new Border();
+            headerBorder.Padding = new Thickness(20, 12, 20, 10);
+            headerBorder.Background = UiTheme.BgHeader;
+            headerBorder.BorderBrush = UiTheme.BorderSubtle;
+            headerBorder.BorderThickness = new Thickness(0, 0, 0, 1);
+
+            DockPanel headerDock = new DockPanel();
+            StackPanel headerLeft = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            headerLeft.Children.Add(new TextBlock
+            {
+                Text = "Histórico",
+                FontSize = 17,
+                FontWeight = FontWeights.Bold,
+                Foreground = UiTheme.TextPrimary
+            });
+            headerLeft.Children.Add(new TextBlock
+            {
+                Text = "Registro cronológico de locks no banco, picos de CPU/RAM, tags/erros nos logs, paradas de instâncias e alterações em pastas",
+                FontSize = 11.5,
+                Foreground = UiTheme.TextMuted,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+
+            Border searchWrap = new Border
+            {
+                Background = UiTheme.BgInput,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(10, 4, 10, 4),
+                Width = 280,
+                Height = 30,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel searchDp = new DockPanel();
+            UIElement sIcon = UiTheme.CreateSearchIcon();
+            DockPanel.SetDock(sIcon, Dock.Left);
+            searchDp.Children.Add(sIcon);
+            Grid sInner = new Grid();
+            TextBlock sPh = new TextBlock
+            {
+                Text = "Filtrar eventos no histórico...",
+                Foreground = UiTheme.TextMuted,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+            TextBox sBox = new TextBox
+            {
+                Text = _overviewHistorySearchText ?? "",
+                Background = Brushes.Transparent,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderThickness = new Thickness(0),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            sPh.Visibility = string.IsNullOrEmpty(sBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+            sBox.TextChanged += delegate
+            {
+                sPh.Visibility = string.IsNullOrEmpty(sBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+                _overviewHistorySearchText = sBox.Text;
+                RenderizarHistoricoMonitoramento();
+            };
+            sInner.Children.Add(sPh);
+            sInner.Children.Add(sBox);
+            searchDp.Children.Add(sInner);
+            searchWrap.Child = searchDp;
+            DockPanel.SetDock(searchWrap, Dock.Right);
+            headerDock.Children.Add(searchWrap);
+            headerDock.Children.Add(headerLeft);
+            headerBorder.Child = headerDock;
+
+            Grid.SetRow(headerBorder, 1);
+            rootGrid.Children.Add(headerBorder);
+
+            Border histPanel = CriarPainelHistoricoMonitoramento(true);
+            histPanel.Margin = new Thickness(20, 14, 20, 16);
+            Grid.SetRow(histPanel, 2);
+            rootGrid.Children.Add(histPanel);
+
+            _pageHost.Content = rootGrid;
+            RegistrarAbaEmCache(HubActiveTab.Historico, rootGrid);
+            RenderizarHistoricoMonitoramento();
+        }
+
+        private Border CriarPainelHistoricoMonitoramento(bool fullPage = false)
         {
             Border panel = new Border();
             panel.Background = UiTheme.BgCard;
@@ -703,9 +808,9 @@ namespace TOTVSHub
             ScrollViewer sc = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = 210
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
+            if (!fullPage) sc.MaxHeight = 210;
             _overviewHistoryListPanel = new StackPanel();
             sc.Content = _overviewHistoryListPanel;
             Grid.SetRow(sc, 1);
@@ -726,10 +831,16 @@ namespace TOTVSHub
                 snap = _monitorHistory.ToList();
             }
 
+            string qHist = (_overviewHistorySearchText ?? "").Trim().ToLowerInvariant();
             List<MonitorHistoryEntry> filtered = snap.Where(e =>
-                string.Equals(_overviewHistoryFilter, "Todos", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(e.Category, _overviewHistoryFilter, StringComparison.OrdinalIgnoreCase))
-                .Take(80)
+                (string.Equals(_overviewHistoryFilter, "Todos", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(e.Category, _overviewHistoryFilter, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrEmpty(qHist) ||
+                 (e.Message ?? "").ToLowerInvariant().Contains(qHist) ||
+                 (e.Source ?? "").ToLowerInvariant().Contains(qHist) ||
+                 (e.Category ?? "").ToLowerInvariant().Contains(qHist) ||
+                 (e.Timestamp ?? "").ToLowerInvariant().Contains(qHist)))
+                .Take(200)
                 .ToList();
 
             if (_overviewHistoryCountText != null)

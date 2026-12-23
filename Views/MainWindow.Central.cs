@@ -371,6 +371,78 @@ namespace TOTVSHub
             ReanexarFabricasCentral(repo);
             items.Add(repo);
 
+            // 11. Bundles (Protheus Engenharia)
+            string bundlesBase = "https://arte.engpro.totvs.com.br/engenharia/bundles/protheus/";
+            CentralCardItem bundles = new CentralCardItem();
+            bundles.Id = "central_bundles";
+            bundles.IsBuiltIn = true;
+            bundles.IconKey = "package";
+            bundles.Title = "Bundles";
+            bundles.Description = "Pacotes completos (Bundles) do Protheus Windows e Linux direto do repositório oficial de Engenharia.";
+            bundles.Category = "Pacotes / Bundles";
+            bundles.AccentHex = "#0EA5E9";
+            bundles.DirectUrl = bundlesBase;
+            bundles.Options = new List<CentralDownloadOption>
+            {
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.2610-win-top-bra.zip",
+                    "886 MiB • 23/12/2026, 06:01:41",
+                    "12.1.2610 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.2610-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.2510-win-top-bra.zip",
+                    "943 MiB • 23/12/2026, 06:01:53",
+                    "12.1.2510 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.2510-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.2410-win-top-bra.zip",
+                    "1015 MiB • 23/12/2026, 06:02:07",
+                    "12.1.2410 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.2410-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.2310-win-top-bra.zip",
+                    "1.3 GiB • 23/12/2026, 06:02:48",
+                    "12.1.2310 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.2310-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.2210-win-top-bra.zip",
+                    "1.0 GiB • 29/10/2026, 06:03:11",
+                    "12.1.2210 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.2210-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.33-win-top-bra.zip",
+                    "435 MiB • 29/10/2026, 05:02:35",
+                    "12.1.33 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.33-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.27-win-top-bra.zip",
+                    "637 MiB • 19/09/2024, 05:04:33",
+                    "12.1.27 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.27-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.27-lnx-top-bra.tar.gz",
+                    "426 MiB • 19/09/2024, 05:04:07",
+                    "12.1.27 LNX",
+                    bundlesBase + "protheus_bundle_x64-12.1.27-lnx-top-bra.tar.gz"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.25-win-top-bra.zip",
+                    "676 MiB • 31/01/2024, 05:06:51",
+                    "12.1.25 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.25-win-top-bra.zip"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.25-lnx-top-bra.tar.gz",
+                    "847 MiB • 31/01/2024, 05:08:08",
+                    "12.1.25 LNX",
+                    bundlesBase + "protheus_bundle_x64-12.1.25-lnx-top-bra.tar.gz"),
+                new CentralDownloadOption(
+                    "protheus_bundle_x64-12.1.23-win-top-bra.zip",
+                    "590 MiB • 18/01/2024, 05:05:36",
+                    "12.1.23 WIN",
+                    bundlesBase + "protheus_bundle_x64-12.1.23-win-top-bra.zip")
+            };
+            ReanexarFabricasCentral(bundles);
+            items.Add(bundles);
+
             return items;
         }
 
@@ -431,6 +503,15 @@ namespace TOTVSHub
 
                             ReanexarFabricasCentral(card);
                             loaded.Add(card);
+                        }
+
+                        // Garante que novos cards nativos adicionados em atualizacoes (ex: Bundles) aparecam automaticamente
+                        if (!loaded.Any(c => string.Equals(c.Id, "central_bundles", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            CentralCardItem defBundles = ObterCardsCentralPadrao()
+                                .FirstOrDefault(c => string.Equals(c.Id, "central_bundles", StringComparison.OrdinalIgnoreCase));
+                            if (defBundles != null)
+                                loaded.Add(defBundles);
                         }
 
                         _centralCardsCache = loaded;

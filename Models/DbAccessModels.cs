@@ -14,7 +14,8 @@ namespace TOTVSHub
         TdsVsCode = 5,
         BasesAmbientes = 6,
         Central = 7,
-        Ferramentas = 8
+        Ferramentas = 8,
+        Historico = 9
     }
 
     public class DbAccessConfig

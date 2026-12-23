@@ -983,21 +983,21 @@ namespace TOTVSHub
                 null);
             toolsWrap.Children.Add(scopeCard);
 
-            // Card 6: Testador de API Integrado (Postman / Swagger)
+            // Card 6: TOTVSHub API Swagger (Testador de API integrado)
             Border apiTesterCard = CriarCardFerramentaAtalho(
-                "Testador de API",
+                "TOTVSHub API Swagger",
                 "HTTP • REST / Swagger / JSON",
-                "Cliente HTTP integrado estilo Postman: escolha método, URL, parâmetros, headers, autenticação (Bearer/Basic/API Key), corpo e visualize o retorno formatado.",
+                "Testador de API integrado",
                 "API Integrada",
                 "#10B981",
                 UiTheme.IsDark ? "#06281E" : "#ECFDF5",
                 "#10B981",
                 CriarIconeApiTester(36),
-                "Integrado • REST/HTTP",
-                "Abrir Testador →",
+                "Integrado • REST/Swagger",
+                "Abrir Swagger →",
                 delegate
                 {
-                    RegistrarUsoFuncionalidade("abriu Testador de API integrado");
+                    RegistrarUsoFuncionalidade("abriu TOTVSHub API Swagger");
                     ShowApiTesterView();
                 },
                 null,

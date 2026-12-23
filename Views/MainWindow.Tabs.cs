@@ -273,6 +273,8 @@ namespace TOTVSHub
                             AtualizarConsumosOverviewLiveAsync();
                             CarregarLogOverviewAsync(false);
                             AtualizarSetorErrosAvisosOverviewAsync();
+                            break;
+                        case HubActiveTab.Historico:
                             RenderizarHistoricoMonitoramento();
                             break;
                         case HubActiveTab.BasesAmbientes:
@@ -351,6 +353,9 @@ namespace TOTVSHub
                 case HubActiveTab.Ferramentas:
                     ShowFerramentasView();
                     break;
+                case HubActiveTab.Historico:
+                    ShowHistoricoMonitoramentoView();
+                    break;
             }
         }
 
@@ -359,6 +364,7 @@ namespace TOTVSHub
             switch (tab)
             {
                 case HubActiveTab.HomeOverview: return "Monitoramento";
+                case HubActiveTab.Historico: return "Histórico";
                 case HubActiveTab.Central: return "Central de Downloads";
                 case HubActiveTab.Ferramentas: return "Ferramentas";
                 case HubActiveTab.BasesAmbientes: return "Ambientes";
@@ -376,6 +382,7 @@ namespace TOTVSHub
             switch (tab)
             {
                 case HubActiveTab.HomeOverview: return CreateTabHomePulseIcon(brush, size);
+                case HubActiveTab.Historico: return UiTheme.CreateHistoryIcon(brush, size);
                 case HubActiveTab.Central: return CreateTabCentralIcon(brush, size);
                 case HubActiveTab.Ferramentas: return CreateTabToolsIcon(brush, size);
                 case HubActiveTab.BasesAmbientes: return CreateTabLayersIcon(brush, size);
@@ -612,8 +619,9 @@ namespace TOTVSHub
 
             StackPanel menuStack = new StackPanel();
 
-            // Monitoramento (Home)
+            // Monitoramento (Home) e Historico logo abaixo
             menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.HomeOverview, "Monitoramento", false));
+            menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.Historico, "Histórico", false));
 
             menuStack.Children.Add(CreateAngularSidebarSectionTitle("GERAL"));
             menuStack.Children.Add(CreateAngularSidebarItem(HubActiveTab.Central, "Central", false));
@@ -959,6 +967,16 @@ namespace TOTVSHub
             tabContainer.Orientation = Orientation.Horizontal;
             tabContainer.VerticalAlignment = VerticalAlignment.Bottom;
             tabContainer.Margin = new Thickness(0, 0, 0, 0);
+
+            // Tab Historico (ao lado de TOTVSHub / Monitoramento)
+            UIElement tabHistorico = CreateBrowserTabItem(
+                "Histórico",
+                UiTheme.CreateHistoryIcon(activeTab == HubActiveTab.Historico ? UiTheme.AccentLightBlue : UiTheme.TextSecondary, 14),
+                activeTab == HubActiveTab.Historico,
+                null,
+                null,
+                delegate { SwitchToTab(HubActiveTab.Historico); });
+            tabContainer.Children.Add(tabHistorico);
 
             // Tab Central (esquerda)
             UIElement tabCentral = CreateBrowserTabItem(

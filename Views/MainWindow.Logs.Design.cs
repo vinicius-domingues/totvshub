@@ -24,6 +24,9 @@ namespace TOTVSHub
             _activeLogPid = pid;
             _activeLogAutoScroll = true;
             _logQuickChipFilter = !string.IsNullOrWhiteSpace(initialFilter) ? initialFilter.Trim() : "";
+            _logActiveTagFilters.Clear();
+            if (!string.IsNullOrEmpty(_logQuickChipFilter))
+                _logActiveTagFilters.Add(_logQuickChipFilter);
             _activeLogLastFileLength = 0;
             _activeLogLastWriteTime = DateTime.MinValue;
             _activeLogLastCpuTime = TimeSpan.Zero;
@@ -311,67 +314,48 @@ namespace TOTVSHub
             StackPanel searchStack = new StackPanel();
             searchStack.Children.Add(searchContainer);
 
-            WrapPanel chipsRow = new WrapPanel();
-            chipsRow.Orientation = Orientation.Horizontal;
-            chipsRow.Margin = new Thickness(0, 7, 0, 0);
+            DockPanel chipsBarDock = new DockPanel();
+            chipsBarDock.Margin = new Thickness(0, 7, 0, 0);
 
-            List<string> quickFiltersList = new List<string> { "" };
-            foreach (string ct in (_configuredLogTags ?? ObterLogTagsPadrao()))
+            // Direita: campo + botao "+ Tag" para acrescentar novas tags globalmente (salvo para todos ambientes)
+            StackPanel rightTagControls = new StackPanel
             {
-                if (!string.IsNullOrWhiteSpace(ct) && !quickFiltersList.Any(x => string.Equals(x, ct, StringComparison.OrdinalIgnoreCase)))
-                    quickFiltersList.Add(ct);
-            }
-            if (!quickFiltersList.Any(x => string.Equals(x, "REST", StringComparison.OrdinalIgnoreCase)))
-                quickFiltersList.Add("REST");
-            string[] quickFilters = quickFiltersList.ToArray();
-            List<Border> chipBorders = new List<Border>();
-
-            Action updateChipStyles = delegate
-            {
-                foreach (Border cb in chipBorders)
-                {
-                    string val = cb.Tag as string ?? "";
-                    bool active = string.Equals(_logQuickChipFilter ?? "", val, StringComparison.OrdinalIgnoreCase);
-                    string accentHex = val.IndexOf("THREAD", StringComparison.OrdinalIgnoreCase) >= 0 || val.IndexOf("FATAL", StringComparison.OrdinalIgnoreCase) >= 0
-                        ? "#EF4444"
-                        : (val.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F97316"
-                        : (val.IndexOf("WARN", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F59E0B" : UiTheme.PrimaryBlueHex));
-                    cb.Background = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.TagBg;
-                    cb.BorderBrush = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.BorderSubtle;
-                    TextBlock tb = cb.Child as TextBlock;
-                    if (tb != null)
-                        tb.Foreground = active ? Brushes.White : UiTheme.TextSecondary;
-                }
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 0, 4)
             };
 
-            foreach (string qf in quickFilters)
+            TextBox txtQuickAddTag = new TextBox
             {
-                string capVal = qf;
-                Border chip = new Border();
-                chip.Tag = capVal;
-                chip.BorderThickness = new Thickness(1);
-                chip.CornerRadius = new CornerRadius(10);
-                chip.Padding = new Thickness(9, 2, 9, 2);
-                chip.Margin = new Thickness(0, 0, 6, 4);
-                chip.Cursor = Cursors.Hand;
+                Width = 132,
+                Height = 24,
+                FontSize = 11,
+                Background = UiTheme.BgInput,
+                Foreground = UiTheme.TextPrimary,
+                CaretBrush = UiTheme.TextPrimary,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(6, 0, 6, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                ToolTip = "Digite uma nova tag para monitorar em todos os ambientes (ex: LOCK, TIMEOUT)"
+            };
 
-                TextBlock ct = new TextBlock();
-                ct.Text = string.IsNullOrEmpty(capVal) ? "Todos" : capVal;
-                ct.FontSize = 10.5;
-                ct.FontWeight = FontWeights.SemiBold;
-                chip.Child = ct;
+            Button btnQuickAddTag = UiTheme.CreateActionButton("+ Tag", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnQuickAddTag.Height = 24;
+            btnQuickAddTag.FontSize = 10.5;
+            btnQuickAddTag.Padding = new Thickness(9, 0, 9, 0);
+            btnQuickAddTag.Margin = new Thickness(5, 0, 0, 0);
+            btnQuickAddTag.ToolTip = "Acrescentar tag global (salva para todos os ambientes)";
 
-                chip.MouseLeftButtonUp += delegate
-                {
-                    _logQuickChipFilter = capVal;
-                    updateChipStyles();
-                    FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
-                };
+            rightTagControls.Children.Add(txtQuickAddTag);
+            rightTagControls.Children.Add(btnQuickAddTag);
+            DockPanel.SetDock(rightTagControls, Dock.Right);
+            chipsBarDock.Children.Add(rightTagControls);
 
-                chipBorders.Add(chip);
-                chipsRow.Children.Add(chip);
-            }
-            updateChipStyles();
+            WrapPanel chipsRow = new WrapPanel();
+            chipsRow.Orientation = Orientation.Horizontal;
+            chipsRow.VerticalAlignment = VerticalAlignment.Center;
+            chipsBarDock.Children.Add(chipsRow);
 
             _logErrorCountBadge = new Border();
             _logErrorCountBadge.Background = UiTheme.TagBg;
@@ -386,7 +370,6 @@ namespace TOTVSHub
             _logErrorCountBadgeText.FontSize = 10.5;
             _logErrorCountBadgeText.FontWeight = FontWeights.SemiBold;
             _logErrorCountBadge.Child = _logErrorCountBadgeText;
-            chipsRow.Children.Add(_logErrorCountBadge);
 
             _logLargeSizeBadge = new Border();
             _logLargeSizeBadge.Background = UiTheme.BrushFromHex("#7F1D1D");
@@ -405,9 +388,110 @@ namespace TOTVSHub
             bigTxt.FontWeight = FontWeights.Bold;
             _logLargeSizeBadge.Child = bigTxt;
             _logLargeSizeBadge.MouseLeftButtonUp += delegate { TruncarOuArquivarLogAtual(); };
-            chipsRow.Children.Add(_logLargeSizeBadge);
 
-            searchStack.Children.Add(chipsRow);
+            Action rebuildFilterChips = null;
+            rebuildFilterChips = delegate
+            {
+                chipsRow.Children.Clear();
+
+                List<string> quickFiltersList = new List<string> { "" };
+                foreach (string ct in (_configuredLogTags ?? ObterLogTagsPadrao()))
+                {
+                    if (!string.IsNullOrWhiteSpace(ct) && !quickFiltersList.Any(x => string.Equals(x, ct, StringComparison.OrdinalIgnoreCase)))
+                        quickFiltersList.Add(ct);
+                }
+                if (!quickFiltersList.Any(x => string.Equals(x, "REST", StringComparison.OrdinalIgnoreCase)))
+                    quickFiltersList.Add("REST");
+
+                foreach (string qf in quickFiltersList)
+                {
+                    string capVal = qf;
+                    bool isAll = string.IsNullOrEmpty(capVal);
+                    bool active = isAll
+                        ? (_logActiveTagFilters.Count == 0)
+                        : _logActiveTagFilters.Contains(capVal);
+
+                    string accentHex = capVal.IndexOf("THREAD", StringComparison.OrdinalIgnoreCase) >= 0 || capVal.IndexOf("FATAL", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "#EF4444"
+                        : (capVal.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F97316"
+                        : (capVal.IndexOf("WARN", StringComparison.OrdinalIgnoreCase) >= 0 ? "#F59E0B" : UiTheme.PrimaryBlueHex));
+
+                    Border chip = new Border();
+                    chip.Tag = capVal;
+                    chip.BorderThickness = new Thickness(1);
+                    chip.CornerRadius = new CornerRadius(10);
+                    chip.Padding = new Thickness(9, 2, 9, 2);
+                    chip.Margin = new Thickness(0, 0, 6, 4);
+                    chip.Cursor = Cursors.Hand;
+                    chip.Background = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.TagBg;
+                    chip.BorderBrush = active ? UiTheme.BrushFromHex(accentHex) : UiTheme.BorderSubtle;
+                    chip.ToolTip = isAll
+                        ? "Mostrar todas as linhas (limpar tags selecionadas)"
+                        : "Clique para selecionar/desmarcar esta tag (permite selecionar várias tags ao mesmo tempo)";
+
+                    TextBlock ct = new TextBlock();
+                    ct.Text = isAll ? "Todos" : (active ? ("✓ " + capVal) : capVal);
+                    ct.FontSize = 10.5;
+                    ct.FontWeight = FontWeights.SemiBold;
+                    ct.Foreground = active ? Brushes.White : UiTheme.TextSecondary;
+                    chip.Child = ct;
+
+                    chip.MouseLeftButtonUp += delegate
+                    {
+                        if (isAll)
+                        {
+                            _logActiveTagFilters.Clear();
+                            _logQuickChipFilter = "";
+                        }
+                        else
+                        {
+                            if (_logActiveTagFilters.Contains(capVal))
+                                _logActiveTagFilters.Remove(capVal);
+                            else
+                                _logActiveTagFilters.Add(capVal);
+                            _logQuickChipFilter = _logActiveTagFilters.FirstOrDefault() ?? "";
+                        }
+                        rebuildFilterChips();
+                        FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
+                    };
+
+                    chipsRow.Children.Add(chip);
+                }
+
+                chipsRow.Children.Add(_logErrorCountBadge);
+                chipsRow.Children.Add(_logLargeSizeBadge);
+            };
+            rebuildFilterChips();
+
+            Action addNewGlobalTag = delegate
+            {
+                string val = (txtQuickAddTag.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(val)) return;
+                if (_configuredLogTags == null) _configuredLogTags = ObterLogTagsPadrao();
+                if (!_configuredLogTags.Any(x => string.Equals(x, val, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _configuredLogTags.Add(val);
+                    SalvarLogTagsAppData();
+                }
+                _logActiveTagFilters.Add(val);
+                _logQuickChipFilter = val;
+                txtQuickAddTag.Text = "";
+                rebuildFilterChips();
+                FiltrarLinhasLogVisiveis(_logSearchBox != null ? _logSearchBox.Text : "");
+                RegistrarUsoFuncionalidade("adicionou tag de log global: " + val);
+            };
+
+            btnQuickAddTag.Click += delegate { addNewGlobalTag(); };
+            txtQuickAddTag.KeyDown += delegate(object s, KeyEventArgs ev)
+            {
+                if (ev.Key == Key.Enter)
+                {
+                    ev.Handled = true;
+                    addNewGlobalTag();
+                }
+            };
+
+            searchStack.Children.Add(chipsBarDock);
             searchBar.Child = searchStack;
 
             Grid.SetRow(searchBar, 3);
