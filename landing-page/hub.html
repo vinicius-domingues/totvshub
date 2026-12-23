@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Vinicius Domingues — Portal de Ferramentas</title>
+  <meta name="description" content="Portal oficial de ferramentas desenvolvidas por Vinicius Domingues para o ecossistema TOTVS Protheus.">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg-dark: #070b14;
+      --bg-light: #f8fafc;
+      --surface-dark: #111827;
+      --surface-light: #ffffff;
+      --surface-alt-dark: #162033;
+      --surface-alt-light: #f1f5f9;
+      --border-dark: #243044;
+      --border-light: #cbd5e1;
+      --text-dark: #f8fafc;
+      --text-light: #0f172a;
+      --muted-dark: #94a3b8;
+      --muted-light: #475569;
+      --accent-dark: #38bdf8;
+      --accent-light: #0284c7;
+      --primary: #0284c7;
+      --primary-hover: #0ea5e9;
+      --emerald: #10b981;
+
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-alt: var(--surface-alt-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: var(--bg-light);
+        --surface: var(--surface-light);
+        --surface-alt: var(--surface-alt-light);
+        --border: var(--border-light);
+        --text: var(--text-light);
+        --muted: var(--muted-light);
+        --accent: var(--accent-light);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; accent-color: var(--primary); }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 66px;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.08rem;
+    }
+
+    .brand-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--primary) 18%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      color: var(--accent);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.34rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+    }
+
+    main { flex: 1; }
+
+    .hero {
+      padding: 3.4rem 0 2.2rem;
+      background: radial-gradient(60% 50% at 50% 0%, rgba(2, 132, 199, 0.18), transparent 72%);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 4vw, 2.9rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    .hero p {
+      margin: 0.85rem 0 0;
+      max-width: 680px;
+      color: var(--muted);
+      font-size: 1.04rem;
+    }
+
+    .stats-bar {
+      margin-top: 1.8rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      margin-top: 0.25rem;
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section { padding: 1.8rem 0 3.2rem; }
+    .section h2 { margin: 0 0 1.2rem; font-size: 1.35rem; letter-spacing: -0.02em; }
+
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.4rem;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .tool-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .tool-thumb {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 8.5;
+      object-fit: cover;
+      border-bottom: 1px solid var(--border);
+      background: #0b0f19;
+    }
+
+    .tool-body {
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      flex: 1;
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .tool-title {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .version-pill {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--emerald) 18%, transparent);
+      color: var(--emerald);
+      border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent);
+    }
+
+    .tool-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .tool-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.2rem;
+    }
+
+    .metric-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tool-actions {
+      margin-top: auto;
+      padding-top: 0.6rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.68rem 1.15rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-primary { background: var(--primary); color: #ffffff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/viniciusdomingues">
+        <span>Vinicius Domingues</span>
+        <span class="brand-tag">Portal de Ferramentas</span>
+      </a>
+      <div class="live-pill" aria-live="polite">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="live-total-viewers">{{ONLINE_TOTAL}}</span> visualizando agora
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>Ferramentas para acelerar o dia a dia no TOTVS Protheus</h1>
+        <p>
+          Central de distribuição oficial com executáveis atualizados, histórico de versões detalhado e métricas em tempo real de visualizações e downloads.
+        </p>
+
+        <div class="stats-bar">
+          <div class="stat-card">
+            <div class="stat-label">Pessoas visualizando agora</div>
+            <div class="stat-value" id="stat-online-total">{{ONLINE_TOTAL}}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Visualizações no portal</div>
+            <div class="stat-value" id="stat-views-total">{{VIEWS_TOTAL}}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Downloads realizados</div>
+            <div class="stat-value" id="stat-downloads-total">{{DOWNLOADS_TOTAL}}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>Ferramentas Disponíveis</h2>
+
+        <div class="tools-grid">
+          <article class="tool-card">
+            <a href="/viniciusdomingues/totvshub" aria-label="Abrir página do TOTVSHub">
+              <img
+                class="tool-thumb"
+                src="/viniciusdomingues/assets/totvshub-preview.png"
+                alt="Preview do TOTVSHub v{{VERSION}}"
+                width="1920"
+                height="1020"
+                fetchpriority="high">
+            </a>
+            <div class="tool-body">
+              <div class="tool-top">
+                <h3 class="tool-title">TOTVSHub</h3>
+                <span class="version-pill">v{{VERSION}}</span>
+              </div>
+              <p class="tool-desc">
+                Central desktop unificada para gerenciar AppServer, DBAccess, SQL Server (SSMS com Backup 20/40/40 e Facilitadores Protheus), TOTVSHub API Swagger, SmartView, License, TDS VSCode, Logs, D-1 e Expedição Contínua.
+              </p>
+
+              <div class="tool-metrics">
+                <span class="metric-chip">
+                  <span class="pulse-dot" style="width:7px;height:7px;box-shadow:none;" aria-hidden="true"></span>
+                  <span id="totvshub-online">{{TOTVSHUB_ONLINE}}</span> online
+                </span>
+                <span class="metric-chip">👁 <span id="totvshub-views">{{TOTVSHUB_VIEWS}}</span> visualizações</span>
+                <span class="metric-chip">⬇ <span id="totvshub-downloads">{{TOTVSHUB_DOWNLOADS}}</span> downloads</span>
+              </div>
+
+              <div class="tool-actions">
+                <a class="btn btn-primary" href="/viniciusdomingues/totvshub">
+                  Abrir página e Histórico →
+                </a>
+                <a class="btn btn-secondary" href="/viniciusdomingues/totvshub/download/TOTVSHub.exe">
+                  ⬇ Baixar v{{VERSION}}
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span><strong>Portal Vinicius Domingues</strong> • http://10.171.83.139:7777/viniciusdomingues</span>
+      <span>Contato: vinicius.domingues@totvs.com.br</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      function applyStats(data) {
+        if (!data) return;
+        const set = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val !== undefined && val !== null) el.textContent = String(val);
+        };
+        set("live-total-viewers", data.onlineTotal);
+        set("stat-online-total", data.onlineTotal);
+        set("stat-views-total", data.totalViews);
+        set("stat-downloads-total", data.totalDownloads);
+        if (data.tools && data.tools.totvshub) {
+          set("totvshub-online", data.tools.totvshub.online);
+          set("totvshub-views", data.tools.totvshub.views);
+          set("totvshub-downloads", data.tools.totvshub.downloads);
+        }
+      }
+
+      if (typeof EventSource !== "undefined") {
+        const es = new EventSource("/api/presence?tool=hub");
+        es.onmessage = function (ev) {
+          try { applyStats(JSON.parse(ev.data)); } catch {}
+        };
+      }
+    })();
+  </script>
+</body>
+</html>
