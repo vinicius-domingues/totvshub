@@ -851,7 +851,7 @@ namespace TOTVSHub
             {
                 Text = _ssmsConnected
                     ? ("Conectado em " + _ssmsServer)
-                    : (_ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações"),
+                    : (_ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações e locks"),
                 Foreground = UiTheme.AccentLightBlue,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
@@ -1110,7 +1110,7 @@ namespace TOTVSHub
             string f = (_ssmsLastFeature ?? "menu").Trim().ToLowerInvariant();
             if (f == "queries") return "Queries SQL";
             if (f == "backup") return "Backup (.bak)";
-            if (f == "transactions") return "Transações";
+            if (f == "transactions") return "Transações e locks";
             return "SSMS";
         }
 
@@ -1150,7 +1150,7 @@ namespace TOTVSHub
                 _ssmsToolCardStatusText.Foreground = UiTheme.AccentLightBlue;
                 _ssmsToolCardStatusText.Text = _ssmsHasSavedConn ? "● Reconexão automática" : "SQL Server";
                 if (_ssmsToolCardSubText != null)
-                    _ssmsToolCardSubText.Text = _ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações";
+                    _ssmsToolCardSubText.Text = _ssmsHasSavedConn ? ("Servidor salvo: " + _ssmsServer) : "Queries • Backup (.bak) • Transações e locks";
                 if (_ssmsToolCardOpenText != null)
                     _ssmsToolCardOpenText.Text = _ssmsHasSavedConn ? ("Abrir " + ObterRotuloUltimaFuncionalidadeSsms() + " →") : "Conectar ao Servidor →";
             }
@@ -1745,7 +1745,7 @@ namespace TOTVSHub
             addNavPill("Início", SsmsViewMode.SsmsMenu, delegate { _ssmsLastFeature = "menu"; SalvarSsmsConexaoPref(); ShowSsmsHubView(); });
             addNavPill("Queries SQL", SsmsViewMode.SsmsQueries, delegate { ShowSsmsQueriesView(); });
             addNavPill("Backup (.bak)", SsmsViewMode.SsmsBackup, delegate { ShowSsmsBackupView(); });
-            addNavPill("Transações", SsmsViewMode.SsmsTransactions, delegate { ShowSsmsTransactionsView(); });
+            addNavPill("Transações e locks", SsmsViewMode.SsmsTransactions, delegate { ShowSsmsTransactionsView(); });
 
             DockPanel.SetDock(left, Dock.Left);
             dock.Children.Add(left);
@@ -1885,10 +1885,10 @@ namespace TOTVSHub
             cardsGrid.Children.Add(cardBackup);
 
             Border cardTrans = CriarCardOpcaoSsmsHub(
-                "Transações ao Vivo",
+                "Transações e locks",
                 "Monitor de atividade e locks",
                 "Acompanhe em tempo real o que o SQL Server está executando no momento: queries ativas, locks/bloqueios, CPU, leituras e transações abertas.",
-                "Monitorar Transações →",
+                "Monitorar Transações e locks →",
                 "#8B5CF6",
                 UiTheme.IsDark ? "#1E1636" : "#F5F3FF",
                 CriarIconeTransacoesHub(UiTheme.BrushFromHex("#A78BFA"), 28),
@@ -2008,6 +2008,11 @@ namespace TOTVSHub
         //  TELA 1: BACKUP DE BANCO (.BAK) + PESO E HISTORICO
         // ====================================================================
         private void ShowSsmsBackupView()
+        {
+            ShowSsmsBackupViewV2();
+        }
+
+        private void ShowSsmsBackupViewLegacyUnused()
         {
             PararTimerTransacoesSsms();
             _isInDashboardView = false;
@@ -2499,6 +2504,11 @@ namespace TOTVSHub
         }
 
         private void CarregarHistoricoBackupsSsmsAsync()
+        {
+            CarregarHistoricoBackupsSsmsV2Async();
+        }
+
+        private void CarregarHistoricoBackupsSsmsLegacyUnusedAsync()
         {
             string folder = (_ssmsBackupFolderBox != null ? _ssmsBackupFolderBox.Text.Trim() : _ssmsBackupFolder) ?? "";
             string connStr = ConstruirConnectionStringSsms(_ssmsServer, _ssmsUseSqlAuth, _ssmsUser, _ssmsPassword, "master", _ssmsEncryptionMode, _ssmsTrustServerCert);
@@ -3525,12 +3535,13 @@ namespace TOTVSHub
             Grid.SetColumn(vSplitter, 1);
             workspace.Children.Add(vSplitter);
 
-            // PAINEL DIREITO: Editor SQL + Resultados
+            // PAINEL DIREITO: Editor SQL + Barra Facilitadores + Resultados
             Grid rightPane = new Grid();
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.0, GridUnitType.Star), MinHeight = 120 });
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
-            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.25, GridUnitType.Star), MinHeight = 140 });
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Toolbar
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Facilitadores tags
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.0, GridUnitType.Star), MinHeight = 120 }); // Editor
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) }); // Splitter
+            rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.25, GridUnitType.Star), MinHeight = 140 }); // Resultados
 
             Border editorToolbar = new Border
             {
@@ -3587,6 +3598,15 @@ namespace TOTVSHub
             _ssmsExportCsvBtn.Click += delegate { ExportarResultadoSsmsCsv(); };
             tbLeft.Children.Add(_ssmsExportCsvBtn);
 
+            Button btnFacilitadores = UiTheme.CreateActionButton("⚡ Adicionar facilitadores", UiTheme.PrimaryBlueHex, UiTheme.PrimaryBlueHoverHex);
+            btnFacilitadores.Height = 28;
+            btnFacilitadores.Padding = new Thickness(10, 0, 10, 0);
+            btnFacilitadores.FontSize = 11;
+            btnFacilitadores.Margin = new Thickness(8, 0, 0, 0);
+            btnFacilitadores.ToolTip = "Ativar pacotes de tags rápidas (ex: Protheus) para montar queries de estrutura e dicionário";
+            btnFacilitadores.Click += delegate { AbrirModalAdicionarFacilitadoresSsms(); };
+            tbLeft.Children.Add(btnFacilitadores);
+
             DockPanel.SetDock(tbLeft, Dock.Left);
             tbDock.Children.Add(tbLeft);
 
@@ -3614,6 +3634,19 @@ namespace TOTVSHub
             editorToolbar.Child = tbDock;
             Grid.SetRow(editorToolbar, 0);
             rightPane.Children.Add(editorToolbar);
+
+            // Barra de tags de facilitadores (abaixo de Executar F5)
+            _ssmsFacilitatorsBarHost = new Border
+            {
+                Background = UiTheme.BgWindow,
+                BorderBrush = UiTheme.BorderSubtle,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(12, 6, 12, 2),
+                Visibility = Visibility.Collapsed
+            };
+            Grid.SetRow(_ssmsFacilitatorsBarHost, 1);
+            rightPane.Children.Add(_ssmsFacilitatorsBarHost);
+            RenderizarBarraFacilitadoresSsms();
 
             Border editorBorder = new Border
             {
@@ -3650,7 +3683,7 @@ namespace TOTVSHub
                 }
             };
             editorBorder.Child = _ssmsEditorBox;
-            Grid.SetRow(editorBorder, 1);
+            Grid.SetRow(editorBorder, 2);
             rightPane.Children.Add(editorBorder);
 
             GridSplitter hSplitter = new GridSplitter
@@ -3661,7 +3694,7 @@ namespace TOTVSHub
                 Background = UiTheme.BorderSubtle,
                 ResizeBehavior = GridResizeBehavior.PreviousAndNext
             };
-            Grid.SetRow(hSplitter, 2);
+            Grid.SetRow(hSplitter, 3);
             rightPane.Children.Add(hSplitter);
 
             Border resultsHost = new Border
@@ -3695,7 +3728,7 @@ namespace TOTVSHub
             _ssmsResultsTabs.SelectedItem = msgTab;
 
             resultsHost.Child = _ssmsResultsTabs;
-            Grid.SetRow(resultsHost, 3);
+            Grid.SetRow(resultsHost, 4);
             rightPane.Children.Add(resultsHost);
 
             Grid.SetColumn(rightPane, 2);
